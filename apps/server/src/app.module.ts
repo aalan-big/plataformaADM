@@ -34,6 +34,7 @@ import { AsaasModule } from './common/asaas/asaas.module'
 import { NotificacaoModule } from './common/notificacao/notificacao.module'
 import { StorageModule } from './common/storage/storage.module'
 import { FocusNfeModule } from './common/focus-nfe/focus-nfe.module'
+import { NotabigModule } from './common/notabig/notabig.module'
 import { FiscalModule } from './features/fiscal/fiscal.module'
 import { ModuloModule } from './features/modulo/modulo.module'
 import { EmailModule } from './core/email/email.module'
@@ -53,6 +54,7 @@ import { RolesGuard } from './core/guards/roles.guard'
     NotificacaoModule,
     StorageModule,
     FocusNfeModule,
+    NotabigModule,
     EmailModule,
     AuthModule,
     ClienteModule,

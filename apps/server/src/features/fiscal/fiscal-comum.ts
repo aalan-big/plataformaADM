@@ -177,7 +177,33 @@ export function mapResultado(data: any, ambiente: number, tipoDocumento: TipoDoc
   }
 }
 
-export async function getEmpresaConfig(licencaId: string) {
+/** Emissoras de NF-e/NFC-e. A NFS-e continua só na Focus. */
+export const EMISSOR_FOCUS   = 'FOCUS'
+export const EMISSOR_NOTABIG = 'NOTABIG'
+export type Emissor = typeof EMISSOR_FOCUS | typeof EMISSOR_NOTABIG
+
+/**
+ * Quem emite este tipo de documento para esta empresa.
+ *
+ * Qualquer valor que não seja `NOTABIG` é Focus: ficha antiga (sem o campo) e
+ * valor digitado errado no banco caem no caminho que já funcionava.
+ */
+export function emissorDe(
+  config: { emissorNfe?: string | null; emissorNfce?: string | null },
+  tipoDocumento: TipoDocumentoEmissivel,
+): Emissor {
+  const valor = tipoDocumento === MODULO_NFCE ? config.emissorNfce : config.emissorNfe
+  return valor === EMISSOR_NOTABIG ? EMISSOR_NOTABIG : EMISSOR_FOCUS
+}
+
+/**
+ * A ficha fiscal da licença, pronta para emitir.
+ *
+ * Com `tipoDocumento` de uma empresa no NotaBig, o token da Focus não é
+ * exigido: o NotaBig não usa token por empresa. Sem `tipoDocumento` (ou na
+ * Focus) a regra é a de sempre.
+ */
+export async function getEmpresaConfig(licencaId: string, tipoDocumento?: TipoDocumentoEmissivel) {
   const config = await buscarEmpresaConfig(licencaId)
 
   if (!config) {
@@ -188,6 +214,9 @@ export async function getEmpresaConfig(licencaId: string) {
   }
 
   const token = tokenDeEmissao(config)
+  if (tipoDocumento && emissorDe(config, tipoDocumento) === EMISSOR_NOTABIG) {
+    return { ...config, focusEmpresaToken: token ?? '' }
+  }
   if (!token) {
     throw new BadRequestException('Token de emissão da Focus NFe pendente de configuração.')
   }
