@@ -1,9 +1,28 @@
 import { Injectable, Logger, NotFoundException, BadRequestException, ConflictException, HttpException, HttpStatus } from '@nestjs/common'
-import { prisma, MODULO_NFE } from '@startbig/database'
+import { prisma, MODULO_NFE, MODULO_NFCE } from '@startbig/database'
 import { FocusNfeService } from '../../common/focus-nfe/focus-nfe.service'
-import { AMBIENTE_PRODUCAO, TipoDocumentoEmissivel, RECURSO_FOCUS, numeroOuNulo, nomeAmbiente, urlAbsolutaFocus, ResultadoNota, mapResultado, getEmpresaConfig } from './fiscal-comum'
+import { NotabigService, TipoArquivo, ArquivoNotabig } from '../../common/notabig/notabig.service'
+import { AMBIENTE_PRODUCAO, TipoDocumentoEmissivel, RECURSO_FOCUS, numeroOuNulo, nomeAmbiente, urlAbsolutaFocus, ResultadoNota, mapResultado, getEmpresaConfig, buscarEmpresaConfig, emissorDe, EMISSOR_NOTABIG } from './fiscal-comum'
+import { mapResultadoNotabig, erroNotabig } from './notabig-resultado'
 import { FiscalCotaService } from './fiscal-cota.service'
 import { FiscalFranquiaService } from './fiscal-franquia.service'
+
+type ConfigFiscal = Awaited<ReturnType<typeof getEmpresaConfig>>
+
+/** Resposta da carta de correção ao ERP (não é `ResultadoNota`: não há chave nem número). */
+type ResultadoCarta = {
+  status:                string
+  status_focus:          string
+  tipoDocumento:         string
+  ambiente:              number
+  ambienteNome:          string
+  numero_carta_correcao: number | null
+  protocolo:             string | null
+  url_pdf:               string | null
+  url_xml:               string | null
+  codigo_sefaz:          number | null
+  mensagem_sefaz:        string | null
+}
 
 /**
  * Emissão e eventos de nota: emitir, consultar, cancelar, carta de correção e
@@ -17,7 +36,9 @@ export class FiscalEmissaoService {
     private readonly focusNfeService: FocusNfeService,
     private readonly cota: FiscalCotaService,
     private readonly franquia: FiscalFranquiaService,
+    private readonly notabig: NotabigService,
   ) {}
+
 
   async emitir(
     licencaId: string,
@@ -28,7 +49,7 @@ export class FiscalEmissaoService {
     /** O operador confirmou que é outra venda (cabeçalho `X-Confirmar-Duplicidade`). */
     confirmarDuplicidade = false,
   ) {
-    const config  = await getEmpresaConfig(licencaId)
+    const config  = await getEmpresaConfig(licencaId, tipoDocumento)
     const recurso = RECURSO_FOCUS[tipoDocumento]
 
     /**
@@ -93,55 +114,70 @@ export class FiscalEmissaoService {
     // A mesma venda com outra ref, há pouco: barra antes de virar nota em dobro.
     const assinatura = await this.franquia.conferirDuplicata(licencaId, config.ambiente, tipoDocumento, ref, payload, confirmarDuplicidade || reenvio)
 
-    // Trava de idempotência: confere na Focus se esta ref já foi enviada.
-    try {
-      this.logger.log(`Verificando se ref "${ref}" já existe na Focus NFe para garantir idempotência`)
-      const notaExistente = await this.focusNfeService.consultar(
+    let resultado: ResultadoNota
+    if (emissorDe(config, tipoDocumento) === EMISSOR_NOTABIG) {
+      /**
+       * NotaBig: sem consulta prévia. O próprio `POST /nfe` é idempotente pela
+       * `ref`: a mesma ref devolve a mesma nota com `ja_existia`, sem ir à Sefaz.
+       */
+      const emitida = await this.emitirNotabig(config, ref, payload, tipoDocumento)
+      if (emitida.jaExistia) {
+        this.logger.log(`Ref "${ref}" já emitida anteriormente no NotaBig. Retornando status existente.`)
+        await this.gravarIdempotencia({ licencaId, chave: chaveIdempotencia, operacao: 'EMISSAO', ref, resultado: emitida.resultado })
+        return emitida.resultado
+      }
+      resultado = emitida.resultado
+    } else {
+      // Trava de idempotência: confere na Focus se esta ref já foi enviada.
+      try {
+        this.logger.log(`Verificando se ref "${ref}" já existe na Focus NFe para garantir idempotência`)
+        const notaExistente = await this.focusNfeService.consultar(
+          config.focusEmpresaToken,
+          recurso,
+          ref,
+          config.ambiente
+        )
+        /**
+         * A Focus sinaliza "não existe" de duas formas conforme o caso: 404, que
+         * cai no catch abaixo, e 200 com `status: "nao_encontrado"`. As duas
+         * precisam liberar a emissão — tratar a segunda como nota existente
+         * faria o serviço parar de emitir sem nunca acusar erro.
+         */
+        if (notaExistente?.status && notaExistente.status !== 'nao_encontrado') {
+          this.logger.log(`Ref "${ref}" já emitida anteriormente. Retornando status existente.`)
+          const jaEmitida = mapResultado(notaExistente, config.ambiente, tipoDocumento)
+          await this.gravarIdempotencia({ licencaId, chave: chaveIdempotencia, operacao: 'EMISSAO', ref, resultado: jaEmitida })
+          return jaEmitida
+        }
+      } catch (e) {
+        /**
+         * 404 é o caso feliz: a nota ainda não existe, pode emitir.
+         *
+         * Qualquer outra falha (Focus fora do ar, timeout, 500) significa que NÃO
+         * sabemos se a ref já foi usada — e emitir sem saber é o caminho para a
+         * nota em duplicidade, que não se resolve com deploy, se resolve com
+         * contador e SEFAZ. Na dúvida, para e devolve retry.
+         */
+        const status = e instanceof HttpException ? e.getStatus() : 0
+        if (status !== 404) {
+          this.logger.error(`Idempotência indeterminada para ref "${ref}" (HTTP ${status || 'sem status'}): emissão abortada por segurança.`)
+          throw new HttpException(
+            'Não foi possível confirmar na Focus NFe se esta nota já existe. Nenhuma nota foi emitida — tente novamente em instantes.',
+            HttpStatus.SERVICE_UNAVAILABLE,
+          )
+        }
+      }
+
+      const res = await this.focusNfeService.emitir(
         config.focusEmpresaToken,
         recurso,
         ref,
+        payload,
         config.ambiente
       )
-      /**
-       * A Focus sinaliza "não existe" de duas formas conforme o caso: 404, que
-       * cai no catch abaixo, e 200 com `status: "nao_encontrado"`. As duas
-       * precisam liberar a emissão — tratar a segunda como nota existente
-       * faria o serviço parar de emitir sem nunca acusar erro.
-       */
-      if (notaExistente?.status && notaExistente.status !== 'nao_encontrado') {
-        this.logger.log(`Ref "${ref}" já emitida anteriormente. Retornando status existente.`)
-        const jaEmitida = mapResultado(notaExistente, config.ambiente, tipoDocumento)
-        await this.gravarIdempotencia({ licencaId, chave: chaveIdempotencia, operacao: 'EMISSAO', ref, resultado: jaEmitida })
-        return jaEmitida
-      }
-    } catch (e) {
-      /**
-       * 404 é o caso feliz: a nota ainda não existe, pode emitir.
-       *
-       * Qualquer outra falha (Focus fora do ar, timeout, 500) significa que NÃO
-       * sabemos se a ref já foi usada — e emitir sem saber é o caminho para a
-       * nota em duplicidade, que não se resolve com deploy, se resolve com
-       * contador e SEFAZ. Na dúvida, para e devolve retry.
-       */
-      const status = e instanceof HttpException ? e.getStatus() : 0
-      if (status !== 404) {
-        this.logger.error(`Idempotência indeterminada para ref "${ref}" (HTTP ${status || 'sem status'}): emissão abortada por segurança.`)
-        throw new HttpException(
-          'Não foi possível confirmar na Focus NFe se esta nota já existe. Nenhuma nota foi emitida — tente novamente em instantes.',
-          HttpStatus.SERVICE_UNAVAILABLE,
-        )
-      }
+
+      resultado = mapResultado(res, config.ambiente, tipoDocumento)
     }
-
-    const res = await this.focusNfeService.emitir(
-      config.focusEmpresaToken,
-      recurso,
-      ref,
-      payload,
-      config.ambiente
-    )
-
-    const resultado = mapResultado(res, config.ambiente, tipoDocumento)
 
     /**
      * O desfecho da nota vai para o log, autorizada ou não.
@@ -205,47 +241,52 @@ export class FiscalEmissaoService {
    * aqui só criaria uma segunda versão da verdade para envelhecer sozinha.
    */
   async consultar(licencaId: string, ref: string, tipoDocumento: TipoDocumentoEmissivel = MODULO_NFE) {
-    const config = await getEmpresaConfig(licencaId)
+    const config = await getEmpresaConfig(licencaId, tipoDocumento)
 
-    let res: any
-    try {
-      res = await this.focusNfeService.consultar(
-        config.focusEmpresaToken,
-        RECURSO_FOCUS[tipoDocumento],
-        ref,
-        config.ambiente
-      )
-    } catch (erro) {
-      /**
-       * O 404 da emissora ganha código próprio, porque 404 aqui já significava
-       * três coisas.
-       *
-       * Antes desta distinção, o ERP recebia o mesmo 404 para "esta nota não
-       * existe na emissora", "licença não encontrada" e "cliente sem
-       * configuração fiscal" — e os dois últimos acontecem ANTES de qualquer
-       * pergunta à Focus, então não afirmam nada sobre a nota.
-       *
-       * A consequência era real e cara: o ERP que marcasse a nota como não
-       * transmitida ao ver 404 marcaria também durante um soluço de
-       * configuração nosso. Isso libera a venda para reemissão e produz nota
-       * duplicada — duas autorizadas para a mesma venda, que não se resolve com
-       * deploy, se resolve com contador e SEFAZ.
-       *
-       * Só ESTE código autoriza o chamador a concluir que a nota não chegou à
-       * emissora.
-       */
-      if (erro instanceof HttpException && erro.getStatus() === 404) {
-        const corpo = erro.getResponse() as any
-        throw new NotFoundException({
-          codigo:   'NOTA_NAO_ENCONTRADA_NA_EMISSORA',
-          mensagem: corpo?.mensagem ?? 'Nota fiscal não encontrada na emissora.',
+    let resultado: ResultadoNota
+    if (emissorDe(config, tipoDocumento) === EMISSOR_NOTABIG) {
+      resultado = await this.consultarNotabig(config, ref, tipoDocumento)
+    } else {
+      let res: any
+      try {
+        res = await this.focusNfeService.consultar(
+          config.focusEmpresaToken,
+          RECURSO_FOCUS[tipoDocumento],
           ref,
-        })
+          config.ambiente
+        )
+      } catch (erro) {
+        /**
+         * O 404 da emissora ganha código próprio, porque 404 aqui já significava
+         * três coisas.
+         *
+         * Antes desta distinção, o ERP recebia o mesmo 404 para "esta nota não
+         * existe na emissora", "licença não encontrada" e "cliente sem
+         * configuração fiscal" — e os dois últimos acontecem ANTES de qualquer
+         * pergunta à Focus, então não afirmam nada sobre a nota.
+         *
+         * A consequência era real e cara: o ERP que marcasse a nota como não
+         * transmitida ao ver 404 marcaria também durante um soluço de
+         * configuração nosso. Isso libera a venda para reemissão e produz nota
+         * duplicada — duas autorizadas para a mesma venda, que não se resolve com
+         * deploy, se resolve com contador e SEFAZ.
+         *
+         * Só ESTE código autoriza o chamador a concluir que a nota não chegou à
+         * emissora.
+         */
+        if (erro instanceof HttpException && erro.getStatus() === 404) {
+          const corpo = erro.getResponse() as any
+          throw new NotFoundException({
+            codigo:   'NOTA_NAO_ENCONTRADA_NA_EMISSORA',
+            mensagem: corpo?.mensagem ?? 'Nota fiscal não encontrada na emissora.',
+            ref,
+          })
+        }
+        throw erro
       }
-      throw erro
-    }
 
-    const resultado = mapResultado(res, config.ambiente, tipoDocumento)
+      resultado = mapResultado(res, config.ambiente, tipoDocumento)
+    }
 
     /**
      * O desfecho REAL de uma nota chega aqui, e não na emissão.
@@ -334,16 +375,20 @@ export class FiscalEmissaoService {
       throw new BadRequestException('A justificativa de cancelamento deve conter no mínimo 15 caracteres.')
     }
 
-    const config = await getEmpresaConfig(licencaId)
-    const res = await this.focusNfeService.cancelar(
-      config.focusEmpresaToken,
-      RECURSO_FOCUS[tipoDocumento],
-      ref,
-      justificativa,
-      config.ambiente
-    )
-
-    const resultado = mapResultado(res, config.ambiente, tipoDocumento)
+    const config = await getEmpresaConfig(licencaId, tipoDocumento)
+    const resultado = emissorDe(config, tipoDocumento) === EMISSOR_NOTABIG
+      ? await this.cancelarNotabig(config, ref, justificativa, tipoDocumento)
+      : mapResultado(
+          await this.focusNfeService.cancelar(
+            config.focusEmpresaToken,
+            RECURSO_FOCUS[tipoDocumento],
+            ref,
+            justificativa,
+            config.ambiente
+          ),
+          config.ambiente,
+          tipoDocumento,
+        )
 
     // Cancelar não devolve cota: a nota existiu na SEFAZ. O contador próprio
     // serve para o painel explicar a diferença entre emitidas e válidas.
@@ -389,38 +434,43 @@ export class FiscalEmissaoService {
    * correção legítima idêntica.
    */
   async cartaCorrecao(licencaId: string, ref: string, correcao: string) {
-    const config = await getEmpresaConfig(licencaId)
+    const config = await getEmpresaConfig(licencaId, MODULO_NFE)
 
-    const data = await this.focusNfeService.cartaCorrecao(
-      config.focusEmpresaToken,
-      ref,
-      correcao,
-      config.ambiente,
-    )
+    let resultado: ResultadoCarta
+    if (emissorDe(config, MODULO_NFE) === EMISSOR_NOTABIG) {
+      resultado = await this.cartaCorrecaoNotabig(config, ref, correcao)
+    } else {
+      const data = await this.focusNfeService.cartaCorrecao(
+        config.focusEmpresaToken,
+        ref,
+        correcao,
+        config.ambiente,
+      )
 
-    const statusFocus: string = data?.status || ''
-    const resultado = {
-      // Em 200 a Focus já transmitiu: o que não é "autorizado" é rejeição.
-      status:         statusFocus === 'autorizado' ? 'autorizado' : 'erro_autorizacao',
-      status_focus:   statusFocus,
-      tipoDocumento:  MODULO_NFE,
-      ambiente:       config.ambiente,
-      ambienteNome:   nomeAmbiente(config.ambiente),
-      numero_carta_correcao: numeroOuNulo(data?.numero_carta_correcao ?? data?.sequencia),
-      protocolo:      data?.protocolo || data?.numero_protocolo || null,
-      // Os arquivos da CARTA, não os da nota; as grafias da nota ficam como
-      // alternativa pela mesma razão do `mapResultado`.
-      url_pdf:        urlAbsolutaFocus(data?.caminho_pdf_carta_correcao ?? data?.caminho_danfe, config.ambiente),
-      url_xml:        urlAbsolutaFocus(data?.caminho_xml_carta_correcao ?? data?.caminho_xml_nota_fiscal, config.ambiente),
-      codigo_sefaz:   numeroOuNulo(data?.status_sefaz ?? data?.codigo_sefaz),
-      mensagem_sefaz: (data?.mensagem_sefaz as string | undefined) || null,
+      const statusFocus: string = data?.status || ''
+      resultado = {
+        // Em 200 a Focus já transmitiu: o que não é "autorizado" é rejeição.
+        status:         statusFocus === 'autorizado' ? 'autorizado' : 'erro_autorizacao',
+        status_focus:   statusFocus,
+        tipoDocumento:  MODULO_NFE,
+        ambiente:       config.ambiente,
+        ambienteNome:   nomeAmbiente(config.ambiente),
+        numero_carta_correcao: numeroOuNulo(data?.numero_carta_correcao ?? data?.sequencia),
+        protocolo:      data?.protocolo || data?.numero_protocolo || null,
+        // Os arquivos da CARTA, não os da nota; as grafias da nota ficam como
+        // alternativa pela mesma razão do `mapResultado`.
+        url_pdf:        urlAbsolutaFocus(data?.caminho_pdf_carta_correcao ?? data?.caminho_danfe, config.ambiente),
+        url_xml:        urlAbsolutaFocus(data?.caminho_xml_carta_correcao ?? data?.caminho_xml_nota_fiscal, config.ambiente),
+        codigo_sefaz:   numeroOuNulo(data?.status_sefaz ?? data?.codigo_sefaz),
+        mensagem_sefaz: (data?.mensagem_sefaz as string | undefined) || null,
+      }
     }
 
     if (resultado.status === 'autorizado') {
       this.logger.log(`Carta de correção nº ${resultado.numero_carta_correcao ?? '?'} da NFE ref "${ref}" AUTORIZADA pela SEFAZ.`)
     } else {
       this.logger.warn(
-        `Carta de correção da NFE ref "${ref}" NÃO autorizada: status_focus="${statusFocus}"` +
+        `Carta de correção da NFE ref "${ref}" NÃO autorizada: status_focus="${resultado.status_focus}"` +
         ` codigo_sefaz=${resultado.codigo_sefaz ?? 'nenhum'} — ${resultado.mensagem_sefaz ?? 'sem mensagem'}`,
       )
     }
@@ -456,7 +506,7 @@ export class FiscalEmissaoService {
     tipoDocumento: TipoDocumentoEmissivel = MODULO_NFE,
     chaveIdempotencia?: string,
   ) {
-    const config = await getEmpresaConfig(licencaId)
+    const config = await getEmpresaConfig(licencaId, tipoDocumento)
 
     /**
      * A faixa faz o papel da `ref` na idempotência.
@@ -475,14 +525,18 @@ export class FiscalEmissaoService {
       this.logger.warn(`Inutilização sem X-Idempotency-Key na licença ${licencaId} (série ${dados.serie}, ${dados.numero_inicial}-${dados.numero_final}): uma repetição desta chamada chegará inteira na SEFAZ.`)
     }
 
-    const res = await this.focusNfeService.inutilizar(
-      config.focusEmpresaToken,
-      RECURSO_FOCUS[tipoDocumento],
-      { cnpj: config.cnpj, ...dados },
-      config.ambiente,
-    )
-
-    const resultado = mapResultado(res, config.ambiente, tipoDocumento)
+    const resultado = emissorDe(config, tipoDocumento) === EMISSOR_NOTABIG
+      ? await this.inutilizarNotabig(config, dados, tipoDocumento)
+      : mapResultado(
+          await this.focusNfeService.inutilizar(
+            config.focusEmpresaToken,
+            RECURSO_FOCUS[tipoDocumento],
+            { cnpj: config.cnpj, ...dados },
+            config.ambiente,
+          ),
+          config.ambiente,
+          tipoDocumento,
+        )
 
     await this.gravarIdempotencia({ licencaId, chave: chaveIdempotencia, operacao: 'INUTILIZACAO', ref: faixa, resultado })
 
@@ -500,6 +554,187 @@ export class FiscalEmissaoService {
     })
 
     return resultado
+  }
+
+  // ── NotaBig ────────────────────────────────────────────────────────────────
+  // Cada método traduz a resposta para o mesmo formato que o ramo da Focus
+  // devolve: o ERP não percebe a troca. Plano: PLATAFORMA-TROCA-DA-FOCUS.md
+  // (NotaBig), seções 4 a 7.
+
+  private async emitirNotabig(
+    config: ConfigFiscal,
+    ref: string,
+    payload: any,
+    tipoDocumento: TipoDocumentoEmissivel,
+  ): Promise<{ resultado: ResultadoNota; jaExistia: boolean }> {
+    /**
+     * O modelo vem do ERP, mas quem decide é a rota: NF-e pela rota de NF-e,
+     * cupom pela de cupom. Divergir é erro do ERP, e emitir no modelo errado
+     * gastaria numeração da outra série.
+     */
+    const modelo = tipoDocumento === MODULO_NFCE ? 65 : 55
+    if (payload?.modelo !== undefined && payload?.modelo !== null && Number(payload.modelo) !== modelo) {
+      throw new BadRequestException(`O modelo ${payload.modelo} não corresponde a esta rota (${tipoDocumento} é modelo ${modelo}).`)
+    }
+
+    this.guardarUf(config, payload)
+
+    // O corpo vai COMO O ERP MANDOU (sem a tradução da Focus), com ref, modelo e ambiente.
+    const resposta = await this.notabig.emitir({ ...payload, ref, modelo, ambiente: config.ambiente })
+
+    if (resposta.status === 200 || resposta.status === 202
+      || (resposta.status === 422 && resposta.corpo?.camada === 'sefaz')) {
+      return {
+        resultado: mapResultadoNotabig(resposta.corpo, config.ambiente, tipoDocumento),
+        jaExistia: resposta.corpo?.ja_existia === true,
+      }
+    }
+    throw erroNotabig(resposta, `emissão ref "${ref}"`)
+  }
+
+  /**
+   * A UF do emitente fica na ficha para a inutilização (o NotaBig exige e a
+   * ficha não tinha). Best-effort: a nota não pode esperar por isto.
+   */
+  private guardarUf(config: ConfigFiscal, payload: any) {
+    const uf = String(payload?.emitente?.uf ?? payload?.uf_emitente ?? '').trim().toUpperCase()
+    if (!/^[A-Z]{2}$/.test(uf) || uf === config.uf) return
+    prisma.empresaFiscalConfig.update({ where: { clienteId: config.clienteId }, data: { uf } })
+      .catch((err: unknown) => this.logger.error(`Falha ao guardar a UF do cliente ${config.clienteId}: ${err instanceof Error ? err.message : err}`))
+  }
+
+  private async consultarNotabig(config: ConfigFiscal, ref: string, tipoDocumento: TipoDocumentoEmissivel): Promise<ResultadoNota> {
+    const resposta = await this.notabig.consultar(ref, config.cnpj)
+    if (resposta.status === 200) return mapResultadoNotabig(resposta.corpo, config.ambiente, tipoDocumento)
+    // 404 sai como NOTA_NAO_ENCONTRADA_NA_EMISSORA, o mesmo código da Focus.
+    const erro = erroNotabig(resposta, `consulta ref "${ref}"`)
+    if (erro.getStatus() === 404) {
+      throw new NotFoundException({ ...(erro.getResponse() as object), ref })
+    }
+    throw erro
+  }
+
+  private async cancelarNotabig(config: ConfigFiscal, ref: string, justificativa: string, tipoDocumento: TipoDocumentoEmissivel): Promise<ResultadoNota> {
+    const resposta = await this.notabig.cancelar(ref, config.cnpj, justificativa)
+    if (resposta.status === 200) return mapResultadoNotabig(resposta.corpo, config.ambiente, tipoDocumento)
+    if (resposta.status === 422 && resposta.corpo?.camada === 'sefaz') {
+      // A Sefaz recusou o cancelamento: a nota continua autorizada. Como a
+      // Focus fazia: status "erro" com o código e o motivo da recusa.
+      return {
+        ...mapResultadoNotabig(resposta.corpo, config.ambiente, tipoDocumento),
+        status:       'erro',
+        status_focus: 'erro_cancelamento',
+      }
+    }
+    throw erroNotabig(resposta, `cancelamento ref "${ref}"`)
+  }
+
+  private async cartaCorrecaoNotabig(config: ConfigFiscal, ref: string, correcao: string): Promise<ResultadoCarta> {
+    const resposta = await this.notabig.cartaCorrecao(ref, config.cnpj, correcao)
+    const base = {
+      tipoDocumento: MODULO_NFE,
+      ambiente:      config.ambiente,
+      ambienteNome:  nomeAmbiente(config.ambiente),
+      // O NotaBig ainda não entrega PDF/XML da carta (seção 9 do plano).
+      url_pdf:       null,
+      url_xml:       null,
+    }
+    if (resposta.status === 200) {
+      const carta = resposta.corpo?.carta_correcao ?? {}
+      return {
+        ...base,
+        status:                'autorizado',
+        status_focus:          'autorizado',
+        numero_carta_correcao: numeroOuNulo(carta.sequencia),
+        protocolo:             carta.protocolo || null,
+        codigo_sefaz:          numeroOuNulo(carta.codigo_sefaz),
+        mensagem_sefaz:        carta.motivo || null,
+      }
+    }
+    if (resposta.status === 422 && resposta.corpo?.camada === 'sefaz') {
+      return {
+        ...base,
+        status:                'erro_autorizacao',
+        status_focus:          'erro_autorizacao',
+        numero_carta_correcao: null,
+        protocolo:             null,
+        codigo_sefaz:          numeroOuNulo(resposta.corpo?.codigo_sefaz),
+        mensagem_sefaz:        resposta.corpo?.motivo || null,
+      }
+    }
+    throw erroNotabig(resposta, `carta de correção ref "${ref}"`)
+  }
+
+  private async inutilizarNotabig(
+    config: ConfigFiscal,
+    dados: { serie: number; numero_inicial: number; numero_final: number; justificativa: string } & Record<string, unknown>,
+    tipoDocumento: TipoDocumentoEmissivel,
+  ): Promise<ResultadoNota> {
+    if (!config.uf) {
+      throw new HttpException({
+        codigo:  'UF_DO_EMITENTE_DESCONHECIDA',
+        message: 'A plataforma ainda não sabe o estado (UF) desta empresa, que a Sefaz exige para inutilizar. Ela é gravada na primeira nota emitida; avise o suporte se a empresa ainda não emitiu.',
+      }, HttpStatus.UNPROCESSABLE_ENTITY)
+    }
+    // Campos escolhidos um a um: o CNPJ é o da ficha, nunca o do corpo.
+    const resposta = await this.notabig.inutilizar({
+      cnpj:           config.cnpj,
+      uf:             config.uf,
+      ambiente:       config.ambiente,
+      modelo:         tipoDocumento === MODULO_NFCE ? 65 : 55,
+      serie:          dados.serie,
+      numero_inicial: dados.numero_inicial,
+      numero_final:   dados.numero_final,
+      justificativa:  dados.justificativa,
+      ...(dados.ano ? { ano: dados.ano } : {}),
+    })
+    const sefaz = resposta.status === 422 && resposta.corpo?.camada === 'sefaz'
+    if (resposta.status !== 200 && !sefaz) throw erroNotabig(resposta, `inutilização série ${dados.serie}`)
+    const corpo = resposta.corpo ?? {}
+    return {
+      status:         sefaz ? 'erro' : 'autorizado',
+      status_focus:   sefaz ? 'erro_autorizacao' : 'autorizado',
+      tipoDocumento,
+      ambiente:       config.ambiente,
+      ambienteNome:   nomeAmbiente(config.ambiente),
+      chave_acesso:   null,
+      protocolo:      corpo.protocolo || null,
+      numero:         null,
+      serie:          numeroOuNulo(corpo.serie ?? dados.serie),
+      url_pdf:        null,
+      url_xml:        null,
+      qrcode:         null,
+      url_consulta:   null,
+      codigo_sefaz:   numeroOuNulo(corpo.codigo_sefaz),
+      mensagem_sefaz: corpo.motivo || null,
+      erros:          null,
+    }
+  }
+
+  /**
+   * PDF (DANFE/DANFCE) ou XML de uma nota do NotaBig, repassado ao ERP.
+   *
+   * Pergunta sempre ao NotaBig, qualquer que seja a emissora atual da ficha:
+   * uma empresa que voltou para a Focus continua com as notas antigas lá, e
+   * estas rotas só aparecem nas notas que o NotaBig emitiu.
+   */
+  async baixarArquivo(licencaId: string, ref: string, arquivo: TipoArquivo) {
+    const config = await buscarEmpresaConfig(licencaId)
+    if (!config) {
+      throw new NotFoundException({ codigo: 'SEM_CONFIGURACAO_FISCAL', mensagem: 'Empresa não possui configuração fiscal ativa.' })
+    }
+    const arquivoOuFalha = await this.notabig.baixarArquivo(ref, config.cnpj, arquivo)
+    if (arquivoOuFalha.ok === true) return arquivoOuFalha
+    const resposta = arquivoOuFalha as Extract<ArquivoNotabig, { ok: false }>
+
+    if (resposta.status === 409) {
+      throw new ConflictException({ codigo: 'NOTA_SEM_ARQUIVO', message: 'A nota ainda não tem arquivo: ela não foi autorizada.' })
+    }
+    if (resposta.status === 500) {
+      this.logger.error(`NotaBig: o XML guardado da ref "${ref}" (CNPJ ${config.cnpj}) não confere com o sha256. Verificar no NotaBig.`)
+      throw new HttpException({ codigo: 'ARQUIVO_CORROMPIDO', message: 'O arquivo desta nota não pôde ser conferido. Avise o suporte.' }, HttpStatus.BAD_GATEWAY)
+    }
+    throw erroNotabig({ status: resposta.status, corpo: resposta.corpo }, `${arquivo} ref "${ref}"`)
   }
 
   /**

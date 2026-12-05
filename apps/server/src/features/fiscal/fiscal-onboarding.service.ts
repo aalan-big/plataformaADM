@@ -3,7 +3,9 @@ import { prisma, MODULO_NFE, MODULO_NFCE, MODULO_NFSE } from '@startbig/database
 import { FocusNfeService } from '../../common/focus-nfe/focus-nfe.service'
 import { camposFaltandoParaCriar, emitenteParaCadastroFocus, EmitenteErp } from '../../common/focus-nfe/focus-empresa.mapper'
 import { cifraDisponivel, cifrar } from '../../common/cripto/segredo-fiscal'
-import { AMBIENTE_PRODUCAO, tokenDeEmissao, nomeAmbiente, buscarEmpresaConfig } from './fiscal-comum'
+import { NotabigService } from '../../common/notabig/notabig.service'
+import { AMBIENTE_PRODUCAO, tokenDeEmissao, nomeAmbiente, buscarEmpresaConfig, emissorDe, EMISSOR_NOTABIG } from './fiscal-comum'
+import { erroNotabig } from './notabig-resultado'
 import { FiscalMunicipioService } from './fiscal-municipio.service'
 
 /** O que o ERP manda para ativar a emissão (`POST /erp/fiscal/ativacao`). */
@@ -70,7 +72,44 @@ export class FiscalOnboardingService {
   constructor(
     private readonly focusNfeService: FocusNfeService,
     private readonly municipios: FiscalMunicipioService,
+    private readonly notabig?: NotabigService,
   ) {}
+
+  /** A empresa emite NF-e ou NFC-e pelo NotaBig. */
+  private usaNotabig(config: { emissorNfe?: string | null; emissorNfce?: string | null }): boolean {
+    return emissorDe(config, MODULO_NFE) === EMISSOR_NOTABIG || emissorDe(config, MODULO_NFCE) === EMISSOR_NOTABIG
+  }
+
+  /**
+   * Manda o A1 para o cofre do NotaBig. Só para empresa no NotaBig.
+   *
+   * Vai ANTES da Focus: é o NotaBig quem assina as notas dessa empresa, e a
+   * recusa dele (senha errada, CNPJ de outra empresa, vencido) é o que a loja
+   * precisa ler. O .pfx e a senha nunca vão para o log.
+   *
+   * "Já cadastrado" (o mesmo arquivo reenviado, como numa reativação) conta
+   * como sucesso: o certificado está lá. Aí a validade vem do `GET`.
+   */
+  private async certificadoNoNotabig(cnpj: string, arquivoBase64: string, senha: string): Promise<{ vencimento: Date | null }> {
+    if (!this.notabig) throw new HttpException({ codigo: 'EMISSOR_NAO_CONFIGURADO', mensagem: 'O emissor fiscal não está configurado nesta plataforma.' }, HttpStatus.SERVICE_UNAVAILABLE)
+    let resposta = await this.notabig.enviarCertificado(cnpj, arquivoBase64, senha)
+    if (resposta.status === 422 && /j[áa] (foi )?cadastrad/i.test(String(resposta.corpo?.message ?? ''))) {
+      this.logger.log(`Certificado do CNPJ ${cnpj} já estava no NotaBig.`)
+      resposta = await this.notabig.consultarCertificado(cnpj)
+    }
+    if (resposta.status === 200 || resposta.status === 201) {
+      const ate = resposta.corpo?.valido_ate ? new Date(resposta.corpo.valido_ate) : null
+      this.logger.log(`Certificado do CNPJ ${cnpj} no cofre do NotaBig (vence em ${resposta.corpo?.vence_em_dias ?? '?'} dias).`)
+      return { vencimento: ate && !Number.isNaN(ate.getTime()) ? ate : null }
+    }
+    if (resposta.status === 422) {
+      throw new HttpException({
+        codigo:   'EMISSORA_RECUSOU',
+        mensagem: `O emissor recusou o certificado: ${resposta.corpo?.message ?? 'motivo não informado.'}`,
+      }, HttpStatus.UNPROCESSABLE_ENTITY)
+    }
+    throw erroNotabig(resposta, `certificado do CNPJ ${cnpj}`)
+  }
 
   /**
    * A cidade do emitente e a rota que o suporte decidiu para ela. Nunca derruba
@@ -125,9 +164,15 @@ export class FiscalOnboardingService {
      * maneira e a mensagem no balcão seria diferente em cada loja.
      */
     const pendencias: string[] = []
-    const temToken = !!tokenDeEmissao(config)
+    /**
+     * Empresa no NotaBig não precisa de token da Focus para NF-e/NFC-e, e o
+     * cupom do NotaBig usa o QR Code versão 3, sem CSC. Cobrar os dois dela
+     * seria pendência falsa na tela da loja.
+     */
+    const temToken = !!tokenDeEmissao(config) || this.usaNotabig(config)
+    const cscNecessario = emissorDe(config, MODULO_NFCE) !== EMISSOR_NOTABIG
     if (!temToken)                          pendencias.push('Token de emissão da Focus NFe não configurado.')
-    if (!config.cscConfigurado)             pendencias.push('CSC não cadastrado na Focus para este ambiente — a NFC-e sairá sem QR Code.')
+    if (cscNecessario && !config.cscConfigurado) pendencias.push('CSC não cadastrado na Focus para este ambiente — a NFC-e sairá sem QR Code.')
     if (config.certificadoStatus === 'VENCIDO') pendencias.push('Certificado digital vencido.')
     if (config.certificadoStatus === 'AUSENTE') pendencias.push('Certificado digital não informado.')
 
@@ -139,7 +184,7 @@ export class FiscalOnboardingService {
       ambiente:          config.ambiente,
       ambienteNome:      nomeAmbiente(config.ambiente),
       tokenConfigurado:  temToken,
-      cscConfigurado:    config.cscConfigurado,
+      cscConfigurado:    config.cscConfigurado || !cscNecessario,
       certificadoStatus: config.certificadoStatus,
       certificadoVencimento: config.certificadoVencimento,
       pendencias,
@@ -170,6 +215,35 @@ export class FiscalOnboardingService {
    * problema que é nosso.
    */
   async enviarCertificado(licencaId: string, arquivoBase64: string, senha: string) {
+    const ficha = await buscarEmpresaConfig(licencaId)
+    if (!ficha || !this.usaNotabig(ficha)) return this.enviarCertificadoFocus(licencaId, arquivoBase64, senha)
+
+    /**
+     * Empresa no NotaBig: o cofre dele primeiro (é quem assina). Depois a
+     * Focus, como sempre: a NFS-e continua lá, e voltar para a Focus tem de
+     * ser só trocar o campo da ficha. Falha da Focus aqui não desfaz nada: o
+     * certificado que importa para NF-e/NFC-e já está no NotaBig.
+     */
+    const { vencimento } = await this.certificadoNoNotabig(ficha.cnpj, arquivoBase64, senha)
+    try {
+      await this.enviarCertificadoFocus(licencaId, arquivoBase64, senha)
+    } catch (erro) {
+      this.logger.warn(`Certificado do cliente ${ficha.clienteId} está no NotaBig, mas a Focus não aceitou: ${erro instanceof Error ? erro.message : erro}`)
+    }
+    await prisma.empresaFiscalConfig.update({
+      where: { clienteId: ficha.clienteId },
+      data:  { certificadoStatus: 'ATIVO', ...(vencimento ? { certificadoVencimento: vencimento } : {}) },
+    })
+    return {
+      status:     'ATIVO',
+      habilitado: true,
+      cnpj:       ficha.cnpj,
+      valido_ate: vencimento ? vencimento.toISOString() : null,
+      mensagem:   'Certificado cadastrado na emissora.',
+    }
+  }
+
+  private async enviarCertificadoFocus(licencaId: string, arquivoBase64: string, senha: string) {
     const { config, tokenDaConta, empresaId } = await this.prepararCadastroNaFocus(
       licencaId,
       'O envio de certificado ainda não está habilitado nesta plataforma.',
@@ -342,6 +416,20 @@ export class FiscalOnboardingService {
       }, HttpStatus.UNPROCESSABLE_ENTITY)
     }
     const ficha = config!
+
+    /**
+     * Empresa no NotaBig: o certificado vai também para o cofre dele, antes da
+     * Focus (a recusa dele é a que a loja precisa ler), e a UF do emitente fica
+     * na ficha para a inutilização. O cadastro na Focus segue abaixo, como
+     * sempre: a NFS-e continua lá e a volta precisa dele.
+     */
+    if (this.usaNotabig(ficha)) {
+      await this.certificadoNoNotabig(cnpj, dados.arquivo_base64, dados.senha)
+      const uf = String((emitente as any).uf ?? (emitente as any).endereco?.uf ?? '').trim().toUpperCase()
+      if (/^[A-Z]{2}$/.test(uf) && uf !== ficha.uf) {
+        await prisma.empresaFiscalConfig.update({ where: { clienteId: ficha.clienteId }, data: { uf } })
+      }
+    }
 
     const tokenDaConta =
       process.env.FOCUS_NFE_PARTNER_TOKEN?.trim() || process.env.FOCUS_CONTA_TOKEN?.trim()

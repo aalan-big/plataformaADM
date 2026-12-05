@@ -687,6 +687,19 @@ model EmpresaFiscalConfig {
   /// `MunicipioNfse` que decide a rota e o que a cidade exige.
   nfseCodigoMunicipio String?
 
+  /// Quem emite a NF-e e a NFC-e desta empresa: `FOCUS` (padrão) ou `NOTABIG`,
+  /// o emissor próprio (`common/notabig/`). Um campo por documento porque a
+  /// troca é por empresa E por modelo (o NotaBig libera produção por modelo).
+  /// Voltar para a Focus é mudar o campo, mas SÓ sem nota em "processando":
+  /// a numeração é do ERP e vale para as duas, e uma nota pendente numa
+  /// emissora não pode ser reemitida na outra. A NFS-e continua na Focus.
+  emissorNfe  String @default("FOCUS")
+  emissorNfce String @default("FOCUS")
+  /// Sigla do estado do emitente. O NotaBig exige na inutilização (a Focus
+  /// sabia pelo cadastro da empresa). Gravada a cada emissão pelo NotaBig, a
+  /// partir do `emitente.uf` que o ERP manda.
+  uf          String?
+
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
 

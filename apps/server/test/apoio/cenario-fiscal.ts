@@ -65,6 +65,22 @@ export class FocusFalsa {
 }
 
 /**
+ * NotaBig falso: grava as chamadas e devolve `{ status, corpo }` roteirizados,
+ * como o `NotabigService` (que não lança nos 4xx/5xx).
+ */
+export class NotabigFalso extends FocusFalsa {
+  enviarCertificado(...a: any[])    { return this.responderNb('enviarCertificado', a) }
+  consultarCertificado(...a: any[]) { return this.responderNb('consultarCertificado', a) }
+  baixarArquivo(...a: any[])        { return this.responderNb('baixarArquivo', a) }
+  emitir(...a: any[])               { return this.responderNb('emitir', a) }
+  consultar(...a: any[])            { return this.responderNb('consultar', a) }
+  cancelar(...a: any[])             { return this.responderNb('cancelar', a) }
+  cartaCorrecao(...a: any[])        { return this.responderNb('cartaCorrecao', a) }
+  inutilizar(...a: any[])           { return this.responderNb('inutilizar', a) }
+  private responderNb(metodo: string, args: any[]) { return (this as any).responder(metodo, args) }
+}
+
+/**
  * Banco zerado com uma licença. `ficha` = campos da `EmpresaFiscalConfig`
  * (sobrescrevem o padrão); `null` = cliente sem ficha fiscal, o caso do Celso
  * antes de alguém criar a ficha no admin.
@@ -89,6 +105,9 @@ export function prepararCenario(ficha: Record<string, any> | null = {}) {
       cscConfigurado: false,
       nfseRota: null,
       nfseCodigoMunicipio: null,
+      emissorNfe: 'FOCUS',
+      emissorNfce: 'FOCUS',
+      uf: null,
       ...ficha,
     })
   }
@@ -96,11 +115,12 @@ export function prepararCenario(ficha: Record<string, any> | null = {}) {
   const cota = new FiscalCotaService()
   // Sem EmailService: os avisos são gravados em `avisoFiscal` e nada é enviado.
   const franquia = new FiscalFranquiaService()
-  const emissao = new FiscalEmissaoService(focus as any, cota, franquia)
+  const notabig = new NotabigFalso()
+  const emissao = new FiscalEmissaoService(focus as any, cota, franquia, notabig as any)
   const municipios = new FiscalMunicipioService(focus as any)
-  const onboarding = new FiscalOnboardingService(focus as any, municipios)
+  const onboarding = new FiscalOnboardingService(focus as any, municipios, notabig as any)
   const nfse = new FiscalNfseService(focus as any, cota, emissao, franquia)
-  return { focus, onboarding, emissao, nfse, cota, franquia, municipios, ficha: () => tabelas.empresaFiscalConfig[0] }
+  return { focus, notabig, onboarding, emissao, nfse, cota, franquia, municipios, ficha: () => tabelas.empresaFiscalConfig[0] }
 }
 
 /** Confere status e `codigo` do corpo de uma HttpException. */

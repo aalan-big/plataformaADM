@@ -1,5 +1,5 @@
-import { Controller, Get, Post, Body, Req, Query, Headers, UseGuards, BadRequestException } from '@nestjs/common'
-import { Request } from 'express'
+import { Controller, Get, Post, Body, Req, Res, Param, Query, Headers, UseGuards, BadRequestException, NotFoundException } from '@nestjs/common'
+import { Request, Response } from 'express'
 import { TipoDocumentoEmissivel } from './fiscal-comum'
 import { FiscalEmissaoService } from './fiscal-emissao.service'
 import { FiscalCotaService } from './fiscal-cota.service'
@@ -94,6 +94,32 @@ abstract class FiscalErpControllerBase {
   ) {
     const refValida = this.parse(refNotaSchema, ref)
     return this.emissao.consultar(req.erp.licencaId, refValida, this.tipoDocumento)
+  }
+
+  /**
+   * PDF (DANFE/DANFCE) ou XML autorizado de uma nota emitida pelo NotaBig.
+   *
+   * O NotaBig não está na internet, então a plataforma repassa os bytes. São
+   * estas as URLs que vão em `url_pdf`/`url_xml` das notas do NotaBig, e o ERP
+   * baixa com o mesmo token de sempre.
+   */
+  @Get('arquivo/:arquivo')
+  async arquivo(
+    @Req() req: ReqErp,
+    @Param('arquivo') arquivo: string,
+    @Query('ref') ref: unknown,
+    @Res() res: Response,
+  ) {
+    if (arquivo !== 'danfe' && arquivo !== 'xml') {
+      throw new NotFoundException({ codigo: 'ARQUIVO_DESCONHECIDO', mensagem: 'Arquivo desconhecido: use danfe ou xml.' })
+    }
+    const refValida = this.parse(refNotaSchema, ref)
+    const baixado = await this.emissao.baixarArquivo(req.erp.licencaId, refValida, arquivo)
+    const nome = baixado.nomeArquivo ?? `${arquivo === 'xml' ? 'nota' : 'danfe'}-${refValida}.${arquivo === 'xml' ? 'xml' : 'pdf'}`
+    res.setHeader('Content-Type', baixado.contentType)
+    res.setHeader('Content-Disposition', `attachment; filename="${nome.replace(/[^\w.\-]/g, '_')}"`)
+    res.setHeader('Cache-Control', 'private, no-store')
+    res.send(baixado.bytes)
   }
 
   @Post('cancelar')
