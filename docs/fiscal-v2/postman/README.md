@@ -24,8 +24,10 @@ Coleção e ambiente para testar as 6 rotas `/v2/fiscal/*` (roteiro em `../11-ro
 O corpo da nota usa as variáveis `emitente_razao_social`, `emitente_ie`, `emitente_regime`, `emitente_logradouro`,
 `emitente_numero`, `emitente_bairro`, `emitente_cidade`, `emitente_uf` e `emitente_cep` (mais o `cnpj`).
 Preencha **só no Postman**. O endereço usa `cidade` (não `municipio`) e `data_emissao` usa `{{$isoTimestamp}}` (agora).
-Os campos fiscais do item (`icms_situacao_tributaria` 102, PIS/COFINS 07, CFOP 5102) são de Simples/MEI vendendo dentro do
-estado: se o emitente for de outro regime, ajuste. Rode a **4.1 (conferir)** primeiro: a resposta de erro da NotaBig diz o que falta.
+O corpo segue o OpenAPI oficial da NotaBig (exemplo `PedidoNotaHomologacaoMei`): item com `ncm` (não `codigo_ncm`),
+CSOSN `102` e PIS/COFINS CST `49` zerado (regime 4/MEI), `ref` com prefixo `andre-` e **sem** `data_emissao` (é do NotaBig).
+Se o emitente for de outro regime (CRT 2 ou 3 usam CST, e o 3 exige IBS/CBS), ajuste o item.
+Rode a **4.1 (conferir)** primeiro: o erro 422 da NotaBig diz o que falta.
 
 ## O que cada requisição confere
 
