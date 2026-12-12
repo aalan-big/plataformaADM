@@ -1,7 +1,7 @@
 // Testes do mapper de respostas 2xx da NotaBig: parte do /eu e conversão de nomes (fiscal FIS-01 §10.6).
 import { describe, it, expect } from 'vitest'
 import { ErroDoProvedor } from '../dominio/erros'
-import { chavesEmCamelCase, lerIdentidadeDoToken } from '../infra/notabig/mapper-resposta'
+import { chavesEmCamelCase, lerIdentidadeDoToken, lerNota } from '../infra/notabig/mapper-resposta'
 
 const ID = '11111111-2222-4333-8444-555555555555'
 // Um corpo do GET /eu como a NotaBig manda (nomes dela, em snake_case), com dados fictícios.
@@ -41,4 +41,25 @@ describe('chavesEmCamelCase', () => {
     expect(chavesEmCamelCase('texto_com_sublinhado')).toBe('texto_com_sublinhado')
     expect(chavesEmCamelCase([1, 'x_y'])).toEqual([1, 'x_y'])
   })
+})
+
+// ── Nota (fiscal FIS-04 §10.5 item 2 e 6) ─────────────────────────────────────────
+describe('lerNota', () => {
+  const nota = { ref: 'teste-0001', situacao: 'autorizada', codigo_sefaz: '100', motivo: 'Autorizado', chave: '3'.repeat(44), serie: 1, numero: 1, protocolo: '1352', modelo: 55, ja_existia: true }
+
+  it('2. traduz os nomes e a situação; ausentes viram null; campo extra é descartado', () => {
+    expect(lerNota(200, { ...nota, campo_extra: 'x' }, ID)).toEqual({
+      ref: 'teste-0001', situacao: 'AUTORIZADA', codigoSefaz: '100', motivo: 'Autorizado', chave: '3'.repeat(44),
+      serie: 1, numero: 1, protocolo: '1352', modelo: 55, jaExistia: true,
+    })
+    const minima = { ref: 'teste-0001', situacao: 'processando', serie: 1, numero: 1, modelo: 55 }
+    expect(lerNota(202, minima, ID)).toEqual({
+      ref: 'teste-0001', situacao: 'PROCESSANDO', codigoSefaz: null, motivo: null, chave: null, serie: 1, numero: 1, protocolo: null, modelo: 55, jaExistia: null,
+    })
+  })
+
+  it.each([['sem situacao', { ...nota, situacao: undefined }], ['situação desconhecida', { ...nota, situacao: 'perdida' }]])(
+    '6. %s → INCERTO (resposta inesperada)', (_caso, corpo) => {
+      expect(() => lerNota(200, corpo, ID)).toThrow(expect.objectContaining({ desfecho: 'INCERTO', statusHttp: 200 }))
+    })
 })

@@ -15,3 +15,9 @@ export const PADRAO_DO_CNPJ = /^\d{14}$/
 export function ehCnpjValido(valor: unknown): valor is string {
   return typeof valor === 'string' && PADRAO_DO_CNPJ.test(valor)
 }
+
+// CNPJ no log só mascarado (regra backend-architecture §6): 11222333000181 → 11**********81.
+export function mascararCnpj(cnpj: string): string {
+  if (cnpj.length < 5) return '*'.repeat(cnpj.length)
+  return `${cnpj.slice(0, 2)}${'*'.repeat(cnpj.length - 4)}${cnpj.slice(-2)}`
+}

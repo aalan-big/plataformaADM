@@ -153,3 +153,43 @@ export const respostaDoCertificado = z.object({
   venceEmDias: z.number().int().describe('Calculado pela NotaBig'),
   aviso: z.string().nullable().describe('Texto quando faltam FISCAL_AVISO_VENCIMENTO_DIAS dias ou menos; senão null'),
 })
+
+// ── Emissão e consulta (fiscal FIS-04 §4.1, §4.2 e §6.9) ────────────────────────
+
+// POST /v2/fiscal/nfe — o mesmo pedido da conferência, com a ref OBRIGATÓRIA.
+export class PedidoDeEmissaoDto extends createZodDto(esquemaDoPedidoDeNota(true)) {}
+
+// GET /v2/fiscal/nfe/{ref}?cnpj= — a ref no caminho e o CNPJ na query (obrigatório na nossa rota,
+// para evitar o 409 "a ref existe em mais de um CNPJ" da NotaBig).
+export class ParametroDaRefDto extends createZodDto(
+  z.object({ ref: z.string().min(1, mensagemDaRef).max(TAMANHO_MAXIMO_DA_REF, mensagemDaRef) }),
+) {}
+export class ConsultaPorCnpjDto extends createZodDto(z.object({ cnpj: cnpjDoCertificado })) {}
+
+// As situações do nosso registro (maiúsculas).
+const situacao = z.enum(['ENVIANDO', 'PROCESSANDO', 'AUTORIZADA', 'REJEITADA', 'DENEGADA', 'CANCELADA', 'RECUSADA'])
+
+// O nosso registro da nota (só com FISCAL_ANEXAR_REGISTRO=true). Datas em ISO 8601.
+const registroDaNota = z.object({
+  id: z.string(), cnpjEmitente: z.string(), modelo: z.number().int(), ambiente: z.number().int(),
+  ref: z.string(), serie: z.number().int(), numero: z.number().int(), situacao,
+  chave: z.string().nullable(), protocolo: z.string().nullable(), codigoSefaz: z.string().nullable(),
+  motivo: z.string().nullable(), idDaRequisicao: z.string().nullable(),
+  criadaEm: z.string(), atualizadaEm: z.string(),
+})
+
+// Saída da emissão e da consulta, nos nossos nomes.
+export const respostaDaNota = z.object({
+  ref: z.string(),
+  situacao: situacao.exclude(['ENVIANDO', 'RECUSADA']).describe('Só as situações que a NotaBig devolve'),
+  codigoSefaz: z.string().nullable(),
+  motivo: z.string().nullable(),
+  chave: z.string().nullable(),
+  serie: z.number().int(),
+  numero: z.number().int(),
+  protocolo: z.string().nullable().describe('null enquanto PROCESSANDO'),
+  modelo: z.number().int(),
+  jaExistia: z.boolean().nullable().describe('Só a emissão traz; null na consulta'),
+  orientacao: z.string().nullable().describe('Com PROCESSANDO: como consultar de novo; senão null'),
+  registro: registroDaNota.nullable().describe('O nosso registro, com FISCAL_ANEXAR_REGISTRO=true; senão null'),
+})

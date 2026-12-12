@@ -109,3 +109,45 @@ describe('EmissorNotabig.conferir', () => {
       expect(texto, proibido).not.toContain(proibido)
   })
 })
+
+// ── emitir e consultar (fiscal FIS-04 §10.5) ─────────────────────────────────────
+describe('EmissorNotabig.emitir e consultar', () => {
+  const notaDaNotabig = { ref: 'teste-0001', situacao: 'autorizada', codigo_sefaz: '100', motivo: 'Autorizado o uso da NF-e', chave: '3'.repeat(44), serie: 1, numero: 1, protocolo: '135260000000001', modelo: 55, ja_existia: false }
+
+  it('1. emitir: 200 → AUTORIZADA; 202 → PROCESSANDO; 201 (inesperado) → INCERTO; POST /nfe com o pedido inteiro', async () => {
+    falsa.responder = () => ({ status: 200, corpo: notaDaNotabig })
+    expect((await montar().emissor.emitir({ ...contexto, pedido })).situacao).toBe('AUTORIZADA')
+    expect([falsa.pedidos[0]?.metodo, falsa.pedidos[0]?.caminho, JSON.parse(falsa.pedidos[0]?.corpo ?? '')]).toEqual(['POST', '/api/v1/nfe', pedido])
+    falsa.responder = () => ({ status: 202, corpo: { ...notaDaNotabig, situacao: 'processando', protocolo: null } })
+    expect(await montar().emissor.emitir({ ...contexto, pedido })).toMatchObject({ situacao: 'PROCESSANDO', protocolo: null })
+    falsa.responder = () => ({ status: 201, corpo: notaDaNotabig })
+    expect((await erroDe(montar().emissor.emitir({ ...contexto, pedido }))).desfecho).toBe('INCERTO')
+  })
+
+  it('3. consultar: GET /nfe/teste%2F0001?cnpj=11222333000181 para a ref teste/0001; 404 com possivelChaveDeTeste no log', async () => {
+    falsa.responder = () => ({ status: 200, corpo: { ...notaDaNotabig, ref: 'teste/0001' } })
+    const { emissor, log } = montar()
+    expect((await emissor.consultar({ ...contexto, cnpj: '11222333000181', ref: 'teste/0001' })).ref).toBe('teste/0001')
+    expect([falsa.pedidos[0]?.metodo, falsa.pedidos[0]?.caminho]).toEqual(['GET', '/api/v1/nfe/teste%2F0001?cnpj=11222333000181'])
+    falsa.responder = () => ({ status: 404, corpo: { message: 'não encontrada' } })
+    expect((await erroDe(emissor.consultar({ ...contexto, cnpj: '11222333000181', ref: 'teste-0001' }))).desfecho).toBe('NAO_ENCONTRADO')
+    expect(log.linhas().at(-1)).toMatchObject({ rota: '/nfe/{ref}', possivelChaveDeTeste: true, cnpj: '11**********81' })
+  })
+
+  it('4. 422 sefaz rejeitada → RECUSADO_PELA_SEFAZ com a nota traduzida nos extras', async () => {
+    falsa.responder = () => ({ status: 422, corpo: { message: 'Rejeitada', camada: 'sefaz', nota: { ...notaDaNotabig, situacao: 'rejeitada', codigo_sefaz: '539' } } })
+    const erro = await erroDe(montar().emissor.emitir({ ...contexto, pedido }))
+    expect([erro.desfecho, (erro.extras.nota as { situacao: string }).situacao]).toEqual(['RECUSADO_PELA_SEFAZ', 'REJEITADA'])
+  })
+
+  it('7. uma chamada por emissão, inclusive no tempo esgotado (sem retentativa); log com numero, serie e situacao, sem o corpo', async () => {
+    falsa.responder = () => 'nao-responder'
+    expect((await erroDe(montar(50).emissor.emitir({ ...contexto, pedido }))).desfecho).toBe('INCERTO')
+    expect(falsa.pedidos).toHaveLength(1)
+    falsa.responder = () => ({ status: 200, corpo: notaDaNotabig })
+    const { emissor, log } = montar()
+    await emissor.emitir({ ...contexto, pedido })
+    expect(log.linhas().at(-1)).toMatchObject({ rota: '/nfe', cnpj: '11**********81', ref: 'teste-0001', numero: 1, serie: 1, situacao: 'autorizada' })
+    for (const proibido of ['Produto exemplo', 'CLIENTE EXEMPLO', '99888777000166', '11222333000181']) expect(log.texto(), proibido).not.toContain(proibido)
+  })
+})

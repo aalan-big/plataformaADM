@@ -15,6 +15,7 @@
 // ============================================================================
 import type { Logger } from 'pino'
 import type { Configuracao } from '../../../../plataforma/config/configuracao'
+import { mascararCnpj } from '../../dominio/cnpj'
 import { ErroDoProvedor } from '../../dominio/erros'
 
 // O pedido que um adaptador quer fazer.
@@ -41,12 +42,6 @@ export interface RespostaDaNotabig {
 
 // O pedaço da configuração que o cliente usa.
 export type ConfiguracaoDoCliente = Pick<Configuracao, 'NOTABIG_URL_BASE' | 'NOTABIG_TOKEN' | 'NOTABIG_CHAVE_TESTE' | 'NOTABIG_TIMEOUT_MS'>
-
-// CNPJ no log só mascarado (regra backend-architecture §6): 11222333000181 → 11**********81.
-export function mascararCnpj(cnpj: string): string {
-  if (cnpj.length < 5) return '*'.repeat(cnpj.length)
-  return `${cnpj.slice(0, 2)}${'*'.repeat(cnpj.length - 4)}${cnpj.slice(-2)}`
-}
 
 // Retry-After em segundos inteiros; ausente ou em outro formato (data, texto) → null.
 function lerRetryAfter(valor: string | null): number | null {

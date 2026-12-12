@@ -2,6 +2,26 @@
 
 > Acumulado, mais recente no topo. Uma entrada por spec concluída (ou por mudança de comportamento na trilha leve). Skill `doc` §7.2.
 
+## 2026-12-12 — FIS-04 Emissão, consulta e tabela `fiscal.nota`
+
+**Módulos afetados:** fiscal (e a primeira migração do `apps/api`)
+**Onde:** apps/api
+
+### Adicionado
+- `POST /v2/fiscal/nfe` (só admin): emite a NF-e na NotaBig. **201** quando cria o registro, **200** quando ele já existia; `situacao` em maiúsculas (`AUTORIZADA`, `PROCESSANDO`...), `orientacao` com `PROCESSANDO` e `registro` com `FISCAL_ANEXAR_REGISTRO=true`.
+- `GET /v2/fiscal/nfe/{ref}?cnpj=` (só admin): consulta a nota e atualiza o registro (nunca cria).
+- Tabela `fiscal.nota` (enum `SituacaoDaNota`, índice único `(cnpj_emitente, ref)`) e a **primeira migração** do `apps/api` (`20261212164442_fiscal_nota`): só o schema `fiscal`, nada no `public`.
+- "Registrar antes, confirmar depois": `ENVIANDO` gravado antes da chamada; transições sem regressão (`dominio/nota.ts`); `ConfirmarNota` como única entrada do resultado no registro; corrida da mesma `ref` resolvida pelo banco (409 `REF_EM_PROCESSAMENTO`, sem chamar a NotaBig).
+- Erros da emissão: `NOTA_REJEITADA_PELA_SEFAZ` (422), `NOTA_DENEGADA_PELA_SEFAZ`, `NUMERO_JA_USADO`, `EMITENTE_SEM_CERTIFICADO`, `AMBIENTE_NAO_LIBERADO`, `REF_EM_PROCESSAMENTO`, `REF_JA_USADA_COM_OUTRO_NUMERO` (409) e `NOTA_NAO_ENCONTRADA` (404 na consulta).
+- Porta `Diario` (pino) para os avisos dos casos de uso; `RegistroDeNotasPrisma` e versões em memória.
+
+### Alterado
+- `mascararCnpj` mudou para `dominio/cnpj.ts` (o cliente HTTP importa de lá).
+- O 422 `camada: "sefaz"` sem nota legível passou a ser `INCERTO` (a FIS-03 só marcava a camada).
+
+### Decisões
+- Revisão 2 da spec. Premissas a conferir no teste real: fragmentos de texto dos 422 (DV-26) e onde a nota vem no 422 da Sefaz (DV-36).
+
 ## 2026-12-12 — FIS-02 Certificado A1 (enviar e conferir)
 
 **Módulos afetados:** fiscal

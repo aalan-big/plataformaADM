@@ -17,7 +17,7 @@ Primeira entrega fiscal no sistema novo, pela **NotaBig**: certificado A1, confe
 | FIS-01 | [`SPEC-01-BASE-FISCAL.md`](./completed/SPEC-01-BASE-FISCAL.md) | Sistema novo (+ plataforma, CI, deploy) | Concluída (2026-12-12) | Configuração e cliente da NotaBig, tradução de erros, `GET /v2/fiscal/eu` e a base Prisma do `apps/api` (Spec A do `09`) |
 | FIS-02 | [`SPEC-02-CERTIFICADO-FISCAL.md`](./completed/SPEC-02-CERTIFICADO-FISCAL.md) | Sistema novo | Concluída (2026-12-12) | Enviar e conferir o certificado A1 (Spec B) |
 | FIS-03 | [`SPEC-03-CONFERENCIA-FISCAL.md`](./completed/SPEC-03-CONFERENCIA-FISCAL.md) | Sistema novo | Concluída (2026-12-12) | Conferir a nota sem emitir; formato do pedido; porta `EmissorFiscal` (Spec C) |
-| FIS-04 | [`SPEC-04-EMISSAO-CONSULTA-FISCAL.md`](./SPEC-04-EMISSAO-CONSULTA-FISCAL.md) | Sistema novo (+ migração) | Backlog | Emitir e consultar NF-e; tabela `fiscal.nota`; situações e `confirmar-nota` (Spec D) |
+| FIS-04 | [`SPEC-04-EMISSAO-CONSULTA-FISCAL.md`](./completed/SPEC-04-EMISSAO-CONSULTA-FISCAL.md) | Sistema novo (+ migração) | Concluída (2026-12-12) | Emitir e consultar NF-e; tabela `fiscal.nota`; situações e `confirmar-nota` (Spec D) |
 
 > Spec ativa: o link passa a ser `../active/SPEC-NN-....md`. Spec concluída: o link passa a ser `./completed/SPEC-NN-....md` e a situação, `Concluída (AAAA-MM-DD)`.
 
@@ -160,6 +160,7 @@ Encontradas ao escrever as specs, em 2026-12-12. **Nenhuma foi corrigida em sil�
 | DV-31 | O Express aceita até 100 KB de JSON: uma NF-e com muitos itens pode passar disso (413) | Lacuna `09` | Sem mudança no `main.ts` nesta fase; o certificado cabe (FIS-02 §6.6) | Observação |
 | DV-32 | O `09` não diz o que fazer com 200 e `confere: false` | Lacuna `09` §5.1 | Repassar como veio (FIS-03 D-4); conferir no OpenAPI | Premissa |
 | DV-33 | Arquivos novos em relação à árvore do `09` §2: `opcoes-do-fiscal.ts`, `aviso-de-vencimento.ts`, `http/id-da-requisicao.ts`, `portas/diario.ts` e `infra/diario-pino.ts` (o `10` §2 adiou o diário) | `09` §2 e `10` §2 | Cada um justificado na spec (FIS-01 §3, FIS-04 D-11) | Resolvido (aprovados) |
+| DV-36 | O `09` não diz onde a nota vem no corpo do 422 `camada: "sefaz"` | Lacuna `09` §4.4 | Lida do campo `nota` ou do próprio corpo; sem nota legível → `INCERTO` (FIS-04 Revisão 2) | Premissa |
 | DV-35 | O guard de admin do `/v2` não confere papel (`role`): qualquer token válido do painel passa. A FIS-01 (critério 14) previa 403 para quem não é admin | FIS-01 × PLAT-04 (que deixou `@Roles` fora) | Não alterado (seria mudança em `plataforma/seguranca`); 401 testados, 403 "não verificado" (FIS-01 Revisão 3). Vale igual para as 6 rotas do fiscal e as do backup | **Decisão do usuário** |
 | DV-34 | O formato interno dos itens de `divergencias` (camada conta) e `problemas` (camada regras) não está no `09` | Lacuna `09` §5.1 | Regra de montagem da lista de `detalhes` como premissa (FIS-03 §4.3, D-8); conferir no OpenAPI e no teste real | Premissa |
 

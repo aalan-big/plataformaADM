@@ -11,10 +11,14 @@ import { RegistroDeRequisicaoMiddleware } from '../../../plataforma/logs/registr
 import { conferirRotasNoBoot } from '../../../plataforma/seguranca/conferir-rotas-no-boot'
 import { SegurancaModule } from '../../../plataforma/seguranca/seguranca.module'
 import { configuracaoDeTeste, tokenDoAdmin, tokenDoErp } from '../../../plataforma/seguranca/testes/apoio'
-import { FiscalModule, RELOGIO } from '../fiscal.module'
+import { FiscalModule, REGISTRO_DE_NOTAS, RELOGIO } from '../fiscal.module'
 import { logCapturado } from './apoio/log-capturado'
 import { subirNotabigFalsa, type NotabigFalsa } from './apoio/notabig-falsa'
 import { RelogioParado } from './em-memoria/portas-em-memoria'
+import { RegistroDeNotasEmMemoria } from './em-memoria/registro-de-notas-em-memoria'
+
+// O registro das notas em memória (no lugar do banco), dividido por todos os apps de teste.
+const registroDasRotas = new RegistroDeNotasEmMemoria()
 
 // Segredos de mentira: o teste procura por eles no log e na resposta para garantir que NÃO aparecem.
 const TOKEN_NOTABIG = '1|nbk_token-de-mentira-para-teste'
@@ -43,6 +47,8 @@ async function subirApp(configFiscal: Record<string, unknown>) {
   const modulo = await Test.createTestingModule({ imports: [BaseDeTeste, HttpModule, SegurancaModule, FiscalModule] })
     // Relógio parado em 2026-12-12: o token de 2026-12-24 vence em 12 dias.
     .overrideProvider(RELOGIO).useValue(new RelogioParado(new Date('2026-12-12T12:00:00Z')))
+    // Sem banco: o registro das notas (fiscal.nota) fica em memória.
+    .overrideProvider(REGISTRO_DE_NOTAS).useValue(registroDasRotas)
     .compile()
   const app: INestApplication = modulo.createNestApplication({ logger: false })
   await app.init()
@@ -432,6 +438,183 @@ describe('certificado A1', () => {
     await chamar(comNotabig.url, CERTIFICADOS, doAdmin(), { ...envioValido(), certificado: PFX_NO_LIMITE })
     const texto = comNotabig.log.texto()
     for (const proibido of [PFX_NO_LIMITE.slice(0, 40), 'Q0VSVElGSUNBRE8=', SENHA_DO_PFX, TOKEN_NOTABIG, '11222333000181'])
+      expect(texto, proibido).not.toContain(proibido)
+  })
+})
+
+// ── POST /v2/fiscal/nfe e GET /v2/fiscal/nfe/{ref}?cnpj= (fiscal FIS-04 §10.7) ────
+
+const NFE = '/v2/fiscal/nfe'
+const notaAutorizada = { ref: 'teste-0001', situacao: 'autorizada', codigo_sefaz: '100', motivo: 'Autorizado o uso da NF-e', chave: '3'.repeat(44), serie: 1, numero: 1, protocolo: '135260000000001', modelo: 55, ja_existia: false }
+
+describe('emissão e consulta', () => {
+  let comRegistro: Awaited<ReturnType<typeof subirApp>> // FISCAL_ANEXAR_REGISTRO=true
+  beforeAll(async () => { comRegistro = await subirApp({ NOTABIG_URL_BASE: falsa.url, NOTABIG_TOKEN: TOKEN_NOTABIG, FISCAL_ANEXAR_REGISTRO: true }) })
+  afterAll(async () => { await comRegistro.app.close() })
+  beforeEach(() => {
+    registroDasRotas.linhas.length = 0 // "tabela" vazia a cada teste
+    falsa.responder = () => ({ status: 200, corpo: notaAutorizada })
+  })
+
+  it('1 (casos 10.7). ref nova → 201 com os campos em camelCase e registro null; a mesma ref de novo → 200, um registro só', async () => {
+    const primeira = await chamar(comNotabig.url, NFE, doAdmin(), umPedido())
+    expect(primeira.status).toBe(201)
+    expect(primeira.corpo).toEqual({
+      data: {
+        ref: 'teste-0001', situacao: 'AUTORIZADA', codigoSefaz: '100', motivo: 'Autorizado o uso da NF-e', chave: '3'.repeat(44),
+        serie: 1, numero: 1, protocolo: '135260000000001', modelo: 55, jaExistia: false, orientacao: null, registro: null,
+      },
+    })
+    expect(registroDasRotas.linhas[0]).toMatchObject({ situacao: 'AUTORIZADA', chave: '3'.repeat(44), protocolo: '135260000000001' })
+    falsa.responder = () => ({ status: 200, corpo: { ...notaAutorizada, ja_existia: true } })
+    const segunda = await chamar(comNotabig.url, NFE, doAdmin(), umPedido())
+    expect([segunda.status, segunda.corpo.data.jaExistia, registroDasRotas.linhas.length]).toEqual([200, true, 1])
+  })
+
+  it('1. com FISCAL_ANEXAR_REGISTRO=true o registro vem preenchido (datas em ISO 8601), sem campo snake_case', async () => {
+    const { status, corpo } = await chamar(comRegistro.url, NFE, doAdmin(), umPedido())
+    expect(status).toBe(201)
+    expect(corpo.data.registro).toMatchObject({ cnpjEmitente: '11222333000181', modelo: 55, ambiente: 2, ref: 'teste-0001', situacao: 'AUTORIZADA', codigoSefaz: '100' })
+    expect(corpo.data.registro.criadaEm).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+    const chaves = [...Object.keys(corpo.data), ...Object.keys(corpo.data.registro)]
+    expect(chaves.filter(chave => chave.includes('_'))).toEqual([])
+  })
+
+  it('2. NotaBig 202 → 201 com PROCESSANDO, protocolo null e a orientação', async () => {
+    falsa.responder = () => ({ status: 202, corpo: { ...notaAutorizada, situacao: 'processando', protocolo: null, chave: null, codigo_sefaz: null, motivo: null } })
+    const { status, corpo } = await chamar(comNotabig.url, NFE, doAdmin(), umPedido())
+    expect([status, corpo.data.situacao, corpo.data.protocolo]).toEqual([201, 'PROCESSANDO', null])
+    expect(corpo.data.orientacao).toBe('A Sefaz ainda não respondeu. Consulte GET /v2/fiscal/nfe/teste-0001?cnpj=11222333000181 em alguns instantes.')
+  })
+
+  it('2 (casos 10.7). POST sem ref → 422 (obrigatória na emissão), sem chamar', async () => {
+    const pedido = umPedido()
+    delete pedido.ref
+    const { status, corpo } = await chamar(comNotabig.url, NFE, doAdmin(), pedido)
+    expect([status, corpo.erro.detalhes]).toEqual([422, [{ campo: 'ref', mensagem: 'Campo obrigatório.' }]])
+    expect(falsa.pedidos).toHaveLength(0)
+  })
+
+  it('8. ambiente 1 ou modelo 65 → 409 sem chamar e sem criar registro', async () => {
+    expect((await chamar(comNotabig.url, NFE, doAdmin(), { ...umPedido(), ambiente: 1 })).corpo.erro.codigo).toBe('AMBIENTE_NAO_LIBERADO')
+    expect((await chamar(comNotabig.url, NFE, doAdmin(), { ...umPedido(), modelo: 65 })).corpo.erro.codigo).toBe('MODELO_NAO_LIBERADO')
+    expect([falsa.pedidos.length, registroDasRotas.linhas.length]).toEqual([0, 0])
+  })
+
+  it('5/6. rejeição (422) e denegação (409) da Sefaz, com detalhes null', async () => {
+    falsa.responder = () => ({ status: 422, corpo: { message: 'Rejeitada', camada: 'sefaz', nota: { ...notaAutorizada, situacao: 'rejeitada', codigo_sefaz: '539', motivo: 'Duplicidade de NF-e', protocolo: null } } })
+    const rejeitada = await chamar(comNotabig.url, NFE, doAdmin(), umPedido())
+    expect([rejeitada.status, rejeitada.corpo.erro.codigo, rejeitada.corpo.erro.detalhes]).toEqual([422, 'NOTA_REJEITADA_PELA_SEFAZ', null])
+    expect(rejeitada.corpo.erro.mensagem).toContain('código 539: Duplicidade de NF-e')
+    // O reenvio com a mesma ref e o mesmo número volta a ser aceito: 200 e AUTORIZADA.
+    falsa.responder = () => ({ status: 200, corpo: notaAutorizada })
+    const reenvio = await chamar(comNotabig.url, NFE, doAdmin(), umPedido())
+    expect([reenvio.status, registroDasRotas.linhas[0]?.situacao]).toEqual([200, 'AUTORIZADA'])
+
+    registroDasRotas.linhas.length = 0
+    falsa.responder = () => ({ status: 422, corpo: { message: 'Denegada', camada: 'sefaz', nota: { ...notaAutorizada, situacao: 'denegada', codigo_sefaz: '302', motivo: 'Irregularidade' } } })
+    const denegada = await chamar(comNotabig.url, NFE, doAdmin(), umPedido())
+    expect([denegada.status, denegada.corpo.erro.codigo, registroDasRotas.linhas[0]?.situacao]).toEqual([409, 'NOTA_DENEGADA_PELA_SEFAZ', 'DENEGADA'])
+    // Nenhuma resposta posterior tira a nota de DENEGADA.
+    falsa.responder = () => ({ status: 200, corpo: notaAutorizada })
+    await chamar(comNotabig.url, NFE, doAdmin(), umPedido())
+    expect(registroDasRotas.linhas[0]?.situacao).toBe('DENEGADA')
+  })
+
+  it('9/12. 409, 401 e 429 da NotaBig e os 422 por texto → códigos, status e situação do registro da tabela §4.3', async () => {
+    const casos: [number, Record<string, unknown>, number, string, string | null][] = [
+      [409, { message: 'em processamento' }, 409, 'REF_EM_PROCESSAMENTO', 'ENVIANDO'],
+      [401, { message: 'x' }, 503, 'NOTABIG_CREDENCIAL_RECUSADA', 'RECUSADA'],
+      [429, { message: 'x' }, 429, 'NOTABIG_LIMITE_DE_PEDIDOS', 'RECUSADA'],
+      [422, { message: 'O número 1 da série 1 já foi usado.' }, 409, 'NUMERO_JA_USADO', 'RECUSADA'],
+      [422, { message: 'CNPJ sem certificado ativo.' }, 409, 'EMITENTE_SEM_CERTIFICADO', 'RECUSADA'],
+      [422, { message: 'Produção não liberada.' }, 409, 'AMBIENTE_NAO_LIBERADO', 'RECUSADA'],
+      [422, { message: 'x', camada: 'conta', divergencias: [{ campo: 'items.0.valor_total', mensagem: 'diverge' }] }, 422, 'NOTA_RECUSADA_NA_CONTA', 'RECUSADA'],
+    ]
+    for (const [daNotabig, corpoDaNotabig, nosso, codigo, situacao] of casos) {
+      registroDasRotas.linhas.length = 0
+      falsa.responder = () => ({ status: daNotabig, corpo: corpoDaNotabig })
+      const { status, corpo } = await chamar(comNotabig.url, NFE, doAdmin(), umPedido())
+      expect([status, corpo.erro.codigo], codigo).toEqual([nosso, codigo])
+      if (codigo !== 'NOTA_RECUSADA_NA_CONTA') expect(corpo.erro.detalhes, codigo).toBeNull()
+      expect(registroDasRotas.linhas[0]?.situacao, codigo).toBe(situacao)
+    }
+  })
+
+  it('7/3. tempo esgotado → continua ENVIANDO, 503 com a orientação; o reenvio atualiza o MESMO registro; sobre AUTORIZADA não rebaixa', async () => {
+    const lento = await subirApp({ NOTABIG_URL_BASE: falsa.url, NOTABIG_TOKEN: TOKEN_NOTABIG, NOTABIG_TIMEOUT_MS: 50 })
+    try {
+      falsa.responder = () => 'nao-responder'
+      const { status, corpo } = await chamar(lento.url, NFE, doAdmin(), umPedido())
+      expect([status, corpo.erro.codigo]).toEqual([503, 'NOTABIG_SEM_RESPOSTA'])
+      expect(corpo.erro.mensagem).toBe('A nota pode ter sido emitida. Repita com a mesma ref ou consulte GET /v2/fiscal/nfe/teste-0001?cnpj=11222333000181.')
+      expect(registroDasRotas.linhas.map(l => l.situacao)).toEqual(['ENVIANDO'])
+      const id = registroDasRotas.linhas[0]?.id
+      falsa.responder = () => ({ status: 200, corpo: notaAutorizada })
+      expect((await chamar(lento.url, NFE, doAdmin(), umPedido())).status).toBe(200)
+      expect(registroDasRotas.linhas.map(l => [l.id, l.situacao])).toEqual([[id, 'AUTORIZADA']])
+      falsa.responder = () => 'nao-responder'
+      await chamar(lento.url, NFE, doAdmin(), umPedido())
+      expect(registroDasRotas.linhas[0]?.situacao).toBe('AUTORIZADA')
+    } finally {
+      await lento.app.close()
+    }
+  })
+
+  it('4. a mesma ref com outro número → 409 REF_JA_USADA_COM_OUTRO_NUMERO, sem chamar', async () => {
+    await chamar(comNotabig.url, NFE, doAdmin(), umPedido())
+    falsa.pedidos.length = 0
+    const { status, corpo } = await chamar(comNotabig.url, NFE, doAdmin(), { ...umPedido(), numero: 2 })
+    expect([status, corpo.erro.codigo, falsa.pedidos.length]).toEqual([409, 'REF_JA_USADA_COM_OUTRO_NUMERO', 0])
+  })
+
+  it('3/14 (casos 10.7). GET sem cnpj ou com CNPJ inválido → 422 sem chamar; com cnpj → 200 com jaExistia null', async () => {
+    const semCnpj = await chamar(comNotabig.url, `${NFE}/teste-0001`, doAdmin())
+    expect([semCnpj.status, semCnpj.corpo.erro.detalhes[0].campo]).toEqual([422, 'cnpj'])
+    expect((await chamar(comNotabig.url, `${NFE}/teste-0001?cnpj=123`, doAdmin())).status).toBe(422)
+    expect(falsa.pedidos).toHaveLength(0)
+    falsa.responder = () => ({ status: 200, corpo: { ...notaAutorizada, ja_existia: undefined } })
+    const { status, corpo } = await chamar(comNotabig.url, `${NFE}/teste-0001?cnpj=11222333000181`, doAdmin())
+    expect([status, corpo.data.jaExistia, corpo.data.situacao]).toEqual([200, null, 'AUTORIZADA'])
+    expect(falsa.pedidos[0]?.caminho).toBe('/api/v1/nfe/teste-0001?cnpj=11222333000181')
+  })
+
+  it('13. PROCESSANDO que virou AUTORIZADA: a consulta atualiza o registro', async () => {
+    falsa.responder = () => ({ status: 202, corpo: { ...notaAutorizada, situacao: 'processando', protocolo: null } })
+    await chamar(comRegistro.url, NFE, doAdmin(), umPedido())
+    expect(registroDasRotas.linhas[0]?.situacao).toBe('PROCESSANDO')
+    falsa.responder = () => ({ status: 200, corpo: notaAutorizada })
+    const { status, corpo } = await chamar(comRegistro.url, `${NFE}/teste-0001?cnpj=11222333000181`, doAdmin())
+    expect([status, corpo.data.registro.situacao, registroDasRotas.linhas[0]?.situacao]).toEqual([200, 'AUTORIZADA', 'AUTORIZADA'])
+  })
+
+  it('15. ref inexistente → 404 NOTA_NAO_ENCONTRADA com detalhes null; o registro não muda', async () => {
+    falsa.responder = () => 'nao-responder'
+    const lento = await subirApp({ NOTABIG_URL_BASE: falsa.url, NOTABIG_TOKEN: TOKEN_NOTABIG, NOTABIG_TIMEOUT_MS: 50 })
+    try { await chamar(lento.url, NFE, doAdmin(), umPedido()) } finally { await lento.app.close() } // deixa um registro ENVIANDO
+    falsa.responder = () => ({ status: 404, corpo: { message: 'Nota não encontrada' } })
+    const { status, corpo } = await chamar(comNotabig.url, `${NFE}/teste-0001?cnpj=11222333000181`, doAdmin())
+    expect([status, corpo.erro]).toEqual([404, { codigo: 'NOTA_NAO_ENCONTRADA', mensagem: 'Não há nota com esta ref para este CNPJ.', detalhes: null }])
+    expect(registroDasRotas.linhas[0]?.situacao).toBe('ENVIANDO')
+  })
+
+  it('17. nota emitida fora desta plataforma → 200 com a nota e registro null (mesmo com anexar), nada criado', async () => {
+    const { status, corpo } = await chamar(comRegistro.url, `${NFE}/teste-0001?cnpj=11222333000181`, doAdmin())
+    expect([status, corpo.data.registro, registroDasRotas.linhas.length]).toEqual([200, null, 0])
+  })
+
+  it('4 (casos 10.7). sem token → 401 nas duas rotas; NotaBig não configurada → 503', async () => {
+    expect((await chamar(comNotabig.url, NFE, {}, umPedido())).status).toBe(401)
+    expect((await chamar(comNotabig.url, `${NFE}/teste-0001?cnpj=11222333000181`)).status).toBe(401)
+    expect((await chamar(semNotabig.url, NFE, doAdmin(), umPedido())).corpo.erro.codigo).toBe('NOTABIG_NAO_CONFIGURADA')
+    expect(registroDasRotas.linhas).toHaveLength(0)
+  })
+
+  it('10. nenhum log tem o token, a chave, o corpo da nota, o destinatário ou o CNPJ inteiro', async () => {
+    await chamar(comNotabig.url, NFE, doAdmin(), umPedido())
+    await chamar(comNotabig.url, `${NFE}/teste-0001?cnpj=11222333000181`, doAdmin())
+    const texto = comNotabig.log.texto()
+    for (const proibido of [TOKEN_NOTABIG, CHAVE_TESTE, 'Produto exemplo', 'CLIENTE EXEMPLO', '99888777000166', '11222333000181', 'Venda de mercadoria'])
       expect(texto, proibido).not.toContain(proibido)
   })
 })

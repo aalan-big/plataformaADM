@@ -1,5 +1,5 @@
 // ============================================================================
-// Porta: o emissor fiscal (fiscal FIS-03 §6.2; a FIS-04 acrescenta emitir e
+// Porta: o emissor fiscal (fiscal FIS-03 §6.2: conferir; FIS-04 §6.3: emitir e
 // consultar). É a ÚNICA porta de saída para a NotaBig na emissão.
 // ============================================================================
 import type { Ambiente } from '../../dominio/ambiente'
@@ -29,7 +29,30 @@ export type Conferencia = {
   totais: Record<string, unknown> // idem
 }
 
+// As situações que a NotaBig devolve, já nos NOSSOS nomes (maiúsculas; a infra traduz).
+export type SituacaoNaNotabig = 'PROCESSANDO' | 'AUTORIZADA' | 'REJEITADA' | 'DENEGADA' | 'CANCELADA'
+
+// A nota como a NotaBig descreve, já nos NOSSOS nomes (camelCase).
+export type NotaDoProvedor = {
+  ref: string
+  situacao: SituacaoNaNotabig
+  codigoSefaz: string | null
+  motivo: string | null
+  chave: string | null
+  serie: number
+  numero: number
+  protocolo: string | null // nulo enquanto PROCESSANDO
+  modelo: number
+  jaExistia: boolean | null // só a emissão traz; é informação, não decide nada nosso
+}
+
 export interface EmissorFiscal {
   // Não grava, não reserva número, não vai à Sefaz. Lança ErroDoProvedor se a NotaBig recusar.
   conferir(pedido: Contexto & { pedido: PedidoDeNota }): Promise<Conferencia>
+  // Emite. Devolve a nota tanto no 200 (autorizada) quanto no 202 (processando) da NotaBig:
+  // a diferença fica na "situacao", não no status HTTP.
+  emitir(pedido: Contexto & { pedido: PedidoDeNota }): Promise<NotaDoProvedor>
+  // Consulta como a nota está (a NotaBig não fala com a Sefaz aqui). O cnpj é obrigatório:
+  // evita o 409 "a ref existe em mais de um CNPJ".
+  consultar(pedido: Contexto & { cnpj: string; ref: string }): Promise<NotaDoProvedor>
 }

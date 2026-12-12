@@ -11,7 +11,7 @@ import { z } from 'zod'
 import { ErroDoProvedor } from '../../dominio/erros'
 import type { IdentidadeDoToken } from '../../aplicacao/portas/consulta-do-token'
 import type { CertificadoAtivo } from '../../aplicacao/portas/cofre-de-certificados'
-import type { Conferencia } from '../../aplicacao/portas/emissor-fiscal'
+import type { Conferencia, NotaDoProvedor } from '../../aplicacao/portas/emissor-fiscal'
 
 // O formato mínimo que esperamos do GET /eu, nos nomes DA NOTABIG.
 // "looseObject" aceita campos novos da NotaBig sem falhar; eles só não chegam à nossa resposta.
@@ -99,5 +99,38 @@ export function lerCertificado(status: number, corpo: unknown, id: string): Cert
   return {
     cnpj: c.cnpj, titular: c.titular, numeroSerie: c.numero_serie, impressaoDigital: c.impressao_digital,
     validoDe: c.valido_de, validoAte: c.valido_ate, venceEmDias: c.vence_em_dias,
+  }
+}
+
+// ── Nota (fiscal FIS-04 §6.7) ────────────────────────────────────────────────────
+
+// Situações DA NOTABIG (minúsculas) → as nossas (MAIÚSCULAS, padrão dos enums do projeto).
+const SITUACOES = {
+  processando: 'PROCESSANDO', autorizada: 'AUTORIZADA', rejeitada: 'REJEITADA', denegada: 'DENEGADA', cancelada: 'CANCELADA',
+} as const
+
+// O mínimo que esperamos da nota, nos nomes DA NOTABIG. Situação desconhecida = resposta inesperada.
+const respostaDaNota = z.looseObject({
+  ref: z.string(),
+  situacao: z.enum(['processando', 'autorizada', 'rejeitada', 'denegada', 'cancelada']),
+  codigo_sefaz: z.string().nullable().optional(),
+  motivo: z.string().nullable().optional(),
+  chave: z.string().nullable().optional(),
+  serie: z.number().int(),
+  numero: z.number().int(),
+  protocolo: z.string().nullable().optional(),
+  modelo: z.number().int(),
+  ja_existia: z.boolean().optional(),
+})
+
+// Lê a nota e devolve no NOSSO formato: ausente vira null (api-contract §4); situação em MAIÚSCULAS.
+export function lerNota(status: number, corpo: unknown, id: string): NotaDoProvedor {
+  const lido = respostaDaNota.safeParse(corpo)
+  if (!lido.success) throw respostaForaDoFormato(lido.error, status, id)
+  const n = lido.data
+  return {
+    ref: n.ref, situacao: SITUACOES[n.situacao], codigoSefaz: n.codigo_sefaz ?? null, motivo: n.motivo ?? null,
+    chave: n.chave ?? null, serie: n.serie, numero: n.numero, protocolo: n.protocolo ?? null, modelo: n.modelo,
+    jaExistia: n.ja_existia ?? null,
   }
 }

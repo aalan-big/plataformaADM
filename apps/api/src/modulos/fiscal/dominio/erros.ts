@@ -131,3 +131,53 @@ export const MENSAGEM_DO_CNPJ = 'O CNPJ deve ter 14 dígitos e ser enviado entre
 export function cnpjInvalido(): ErroDeNegocio {
   return new ErroDeNegocio('ENTRADA_INVALIDA', 'Alguns campos estão inválidos.', 'ENTRADA_INVALIDA', [{ campo: 'cnpj', mensagem: MENSAGEM_DO_CNPJ }])
 }
+
+// ── Emissão e consulta (fiscal FIS-04 §4.3) ──────────────────────────────────────
+// 409 (CONFLITO) = o pedido está bem formado, mas o ESTADO impede; 422 = dados da nota recusados.
+
+// O que a mensagem da Sefaz precisa: o código e o motivo (podem não vir).
+type RespostaDaSefaz = { codigoSefaz: string | null; motivo: string | null }
+const daSefaz = (nota: RespostaDaSefaz) => `código ${nota.codigoSefaz ?? 'não informado'}: ${nota.motivo ?? 'sem motivo informado'}`
+
+// 422: corrigindo os dados e reenviando com a MESMA ref e o MESMO número, a nota pode ser autorizada.
+export function notaRejeitadaPelaSefaz(nota: RespostaDaSefaz): ErroDeNegocio {
+  return new ErroDeNegocio('NOTA_REJEITADA_PELA_SEFAZ',
+    `A Sefaz rejeitou a nota (${daSefaz(nota)}). Corrija os dados e envie de novo com a mesma ref e o mesmo número.`, 'ENTRADA_INVALIDA')
+}
+
+// 409: nota denegada não volta; o número fica gasto.
+export function notaDenegadaPelaSefaz(nota: RespostaDaSefaz): ErroDeNegocio {
+  return new ErroDeNegocio('NOTA_DENEGADA_PELA_SEFAZ',
+    `A Sefaz denegou a nota (${daSefaz(nota)}). Este número não pode ser usado de novo.`, 'CONFLITO')
+}
+
+// 409 com o texto da NotaBig (ela não manda código por causa: N1).
+export function numeroJaUsado(mensagemDaNotabig: string): ErroDeNegocio {
+  return new ErroDeNegocio('NUMERO_JA_USADO', mensagemDaNotabig, 'CONFLITO')
+}
+
+export function emitenteSemCertificado(): ErroDeNegocio {
+  return new ErroDeNegocio('EMITENTE_SEM_CERTIFICADO',
+    'O CNPJ emitente não tem certificado ativo na NotaBig. Envie o certificado (POST /v2/fiscal/certificados) e tente de novo.', 'CONFLITO')
+}
+
+// A própria NotaBig recusou o ambiente (ex.: produção ainda não liberada para o CNPJ): o texto é o dela.
+export function ambienteNaoLiberadoPelaNotabig(mensagemDaNotabig: string): ErroDeNegocio {
+  return new ErroDeNegocio('AMBIENTE_NAO_LIBERADO', mensagemDaNotabig, 'CONFLITO')
+}
+
+// 409: a mesma ref está sendo emitida agora (na NotaBig ou por outra chamada nossa).
+export function refEmProcessamento(): ErroDeNegocio {
+  return new ErroDeNegocio('REF_EM_PROCESSAMENTO', 'Esta nota está sendo emitida agora. Repita em alguns segundos.', 'CONFLITO')
+}
+
+// 409: a ref já existe no nosso registro com outros valores (a ref é a identidade da nota).
+export function refJaUsadaComOutroNumero(registro: { ref: string; numero: number; serie: number; modelo: number; ambiente: number }): ErroDeNegocio {
+  return new ErroDeNegocio('REF_JA_USADA_COM_OUTRO_NUMERO',
+    `A ref ${registro.ref} já foi usada com o número ${registro.numero}, série ${registro.serie}, modelo ${registro.modelo}, ambiente ${registro.ambiente}. Use outra ref ou os mesmos valores.`,
+    'CONFLITO')
+}
+
+export function notaNaoEncontrada(): ErroDeNegocio {
+  return new ErroDeNegocio('NOTA_NAO_ENCONTRADA', 'Não há nota com esta ref para este CNPJ.', 'NAO_ENCONTRADO')
+}

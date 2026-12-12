@@ -9,6 +9,7 @@
 // ============================================================================
 import { ErroDoProvedor, type CampoRecusado, type DesfechoDoErro } from '../../dominio/erros'
 import type { RespostaDaNotabig } from './cliente-http'
+import { lerNota } from './mapper-resposta'
 
 // Classificação PELO STATUS HTTP (tabela da §6.5). O 422 é refinado pelas specs seguintes
 // (pela "camada" e pelo texto); nesta parte comum ele é uma recusa antes da Sefaz (D-10).
@@ -88,8 +89,40 @@ function erroDo422(resposta: RespostaDaNotabig, idDaRequisicao: string): ErroDoP
     return novo('RECUSADO_ANTES_DA_SEFAZ', [...errors, ...camposDaLista(corpo, 'divergencias', 'Divergência na conta da nota.')], { camada: 'conta' })
   if (corpo.camada === 'regras')
     return novo('RECUSADO_ANTES_DA_SEFAZ', [...errors, ...camposDaLista(corpo, 'problemas', 'Problema nas regras da Sefaz.')], { camada: 'regras' })
-  if (corpo.camada === 'sefaz') return novo('RECUSADO_PELA_SEFAZ', [], { camada: 'sefaz' })
-  return novo('RECUSADO_ANTES_DA_SEFAZ', errors, { camada: null })
+  if (corpo.camada === 'sefaz') {
+    // A Sefaz rejeitou ou denegou: a nota vem junto. Premissa (DV-26/36): ela vem no campo
+    // "nota" do corpo ou nos próprios campos do corpo. Sem nota legível → resposta inesperada.
+    try {
+      const nota = lerNota(resposta.status, ehObjeto(corpo.nota) ? corpo.nota : corpo, idDaRequisicao)
+      return novo('RECUSADO_PELA_SEFAZ', [], { camada: 'sefaz', nota })
+    } catch (erro) {
+      if (erro instanceof ErroDoProvedor) return erro
+      throw erro
+    }
+  }
+  return novo('RECUSADO_ANTES_DA_SEFAZ', errors, { camada: null, ...motivoLocalPeloTexto(mensagem) })
+}
+
+// Tira acentos e maiúsculas: "Número já USADO" → "numero ja usado". "NFD" separa a letra
+// do acento, e a expressão remove os acentos soltos.
+function semAcento(texto: string): string {
+  return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+}
+
+// Os 422 "sem camada" que a emissão (FIS-04 §6.7) reconhece PELO TEXTO, porque a NotaBig ainda
+// não manda um código por causa (N1). Os fragmentos são PREMISSA (DV-26): as frases exatas não
+// estão no repositório. Se mudarem, ajuste SÓ esta tabela. Texto desconhecido não ganha motivoLocal
+// e vira a recusa genérica (nada se perde: a mensagem da NotaBig vai junto).
+const FRAGMENTOS: { todos: string[]; motivoLocal: string }[] = [
+  { todos: ['numero', 'usad'], motivoLocal: 'NUMERO_JA_USADO' },
+  { todos: ['certificado'], motivoLocal: 'EMITENTE_SEM_CERTIFICADO' },
+  { todos: ['producao'], motivoLocal: 'AMBIENTE_NAO_LIBERADO' },
+]
+
+function motivoLocalPeloTexto(mensagem: string): { motivoLocal?: string } {
+  const texto = semAcento(mensagem)
+  const achado = FRAGMENTOS.find(fragmento => fragmento.todos.every(pedaco => texto.includes(pedaco)))
+  return achado ? { motivoLocal: achado.motivoLocal } : {}
 }
 
 // Monta o ErroDoProvedor de uma resposta 4xx. O 422 é lido pela camada; o resto, pelo status.

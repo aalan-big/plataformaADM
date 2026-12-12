@@ -2,12 +2,12 @@
 
 | Campo        | Valor |
 |--------------|-------|
-| Status       | Backlog |
+| Status       | Concluída (2026-12-12) |
 | Lugar        | Sistema novo (`apps/api/prisma/`, `apps/api/src/modulos/fiscal/`) |
-| Fase         | 3 · Fiscal, construção antecipada ([ADR-001 do fiscal](../../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), aceita em 2026-12-12) |
-| Dependências | [FIS-01](./completed/SPEC-01-BASE-FISCAL.md) **com a base Prisma**; [FIS-03](./completed/SPEC-03-CONFERENCIA-FISCAL.md) (formato do pedido, modelo, ambiente, `ref`, tradução da recusa, porta `EmissorFiscal`). Para o teste real: certificado ativo do CNPJ de teste no cofre (já está, segundo o `10` N10) |
+| Fase         | 3 · Fiscal, construção antecipada ([ADR-001 do fiscal](../../../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), aceita em 2026-12-12) |
+| Dependências | [FIS-01](./SPEC-01-BASE-FISCAL.md) **com a base Prisma**; [FIS-03](./SPEC-03-CONFERENCIA-FISCAL.md) (formato do pedido, modelo, ambiente, `ref`, tradução da recusa, porta `EmissorFiscal`). Para o teste real: certificado ativo do CNPJ de teste no cofre (já está, segundo o `10` N10) |
 | Bloqueia     | — (próximos planos: cancelamento, carta, inutilização, arquivos, NFC-e, ponte `legado-erp`, tarefa `conferir-pendentes`) |
-| Referência   | Plano [`09`](../../../docs/fiscal-v2/09-plano-primeira-entrega-notabig.md) §1.2, §1.4 (E1, E2, E4), §4 inteira e §5.2 (F4); [`08`](../../../docs/fiscal-v2/08-emissao-nfe.md) §3 (E2); [`10`](../../../docs/fiscal-v2/10-pendencias-e-divergencias-notabig.md) §3 (numeração), §4 (N1, N5, N6, N7) e §5 (U2, U5); regra [`api-contract`](../../rules/api-contract.md); skill [`migration`](../../skills/migration/SKILL.md) |
+| Referência   | Plano [`09`](../../../../docs/fiscal-v2/09-plano-primeira-entrega-notabig.md) §1.2, §1.4 (E1, E2, E4), §4 inteira e §5.2 (F4); [`08`](../../../../docs/fiscal-v2/08-emissao-nfe.md) §3 (E2); [`10`](../../../../docs/fiscal-v2/10-pendencias-e-divergencias-notabig.md) §3 (numeração), §4 (N1, N5, N6, N7) e §5 (U2, U5); regra [`api-contract`](../../../rules/api-contract.md); skill [`migration`](../../../skills/migration/SKILL.md) |
 
 > **Revisão 1 (2026-12-12) — formato da `api-contract` e recomendações aceitas (usuário):**
 > - Resposta em `camelCase` (`codigoSefaz`, `jaExistia`...), com `orientacao` e `registro` sempre presentes (`null` quando não se aplicam).
@@ -17,6 +17,17 @@
 > - Status por tipo de erro (`api-contract` §5): regra de negócio e conflito em **409** (`NOTA_DENEGADA_PELA_SEFAZ`, `NUMERO_JA_USADO`, `AMBIENTE_NAO_LIBERADO`, `EMITENTE_SEM_CERTIFICADO`); dados da nota recusados em **422**.
 > - Na emissão, o CNPJ sem certificado ganhou código próprio, `EMITENTE_SEM_CERTIFICADO` (409), resolvendo a DV-25.
 > - Aceitas: sem unicidade de número no banco (D-1) e os arquivos novos `portas/diario.ts` e `infra/diario-pino.ts` (D-11).
+
+> **Revisão 2 (2026-12-12) — ajustes da implementação (nenhum muda o escopo):**
+> - **Migração:** `apps/api/prisma/migrations/20261212164442_fiscal_nota/` (gerada com `migrate dev --create-only` num banco descartável e revisada: só `CREATE SCHEMA IF NOT EXISTS "fiscal"`, o `CREATE TYPE`, o `CREATE TABLE` e o índice `nota_cnpj_ref_unica`; nada no `public`). Ganhou um comentário de cabeçalho antes do commit.
+> - **422 `camada: "sefaz"` (premissa nova, DV-36):** o plano não diz onde a nota vem no corpo do 422. A infra lê o campo `nota` do corpo, ou os próprios campos do corpo. Sem nota legível, o desfecho é `INCERTO` (o registro continua `ENVIANDO` e a resposta manda consultar), em vez de adivinhar a situação.
+> - **Mensagem do "sem resposta" na emissão:** leva a ref e o CNPJ concretos (`... consulte GET /v2/fiscal/nfe/teste-0001?cnpj=11222333000181.`), no mesmo formato da `orientacao`, em vez do `{ref}` literal da tabela §4.3.
+> - **`Diario`:** `aviso(mensagem, dados?)` e `erro(mensagem, dados?)`; os dados levam `ref`, CNPJ **mascarado**, número, série e `idDaRequisicao`. Para isso o `mascararCnpj` saiu de `infra/notabig/cliente-http.ts` (FIS-01) para `dominio/cnpj.ts` (o cliente passa a importar de lá).
+> - **Repositório Prisma:** criado pelo Nest com `useClass` (`@Injectable()`, recebendo o `ClienteDoPrisma`), porque a regra `prisma-so-na-infra` (FIS-01) recusa o `fiscal.module.ts` importando o cliente do Prisma. A violação de unicidade é reconhecida pelo código `P2002` (a única unicidade da tabela, além da chave primária gerada, é a `nota_cnpj_ref_unica`).
+> - **`ResultadoDaNota` e `orientacaoDa`** ficam em `aplicacao/emitir-nota.ts` e a consulta reaproveita. Um 2xx diferente de 200/202 na emissão é `INCERTO`.
+> - **Testes:** as rotas usam o registro em memória no lugar do banco; o critério 11 (corrida) roda no teste de integração com o banco descartável, no nível do caso de uso, com uma "barreira" que faz as duas emissões disputarem a criação de verdade. O teste da FIS-03 do 422 `sefaz` sem nota passou a esperar `INCERTO`.
+> - **Não admin 403:** DV-35 (FIS-01 Revisão 3).
+> - **Fora da lista:** `dominio/cnpj.ts` e `infra/notabig/cliente-http.ts` (a mudança do `mascararCnpj`), `infra/notabig/cofre-notabig.ts` não mudou.
 
 ## 1. Objetivo
 
@@ -79,7 +90,7 @@ Emitir a NF-e (modelo 55) pela NotaBig e consultá-la, guardando **o nosso regis
 |------|-------|
 | Quem chama | Painel administrativo (ou teste) · `@RotaDoAdmin()` (U1) |
 | NotaBig | `POST /nfe` (`nfe:emitir`). Limites: 60 pedidos/min em teste; em produção, 30/min por CNPJ neste método |
-| Corpo | O `PedidoDeNota` da [FIS-03 §6.5](./completed/SPEC-03-CONFERENCIA-FISCAL.md#65-formato-do-pedido-httpesquemasts) (formato da NotaBig), **repassado**, com a `ref` **obrigatória** (1 a 60 caracteres) |
+| Corpo | O `PedidoDeNota` da [FIS-03 §6.5](./SPEC-03-CONFERENCIA-FISCAL.md#65-formato-do-pedido-httpesquemasts) (formato da NotaBig), **repassado**, com a `ref` **obrigatória** (1 a 60 caracteres) |
 | Sucesso | **201** quando esta chamada **criou** o registro da nota; **200** quando o registro já existia (repetição ou reenvio da mesma `ref`). Vale para qualquer `situacao` devolvida (`AUTORIZADA`, `PROCESSANDO`...) |
 
 Validações locais **antes** de qualquer gravação ou chamada (`09` §4.2):
@@ -142,7 +153,7 @@ Saída (formato da `api-contract` §4):
 | Entrada | `ref` no caminho (1 a 60 caracteres); `cnpj` na query, **obrigatório** na nossa rota (14 dígitos), para evitar o 409 "a ref existe em mais de um CNPJ" (`09` §5.2) |
 | Sucesso | **200**, mesmo formato da §4.1, com `jaExistia: null`. `registro` é `null` quando `FISCAL_ANEXAR_REGISTRO=false` **ou** quando a nota não foi emitida por esta plataforma (não criamos registro na consulta) |
 
-### 4.3. Erros (acrescentam à [tabela comum da FIS-01 §4.2](./completed/SPEC-01-BASE-FISCAL.md#42-tradução-comum-dos-erros-da-notabig-vale-para-todas-as-rotas-do-módulo))
+### 4.3. Erros (acrescentam à [tabela comum da FIS-01 §4.2](./SPEC-01-BASE-FISCAL.md#42-tradução-comum-dos-erros-da-notabig-vale-para-todas-as-rotas-do-módulo))
 
 Desfechos da emissão (refina a tabela do `09` §4.3; a coluna "registro" diz como o nosso registro fica). Todos com `detalhes: null`, salvo onde a coluna diz outra coisa.
 
@@ -553,8 +564,8 @@ export const respostaDaNota = z.object({
 
 ## 8. Ajustes em outras specs
 
-- **[FIS-03](./completed/SPEC-03-CONFERENCIA-FISCAL.md)** — nenhuma mudança de comportamento: o `nfe.controller.ts` e o `emissor-fiscal.ts` criados lá ganham métodos aqui.
-- **Backup [SPEC-09](../backup/SPEC-09-SCHEMA-PROPRIO-BACKUP.md)** — a primeira migração do `apps/api` passa a ser a desta spec; a da BKP-09 entra depois dela na mesma pasta (a nota de revisão da FIS-01 §8 já cobre).
+- **[FIS-03](./SPEC-03-CONFERENCIA-FISCAL.md)** — nenhuma mudança de comportamento: o `nfe.controller.ts` e o `emissor-fiscal.ts` criados lá ganham métodos aqui.
+- **Backup [SPEC-09](../../backup/SPEC-09-SCHEMA-PROPRIO-BACKUP.md)** — a primeira migração do `apps/api` passa a ser a desta spec; a da BKP-09 entra depois dela na mesma pasta (a nota de revisão da FIS-01 §8 já cobre).
 
 ## 9. Critérios de aceite
 
@@ -562,33 +573,33 @@ Reaproveitam e refinam os do `09` §4.7 (F3) e §5.2 (F4).
 
 **Emissão (F3)**
 
-- [ ] 1. NotaBig 200 numa `ref` nova: nossa rota responde **201**, registro `AUTORIZADA` com chave e protocolo, resposta com os campos da §4.1 em `camelCase` e `orientacao: null`; com `FISCAL_ANEXAR_REGISTRO=true` o `registro` vem preenchido; com `false`, `registro: null`.
-- [ ] 2. NotaBig 202 numa `ref` nova: registro `PROCESSANDO` e resposta **201** com `situacao: "PROCESSANDO"`, `protocolo: null` e a `orientacao`.
-- [ ] 3. Repetir a mesma `ref` e o mesmo corpo: **200**, **sem segundo registro** (atualiza o mesmo); repetir sobre `AUTORIZADA` **não** a rebaixa, nem quando a repetição esgota o tempo.
-- [ ] 4. Mesma `ref` com outro `numero` (ou `serie`, `modelo`, `ambiente`): **409 `REF_JA_USADA_COM_OUTRO_NUMERO`**, sem chamar a NotaBig.
-- [ ] 5. Rejeição da Sefaz: registro `REJEITADA` com código e motivo, resposta **422 `NOTA_REJEITADA_PELA_SEFAZ`** com o código e o motivo na mensagem e `detalhes: null`; o reenvio com a mesma `ref` e o mesmo número volta a ser aceito (registro passa por `ENVIANDO` e termina `AUTORIZADA`; resposta 200).
-- [ ] 6. Denegação: registro `DENEGADA`, **409 `NOTA_DENEGADA_PELA_SEFAZ`**; nenhuma resposta posterior tira a nota de `DENEGADA`.
-- [ ] 7. Tempo esgotado: registro **continua `ENVIANDO`**, resposta 503 `NOTABIG_SEM_RESPOSTA` com a orientação; o reenvio seguinte atualiza o **mesmo** registro.
-- [ ] 8. `ambiente: 1` (padrão) ou `modelo: 65`: **409** sem chamar a NotaBig e **sem criar registro**.
-- [ ] 9. Os desfechos 401, 403, 429 e 409 da NotaBig geram os `codigo`, os status e a situação do registro da tabela §4.3, com `detalhes: null`; 401/429 numa nota `PROCESSANDO` não a mudam.
-- [ ] 10. Nenhum log contém o token, a chave de teste, o corpo da nota, dados do destinatário ou o CNPJ inteiro.
-- [ ] 11. Duas chamadas simultâneas com a mesma `ref` nova resultam em **um** registro; uma responde 201 e a outra 409 `REF_EM_PROCESSAMENTO` sem chamada à NotaBig (teste de integração com o banco descartável).
-- [ ] 12. 422 de conta, regras e sem camada geram registro `RECUSADA` e os três códigos da FIS-03 com a lista em `detalhes`; "número já usado", "sem certificado" e "produção não liberada" geram registro `RECUSADA` e **409** `NUMERO_JA_USADO`, `EMITENTE_SEM_CERTIFICADO` e `AMBIENTE_NAO_LIBERADO` (com os fragmentos de texto da premissa).
+- [x] 1. NotaBig 200 numa `ref` nova: nossa rota responde **201**, registro `AUTORIZADA` com chave e protocolo, resposta com os campos da §4.1 em `camelCase` e `orientacao: null`; com `FISCAL_ANEXAR_REGISTRO=true` o `registro` vem preenchido; com `false`, `registro: null`. _(verificado: `rotas-v2.test.ts` (1, com e sem `FISCAL_ANEXAR_REGISTRO`) e `emitir-nota.test.ts` (1))_
+- [x] 2. NotaBig 202 numa `ref` nova: registro `PROCESSANDO` e resposta **201** com `situacao: "PROCESSANDO"`, `protocolo: null` e a `orientacao`. _(verificado: `rotas-v2.test.ts` (2) e `emitir-nota.test.ts` (2))_
+- [x] 3. Repetir a mesma `ref` e o mesmo corpo: **200**, **sem segundo registro** (atualiza o mesmo); repetir sobre `AUTORIZADA` **não** a rebaixa, nem quando a repetição esgota o tempo. _(verificado: `rotas-v2.test.ts` (1 e 7/3) e `emitir-nota.test.ts` (3 e 10))_
+- [x] 4. Mesma `ref` com outro `numero` (ou `serie`, `modelo`, `ambiente`): **409 `REF_JA_USADA_COM_OUTRO_NUMERO`**, sem chamar a NotaBig. _(verificado: `rotas-v2.test.ts` (4) e `emitir-nota.test.ts` (7))_
+- [x] 5. Rejeição da Sefaz: registro `REJEITADA` com código e motivo, resposta **422 `NOTA_REJEITADA_PELA_SEFAZ`** com o código e o motivo na mensagem e `detalhes: null`; o reenvio com a mesma `ref` e o mesmo número volta a ser aceito (registro passa por `ENVIANDO` e termina `AUTORIZADA`; resposta 200). _(verificado: `rotas-v2.test.ts` (5/6) e `emitir-nota.test.ts` (3a e 9))_
+- [x] 6. Denegação: registro `DENEGADA`, **409 `NOTA_DENEGADA_PELA_SEFAZ`**; nenhuma resposta posterior tira a nota de `DENEGADA`. _(verificado: `rotas-v2.test.ts` (5/6), `emitir-nota.test.ts` (3a) e `nota.test.ts` (DENEGADA só vai para DENEGADA))_
+- [x] 7. Tempo esgotado: registro **continua `ENVIANDO`**, resposta 503 `NOTABIG_SEM_RESPOSTA` com a orientação; o reenvio seguinte atualiza o **mesmo** registro. _(verificado: `rotas-v2.test.ts` (7/3) e `emitir-nota.test.ts` (6))_
+- [x] 8. `ambiente: 1` (padrão) ou `modelo: 65`: **409** sem chamar a NotaBig e **sem criar registro**. _(verificado: `rotas-v2.test.ts` (8) e `emitir-nota.test.ts` (8))_
+- [x] 9. Os desfechos 401, 403, 429 e 409 da NotaBig geram os `codigo`, os status e a situação do registro da tabela §4.3, com `detalhes: null`; 401/429 numa nota `PROCESSANDO` não a mudam. _(verificado: `rotas-v2.test.ts` (9/12), `emitir-nota.test.ts` (4 e 5) e `confirmar-nota.test.ts`)_
+- [x] 10. Nenhum log contém o token, a chave de teste, o corpo da nota, dados do destinatário ou o CNPJ inteiro. _(verificado: `rotas-v2.test.ts` (10) e `emissor-notabig.test.ts` (7): varredura do log)_
+- [x] 11. Duas chamadas simultâneas com a mesma `ref` nova resultam em **um** registro; uma responde 201 e a outra 409 `REF_EM_PROCESSAMENTO` sem chamada à NotaBig (teste de integração com o banco descartável). _(verificado: `registro-de-notas-prisma.integracao.test.ts` (11), com o PostgreSQL local e descartável)_
+- [x] 12. 422 de conta, regras e sem camada geram registro `RECUSADA` e os três códigos da FIS-03 com a lista em `detalhes`; "número já usado", "sem certificado" e "produção não liberada" geram registro `RECUSADA` e **409** `NUMERO_JA_USADO`, `EMITENTE_SEM_CERTIFICADO` e `AMBIENTE_NAO_LIBERADO` (com os fragmentos de texto da premissa). _(verificado: `emitir-nota.test.ts` (3b e 3c), `mapper-erros.test.ts` (5) e `rotas-v2.test.ts` (9/12))_
 
 **Consulta (F4)**
 
-- [ ] 13. `PROCESSANDO` que virou `AUTORIZADA` na NotaBig: a consulta atualiza o registro e responde 200 com `jaExistia: null`.
-- [ ] 14. Consulta sem `cnpj` (ou com CNPJ inválido): **422**, sem chamar.
-- [ ] 15. `ref` inexistente: **404 `NOTA_NAO_ENCONTRADA`** com `detalhes: null`, e o registro local (se houver) não muda.
-- [ ] 16. Consultar duas vezes a mesma nota autorizada não altera nada além de `atualizadaEm`.
-- [ ] 17. Nota emitida fora desta plataforma: 200 com a nota e `registro: null` (mesmo com `FISCAL_ANEXAR_REGISTRO=true`); nenhum registro criado.
+- [x] 13. `PROCESSANDO` que virou `AUTORIZADA` na NotaBig: a consulta atualiza o registro e responde 200 com `jaExistia: null`. _(verificado: `consultar-nota.test.ts` (1) e `rotas-v2.test.ts` (13))_
+- [x] 14. Consulta sem `cnpj` (ou com CNPJ inválido): **422**, sem chamar. _(verificado: `rotas-v2.test.ts` (3/14))_
+- [x] 15. `ref` inexistente: **404 `NOTA_NAO_ENCONTRADA`** com `detalhes: null`, e o registro local (se houver) não muda. _(verificado: `consultar-nota.test.ts` (3) e `rotas-v2.test.ts` (15))_
+- [x] 16. Consultar duas vezes a mesma nota autorizada não altera nada além de `atualizadaEm`. _(verificado: `consultar-nota.test.ts` (4) e `confirmar-nota.test.ts` (D-5))_
+- [x] 17. Nota emitida fora desta plataforma: 200 com a nota e `registro: null` (mesmo com `FISCAL_ANEXAR_REGISTRO=true`); nenhum registro criado. _(verificado: `consultar-nota.test.ts` (2) e `rotas-v2.test.ts` (17))_
 
 **Dados e gerais**
 
-- [ ] 18. A migração aplica num banco descartável, cria só o schema `fiscal` (com a tabela, o enum em maiúsculas e o índice único) e não toca o `public`; `prisma migrate status` em dia.
-- [ ] 19. `registro-de-notas-prisma.integracao.test.ts` verde contra o banco descartável.
-- [ ] 20. `openapi.json` com as rotas (201 e 200 documentados no `POST`); nenhum campo em `snake_case` nas respostas; `typecheck`, `fronteiras` e testes verdes.
-- [ ] 21. **Teste real em homologação** (com o usuário; `ambiente: 2`; ref com o prefixo de teste; número que o usuário indicar): emitir → 201 com `AUTORIZADA` ou `PROCESSANDO`; consultar até `AUTORIZADA`; repetir a emissão → 200, `jaExistia: true` e o mesmo registro. Marcado para a skill `verify`. **Nunca** `ambiente: 1`.
+- [x] 18. A migração aplica num banco descartável, cria só o schema `fiscal` (com a tabela, o enum em maiúsculas e o índice único) e não toca o `public`; `prisma migrate status` em dia. _(verificado: migração aplicada num banco descartável (`migrate deploy` + `migrate status` "up to date"); `registro-de-notas-prisma.integracao.test.ts` (6/18) e `prisma.integracao.test.ts`)_
+- [x] 19. `registro-de-notas-prisma.integracao.test.ts` verde contra o banco descartável. _(verificado: os 7 testes de integração do registro verdes)_
+- [x] 20. `openapi.json` com as rotas (201 e 200 documentados no `POST`); nenhum campo em `snake_case` nas respostas; `typecheck`, `fronteiras` e testes verdes. _(verificado: `openapi.json` com `POST /v2/fiscal/nfe` (200 e 201) e `GET /v2/fiscal/nfe/{ref}`; nenhum nome da NotaBig nas respostas; `typecheck`, `fronteiras`, `openapi:conferir` e os 612 testes verdes; a API compilada subiu num banco descartável e respondeu 503 `NOTABIG_NAO_CONFIGURADA`)_
+- [ ] 21. **Teste real em homologação** (com o usuário; `ambiente: 2`; ref com o prefixo de teste; número que o usuário indicar): emitir → 201 com `AUTORIZADA` ou `PROCESSANDO`; consultar até `AUTORIZADA`; repetir a emissão → 200, `jaExistia: true` e o mesmo registro. Marcado para a skill `verify`. **Nunca** `ambiente: 1`. _(**não verificado**: teste real é do usuário; depende do `.env`, da janela até 2026-12-19 e da confirmação de cada chamada)_
 
 ## 10. Casos de teste
 

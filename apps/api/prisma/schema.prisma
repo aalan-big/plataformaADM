@@ -6,10 +6,10 @@
 // ============================================================================
 
 generator client {
-  provider            = "prisma-client"                  // gerador novo do Prisma 7 (gera arquivos .ts)
+  provider            = "prisma-client" // gerador novo do Prisma 7 (gera arquivos .ts)
   output              = "../src/plataforma/banco/gerado" // fora do node_modules: não colide com o client do legado
-  moduleFormat        = "cjs"                            // o apps/api compila para CommonJS
-  importFileExtension = "js"                             // imports com ".js": o tsc do apps/api não aceita ".ts"
+  moduleFormat        = "cjs" // o apps/api compila para CommonJS
+  importFileExtension = "js" // imports com ".js": o tsc do apps/api não aceita ".ts"
 }
 
 datasource db {
@@ -17,4 +17,44 @@ datasource db {
   schemas  = ["fiscal"] // a backup SPEC-09 acrescenta "backup" aqui
 }
 
-// Sem model nesta spec: a tabela "nota" nasce na FIS-04.
+// ── Fiscal (fiscal FIS-04 §5.1) ──────────────────────────────────────────────────
+
+/// Situação do NOSSO registro de uma nota. As da NotaBig (em maiúsculas, padrão dos enums
+/// do projeto) mais duas locais: ENVIANDO e RECUSADA.
+enum SituacaoDaNota {
+  ENVIANDO // local: gravado ANTES de chamar a NotaBig; pode ter virado nota lá
+  PROCESSANDO // NotaBig: a Sefaz não respondeu a tempo; a NotaBig consulta sozinha a cada minuto
+  AUTORIZADA // NotaBig: a Sefaz autorizou
+  REJEITADA // NotaBig: a Sefaz rejeitou; corrigir e reenviar com a mesma ref e o mesmo número
+  DENEGADA // NotaBig: a Sefaz denegou (fim)
+  CANCELADA // NotaBig: cancelada (o cancelamento é de outro plano)
+  RECUSADA // local: a NotaBig recusou antes da Sefaz, ou nem aceitou o pedido (credencial, limite)
+
+  @@schema("fiscal")
+}
+
+/// O nosso registro de uma nota pedida à NotaBig. SÓ situação e identificadores:
+/// nunca a nota inteira nem dados do destinatário.
+model Nota {
+  id             String         @id @default(uuid()) @db.Uuid
+  cnpjEmitente   String         @map("cnpj_emitente") @db.VarChar(14) // texto: preserva o zero à esquerda
+  modelo         Int // 55 nesta fase
+  ambiente       Int // 2 nesta fase
+  ref            String         @db.VarChar(60)
+  serie          Int
+  numero         Int
+  situacao       SituacaoDaNota
+  chave          String?        @db.VarChar(44)
+  protocolo      String?        @db.VarChar(60) // nulo enquanto PROCESSANDO
+  codigoSefaz    String?        @map("codigo_sefaz") @db.VarChar(10)
+  motivo         String?        @db.VarChar(500) // texto da NotaBig/Sefaz ou o nosso código (cortado em 500)
+  idDaRequisicao String?        @map("id_da_requisicao") @db.Uuid // X-Request-Id da ÚLTIMA chamada
+  criadaEm       DateTime       @default(now()) @map("criada_em")
+  atualizadaEm   DateTime       @updatedAt @map("atualizada_em")
+
+  // Mesma regra da NotaBig: a ref é única por CNPJ. É ela que resolve duas emissões simultâneas.
+  // Sem unicidade de número nesta fase (decisão D-1 da FIS-04): rever junto da U2.
+  @@unique([cnpjEmitente, ref], map: "nota_cnpj_ref_unica")
+  @@map("nota")
+  @@schema("fiscal")
+}

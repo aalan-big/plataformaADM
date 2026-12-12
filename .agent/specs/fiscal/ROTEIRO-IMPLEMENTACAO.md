@@ -3,6 +3,8 @@
 > Skill `spec` §2.7. Série de 4 specs do módulo `fiscal` ([README](./README.md)), a partir do plano [`09`](../../../docs/fiscal-v2/09-plano-primeira-entrega-notabig.md). Escrito em 2026-12-12.
 >
 > **Revisão 1 (2026-12-12) — ordem escolhida para a implementação (usuário):** como o Prisma 7.8.0 já estava aprovado (portão 0.2), a FIS-01 **não** é partida em duas: vale a ordem alternativa prevista na nota da §1, **1+4 → 2 → 3 → 5**, isto é, FIS-01 completa (config, erros, cliente, `/eu` **e** a base Prisma) → FIS-03 → FIS-02 → FIS-04, com uma spec ativa por vez. Os "pontos de atenção por passo" da §2 continuam valendo; os do passo 1 e do passo 4 se aplicam juntos à FIS-01.
+>
+> **Revisão 2 (2026-12-12) — passos 1 a 5 implementados:** FIS-01, FIS-03, FIS-02 e FIS-04 concluídas na `feat/fiscal` (um commit por spec), testadas sem rede. O **passo 6** (verificação real, §3) continua pendente com o usuário: depende do `apps/api/.env`, de N3 e N10 e da janela até 2026-12-19.
 
 ## 0. Antes de começar (portões)
 

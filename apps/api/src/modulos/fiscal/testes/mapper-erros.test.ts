@@ -82,9 +82,44 @@ describe('erroDaNotabig — 422 pela camada', () => {
     ])
   })
 
-  it('sem camada: só os errors, camada null; camada sefaz → RECUSADO_PELA_SEFAZ', () => {
+  it('sem camada: só os errors, camada null', () => {
     const semCamada = ler({ message: 'dados inválidos', errors: { cnpj: ['a'] } })
     expect([semCamada.desfecho, semCamada.extras, semCamada.camposRecusados]).toEqual(['RECUSADO_ANTES_DA_SEFAZ', { camada: null }, [{ campo: 'cnpj', mensagem: 'a' }]])
-    expect(ler({ message: 'rejeitada', camada: 'sefaz' }).desfecho).toBe('RECUSADO_PELA_SEFAZ')
+  })
+})
+
+// ── 422 da emissão (fiscal FIS-04 §6.7 e §10.5) ──────────────────────────────────
+describe('erroDaNotabig — 422 da emissão', () => {
+  const ler = (corpo: unknown) => erroDaNotabig({ status: 422, corpo, segundosParaEsperar: null }, ID)
+  const notaRejeitada = { ref: 'teste-0001', situacao: 'rejeitada', codigo_sefaz: '539', motivo: 'Duplicidade de NF-e', serie: 1, numero: 1, modelo: 55 }
+
+  it('4. camada sefaz rejeitada e denegada → RECUSADO_PELA_SEFAZ com a nota traduzida (no campo "nota" ou no próprio corpo)', () => {
+    const noCampo = ler({ message: 'Rejeitada', camada: 'sefaz', nota: notaRejeitada })
+    expect(noCampo.desfecho).toBe('RECUSADO_PELA_SEFAZ')
+    expect(noCampo.extras).toEqual({
+      camada: 'sefaz',
+      nota: { ref: 'teste-0001', situacao: 'REJEITADA', codigoSefaz: '539', motivo: 'Duplicidade de NF-e', chave: null, serie: 1, numero: 1, protocolo: null, modelo: 55, jaExistia: null },
+    })
+    const noCorpo = ler({ message: 'Denegada', camada: 'sefaz', ...notaRejeitada, situacao: 'denegada', codigo_sefaz: '302' })
+    expect((noCorpo.extras.nota as { situacao: string }).situacao).toBe('DENEGADA')
+  })
+
+  it('camada sefaz sem nota legível → INCERTO (resposta inesperada)', () => {
+    expect(ler({ message: 'rejeitada', camada: 'sefaz' }).desfecho).toBe('INCERTO')
+  })
+
+  it.each([
+    ['O número 15 da série 1 já foi usado.', 'NUMERO_JA_USADO'],
+    ['NUMERO JA USADO NESTA SERIE', 'NUMERO_JA_USADO'],
+    ['CNPJ sem certificado ativo no cofre.', 'EMITENTE_SEM_CERTIFICADO'],
+    ['Ambiente de PRODUÇÃO não liberado.', 'AMBIENTE_NAO_LIBERADO'],
+    ['producao ainda nao liberada', 'AMBIENTE_NAO_LIBERADO'],
+  ])('5. "%s" → motivoLocal %s (sem acento e sem maiúsculas)', (message, motivoLocal) => {
+    const erro = ler({ message })
+    expect([erro.desfecho, erro.extras]).toEqual(['RECUSADO_ANTES_DA_SEFAZ', { camada: null, motivoLocal }])
+  })
+
+  it('5. texto desconhecido → sem motivoLocal (vira a recusa da conferência)', () => {
+    expect(ler({ message: 'Algo novo que a NotaBig inventou' }).extras).toEqual({ camada: null })
   })
 })

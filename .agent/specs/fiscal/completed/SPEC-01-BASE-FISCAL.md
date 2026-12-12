@@ -55,7 +55,7 @@ Criar o esqueleto do módulo `fiscal` no sistema novo e tudo o que as specs segu
 |------|------|
 | Enviar e conferir certificado | [FIS-02](./SPEC-02-CERTIFICADO-FISCAL.md) |
 | Conferência da nota | [FIS-03](./SPEC-03-CONFERENCIA-FISCAL.md) |
-| Tabela `fiscal.nota`, emissão e consulta | [FIS-04](../SPEC-04-EMISSAO-CONSULTA-FISCAL.md) |
+| Tabela `fiscal.nota`, emissão e consulta | [FIS-04](./SPEC-04-EMISSAO-CONSULTA-FISCAL.md) |
 | Tela do painel para estas rotas | Fora da série (sem spec do painel nesta entrega; o admin chama pela API ou por teste) |
 | Rotação automática do token de 90 dias | Pendência N2 do [`10`](../../../../docs/fiscal-v2/10-pendencias-e-divergencias-notabig.md) §4 (não há rota no OpenAPI) |
 | `/saude` e "lista de problemas traduzidos" do diagnóstico | Descartados pelo usuário em 2026-12-12 (`10` §5, ajuste da U4) |
@@ -181,7 +181,7 @@ No `/eu` o `404` da NotaBig **só pode** significar chave de teste faltando ou e
 
 ## 5. Dados e eventos
 
-- **Nenhuma tabela** nesta spec. O `schema.prisma` nasce com `schemas = ["fiscal"]` e **sem model**; a tabela `fiscal.nota` e a primeira migração são da [FIS-04](../SPEC-04-EMISSAO-CONSULTA-FISCAL.md) §5.
+- **Nenhuma tabela** nesta spec. O `schema.prisma` nasce com `schemas = ["fiscal"]` e **sem model**; a tabela `fiscal.nota` e a primeira migração são da [FIS-04](./SPEC-04-EMISSAO-CONSULTA-FISCAL.md) §5.
 - **Tabela de controle das migrações (`_prisma_migrations`)**: o legado já tem a dele em `public._prisma_migrations`. Se o Prisma do `apps/api` usasse a mesma `DATABASE_URL` sem cuidado, as duas cadeias de migração dividiriam a **mesma tabela** (DV-16). **Decisão D-7 (aceita em 2026-12-12):** a URL do Prisma do `apps/api` aponta o "schema padrão" para um schema só dele, **`api_migracoes`**, onde fica a tabela de controle. Conferir o comportamento com um teste descartável no scratchpad antes de escrever o arquivo (checklist da skill `spec`: comportamento de biblioteca).
 - **Eventos:** nenhum publicado nem escutado.
 

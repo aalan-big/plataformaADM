@@ -14,15 +14,20 @@ import { LOGGER } from '../../plataforma/logs/logger'
 import { CadastrarCertificado } from './aplicacao/certificado/cadastrar-certificado'
 import { ConferirCertificado } from './aplicacao/certificado/conferir-certificado'
 import { ConferirNota } from './aplicacao/conferir-nota'
+import { ConfirmarNota } from './aplicacao/confirmar-nota'
+import { ConsultarNota } from './aplicacao/consultar-nota'
 import { ConsultarToken } from './aplicacao/consultar-token'
+import { EmitirNota } from './aplicacao/emitir-nota'
 import type { OpcoesDoFiscal } from './aplicacao/opcoes-do-fiscal'
 import { CertificadosController } from './http/certificados.controller'
 import { EuController } from './http/eu.controller'
 import { NfeController } from './http/nfe.controller'
+import { DiarioPino } from './infra/diario-pino'
 import { ClienteHttpNotabig } from './infra/notabig/cliente-http'
 import { CofreNotabig } from './infra/notabig/cofre-notabig'
 import { EmissorNotabig } from './infra/notabig/emissor-notabig'
 import { TokenNotabig } from './infra/notabig/token-notabig'
+import { RegistroDeNotasPrisma } from './infra/prisma/registro-de-notas-prisma'
 import { RelogioDoSistema } from './infra/relogio-do-sistema'
 
 // Os tokens das portas do fiscal (os testes trocam as implementações por estes nomes).
@@ -32,6 +37,8 @@ export const CLIENTE_NOTABIG = Symbol('ClienteHttpNotabig')
 export const CONSULTA_DO_TOKEN = Symbol('ConsultaDoToken')
 export const EMISSOR_FISCAL = Symbol('EmissorFiscal')
 export const COFRE_DE_CERTIFICADOS = Symbol('CofreDeCertificados')
+export const REGISTRO_DE_NOTAS = Symbol('RegistroDeNotas')
+export const DIARIO = Symbol('DiarioDoFiscal')
 
 // Atalho: "para criar <Classe>, chame new Classe(...) com estas dependências, nesta ordem".
 function casoDeUso<T>(Classe: new (...args: never[]) => T, dependencias: (symbol | Function)[]): Provider {
@@ -61,6 +68,11 @@ const portas: Provider[] = [
   { provide: CONSULTA_DO_TOKEN, useFactory: (cliente: ClienteHttpNotabig) => new TokenNotabig(cliente), inject: [CLIENTE_NOTABIG] },
   { provide: EMISSOR_FISCAL, useFactory: (cliente: ClienteHttpNotabig) => new EmissorNotabig(cliente), inject: [CLIENTE_NOTABIG] },
   { provide: COFRE_DE_CERTIFICADOS, useFactory: (cliente: ClienteHttpNotabig) => new CofreNotabig(cliente), inject: [CLIENTE_NOTABIG] },
+  // O nosso registro das notas, na tabela fiscal.nota (Prisma, pelo cliente da plataforma).
+  // "useClass": o Nest cria o RegistroDeNotasPrisma e injeta nele o ClienteDoPrisma do BancoModule (global).
+  { provide: REGISTRO_DE_NOTAS, useClass: RegistroDeNotasPrisma },
+  // O diário dos casos de uso escreve no log da API (pino).
+  { provide: DIARIO, useFactory: (logger: Logger) => new DiarioPino(logger), inject: [LOGGER] },
 ]
 
 // Os casos de uso, cada um com as portas que o construtor dele pede (na mesma ordem).
@@ -69,6 +81,9 @@ const casosDeUso: Provider[] = [
   casoDeUso(ConferirNota, [EMISSOR_FISCAL, OPCOES_DO_FISCAL]),
   casoDeUso(CadastrarCertificado, [COFRE_DE_CERTIFICADOS, OPCOES_DO_FISCAL]),
   casoDeUso(ConferirCertificado, [COFRE_DE_CERTIFICADOS, OPCOES_DO_FISCAL]),
+  casoDeUso(ConfirmarNota, [REGISTRO_DE_NOTAS, DIARIO]),
+  casoDeUso(EmitirNota, [EMISSOR_FISCAL, REGISTRO_DE_NOTAS, ConfirmarNota, OPCOES_DO_FISCAL]),
+  casoDeUso(ConsultarNota, [EMISSOR_FISCAL, REGISTRO_DE_NOTAS, ConfirmarNota, OPCOES_DO_FISCAL]),
 ]
 
 @Module({
