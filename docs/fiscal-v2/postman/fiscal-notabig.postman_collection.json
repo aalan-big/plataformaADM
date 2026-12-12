@@ -1,0 +1,1641 @@
+{
+  "info": {
+    "_postman_id": "0c173ba9-6bfd-4ab2-865d-a36474a387a8",
+    "name": "Plataforma ADM · Fiscal NotaBig (/v2/fiscal)",
+    "description": "Roteiro de testes das 6 rotas fiscais (docs/fiscal-v2/11-roteiro-de-testes-fiscal.md).\n\n**Como usar:** importe esta coleção e o ambiente; selecione o ambiente; preencha as variáveis (`email_admin`, `senha_admin`, `cnpj`...); rode a pasta 0, depois as demais em ordem (botão *Run*). Só HOMOLOGAÇÃO. Nunca emita em produção. Nunca use DELETE de certificado.\n\nCada requisição tem testes automáticos (aba *Test Results*). Todas conferem também: cabeçalho `X-Request-Id`, formato de erro `{erro:{codigo,mensagem,detalhes}}` e ausência de chaves snake_case em `data`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0 · Preparação",
+      "description": "Rode estas duas primeiro.",
+      "item": [
+        {
+          "name": "0.1 Login no legado (pega o token de admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_legado}}/auth/login",
+              "host": [
+                "{{base_legado}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ],
+              "query": []
+            },
+            "description": "Faz login na API LEGADA (porta 3001, `apps/server`) e guarda o token do painel na variável `token`. O legado precisa estar rodando (`npm run dev:server`). Usa as variáveis `email_admin` e `senha_admin` do ambiente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email_admin}}\",\n  \"senha\": \"{{senha_admin}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Confere que o login funcionou",
+                  "pm.test('Login 200/201', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "const j = pm.response.json();",
+                  "// O legado responde { token, user }. Guardamos o token para as próximas chamadas.",
+                  "pm.test('Veio um token', () => pm.expect(j.token).to.be.a('string'));",
+                  "pm.environment.set('token', j.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.2 API nova de pé + variáveis preenchidas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/eu",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "eu"
+              ],
+              "query": []
+            },
+            "description": "Chama o `/eu` SEM token: a API nova deve responder 401 (prova que a porta 3002 está de pé) e confere se as variáveis do ambiente foram preenchidas.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('API nova respondeu 401 sem token', () => pm.response.to.have.status(401));",
+                  "['token','cnpj','ref','numero','serie'].forEach(v => {",
+                  "  pm.test('Variável preenchida: ' + v, () => pm.expect(pm.environment.get(v), v).to.be.ok);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1 · Segurança e configuração",
+      "description": "Autenticação e formato de erro. Roteiro T-01, T-02, T-02c.",
+      "item": [
+        {
+          "name": "1.1 Sem token → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/eu",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "eu"
+              ],
+              "query": []
+            },
+            "description": "Sem Authorization a API deve recusar (T-01).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Formato de erro', () => { const j = pm.response.json(); pm.expect(j.erro).to.have.keys('codigo','mensagem','detalhes'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.2 Token inválido → 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/eu",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "eu"
+              ],
+              "query": []
+            },
+            "description": "Token lixo no cabeçalho: deve ser recusado.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.3 Token de NÃO admin → 403 (DV-35: esperado FALHAR hoje)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/eu",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "eu"
+              ],
+              "query": []
+            },
+            "description": "Cole na variável `token_nao_admin` um token de usuário que NÃO é admin. Hoje o guard não confere o papel (DV-35), então este teste deve **falhar** (200). Anote o resultado (T-02c).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + pm.environment.get('token_nao_admin') });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 para não admin (pendente DV-35)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 · GET /v2/fiscal/eu",
+      "description": "Quem é o token da plataforma na NotaBig (T-03).",
+      "item": [
+        {
+          "name": "2.1 Eu (todas as permissões)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/eu",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "eu"
+              ],
+              "query": []
+            },
+            "description": "Devolve id, nome, todas as permissões e o vencimento do token.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Campos presentes', () => pm.expect(d).to.include.keys('id','nome','permissoes','tokenVenceEm','aviso'));",
+                  "pm.test('permissoes é lista', () => pm.expect(d.permissoes).to.be.an('array').that.is.not.empty);",
+                  "pm.test('aviso é texto ou null', () => pm.expect(d.aviso === null || typeof d.aviso === 'string').to.be.true);",
+                  "// Guardamos as permissões para você ver no console do Postman",
+                  "console.log('Permissões do token:', d.permissoes);",
+                  "pm.test('Tem certificados:gerir (necessário para o POST /certificados — N3)', () => pm.expect(d.permissoes).to.include('certificados:gerir'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3 · Certificado",
+      "description": "Consultar e enviar o certificado A1. NUNCA use DELETE no CNPJ de teste.",
+      "item": [
+        {
+          "name": "3.1 Conferir certificado do CNPJ de teste (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/certificados/{{cnpj}}",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "certificados",
+                "{{cnpj}}"
+              ],
+              "query": []
+            },
+            "description": "Consulta o certificado já no cofre da NotaBig (T-04).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Campos do certificado', () => pm.expect(d).to.include.keys('cnpj','titular','numeroSerie','impressaoDigital','validoDe','validoAte','venceEmDias','aviso'));",
+                  "pm.test('NÃO vaza arquivo nem senha', () => {",
+                  "  const txt = pm.response.text();",
+                  "  pm.expect(d).to.not.have.any.keys('certificado','senha','pfx','arquivo');",
+                  "  pm.expect(txt).to.not.include(pm.environment.get('senha_pfx') || '__sem_senha__');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.2 CNPJ sem certificado → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/certificados/{{cnpj_sem_certificado}}",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "certificados",
+                "{{cnpj_sem_certificado}}"
+              ],
+              "query": []
+            },
+            "description": "T-05. Se vier 404 em CNPJ que deveria existir, confira a chave de teste com o `/eu`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('erro.codigo = CERTIFICADO_NAO_ENCONTRADO', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('CERTIFICADO_NAO_ENCONTRADO');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.3 CNPJ com formato inválido → 422",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/certificados/123",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "certificados",
+                "123"
+              ],
+              "query": []
+            },
+            "description": "T-05b: CNPJ precisa ter 14 dígitos.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('erro.codigo = ENTRADA_INVALIDA', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('ENTRADA_INVALIDA');",
+                  "});",
+                  "pm.test('detalhes lista o campo', () => pm.expect(pm.response.json().erro.detalhes).to.be.an('array').that.is.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.4 Enviar certificado novo (201) — só após N3 e N10",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/certificados",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "certificados"
+              ],
+              "query": []
+            },
+            "description": "T-06. Variáveis: `cnpj_novo`, `certificado_base64` (base64 do .pfx NOVO; no Mac/Linux: `base64 -w0 arquivo.pfx`) e `senha_pfx`. Se `certificado_base64` estiver vazio, o teste é pulado.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cnpj\": \"{{cnpj_novo}}\",\n  \"certificado\": \"{{certificado_base64}}\",\n  \"senha\": \"{{senha_pfx}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('certificado_base64')) { console.warn('certificado_base64 vazio: este envio vai falhar com 422.'); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Campos do certificado', () => pm.expect(d).to.include.keys('cnpj','titular','numeroSerie','impressaoDigital','validoDe','validoAte','venceEmDias','aviso'));",
+                  "pm.test('NÃO vaza arquivo nem senha', () => {",
+                  "  const txt = pm.response.text();",
+                  "  pm.expect(d).to.not.have.any.keys('certificado','senha','pfx','arquivo');",
+                  "  pm.expect(txt).to.not.include(pm.environment.get('senha_pfx') || '__sem_senha__');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.5 Senha errada → 422 CERTIFICADO_RECUSADO",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/certificados",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "certificados"
+              ],
+              "query": []
+            },
+            "description": "T-07. Usa o mesmo .pfx com a senha `senha-errada`. Só faz sentido se `certificado_base64` estiver preenchido.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cnpj\": \"{{cnpj_novo}}\",\n  \"certificado\": \"{{certificado_base64}}\",\n  \"senha\": \"senha-errada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('erro.codigo = CERTIFICADO_RECUSADO', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('CERTIFICADO_RECUSADO');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.6 CNPJ com 13 dígitos → 422 (sem chamar a NotaBig)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/certificados",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "certificados"
+              ],
+              "query": []
+            },
+            "description": "T-07.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cnpj\": \"1122233300018\",\n  \"certificado\": \"QUJD\",\n  \"senha\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('erro.codigo = ENTRADA_INVALIDA', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('ENTRADA_INVALIDA');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.7 Certificado vazio → 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/certificados",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "certificados"
+              ],
+              "query": []
+            },
+            "description": "T-07.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cnpj\": \"{{cnpj}}\",\n  \"certificado\": \"\",\n  \"senha\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('erro.codigo = ENTRADA_INVALIDA', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('ENTRADA_INVALIDA');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4 · POST /v2/fiscal/nfe/conferir",
+      "description": "Valida a nota na NotaBig SEM gravar no banco (T-08..T-12b). ATENÇÃO: os campos dos itens/pagamento são um exemplo; ajuste ao OpenAPI da NotaBig.",
+      "item": [
+        {
+          "name": "4.1 Conferir nota correta (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/conferir",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "conferir"
+              ],
+              "query": []
+            },
+            "description": "T-08.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ref\": \"{{ref}}\",\n  \"ambiente\": 2,\n  \"modelo\": 55,\n  \"numero\": {{numero}},\n  \"serie\": {{serie}},\n  \"natureza_operacao\": \"Venda de mercadoria\",\n  \"consumidor_final\": 1,\n  \"presenca_comprador\": 1,\n  \"modalidade_frete\": 9,\n  \"emitente\": {\n    \"cnpj\": \"{{cnpj}}\",\n    \"razao_social\": \"Empresa Teste Ltda\",\n    \"inscricao_estadual\": \"123456789\",\n    \"codigo_regime_tributario\": 1,\n    \"endereco\": {\n      \"logradouro\": \"Rua Teste\",\n      \"numero\": \"100\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  },\n  \"items\": [\n    {\n      \"numero_item\": 1,\n      \"codigo_produto\": \"P001\",\n      \"descricao\": \"Produto de teste\",\n      \"codigo_ncm\": \"62044200\",\n      \"cfop\": \"5102\",\n      \"unidade_comercial\": \"UN\",\n      \"quantidade_comercial\": 1,\n      \"valor_unitario_comercial\": 100.0,\n      \"valor_bruto\": 100.0\n    }\n  ],\n  \"formas_pagamento\": [\n    {\n      \"forma_pagamento\": \"01\",\n      \"valor_pagamento\": 100.00\n    }\n  ],\n  \"destinatario\": {\n    \"cpf\": \"12345678909\",\n    \"nome\": \"Cliente Teste\",\n    \"endereco\": {\n      \"logradouro\": \"Rua do Cliente\",\n      \"numero\": \"200\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('confere = true', () => pm.expect(d.confere).to.be.true);",
+                  "pm.test('Campos', () => pm.expect(d).to.include.keys('confere','modelo','chave','xml','itens','totais'));",
+                  "pm.test('Chave de 44 dígitos', () => pm.expect(d.chave).to.match(/^\\d{44}$/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.2 Total errado → 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/conferir",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "conferir"
+              ],
+              "query": []
+            },
+            "description": "T-09. O pagamento (R$ 1,00) não bate com o item (R$ 100,00).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ref\": \"{{ref}}\",\n  \"ambiente\": 2,\n  \"modelo\": 55,\n  \"numero\": {{numero}},\n  \"serie\": {{serie}},\n  \"natureza_operacao\": \"Venda de mercadoria\",\n  \"consumidor_final\": 1,\n  \"presenca_comprador\": 1,\n  \"modalidade_frete\": 9,\n  \"emitente\": {\n    \"cnpj\": \"{{cnpj}}\",\n    \"razao_social\": \"Empresa Teste Ltda\",\n    \"inscricao_estadual\": \"123456789\",\n    \"codigo_regime_tributario\": 1,\n    \"endereco\": {\n      \"logradouro\": \"Rua Teste\",\n      \"numero\": \"100\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  },\n  \"items\": [\n    {\n      \"numero_item\": 1,\n      \"codigo_produto\": \"P001\",\n      \"descricao\": \"Produto de teste\",\n      \"codigo_ncm\": \"62044200\",\n      \"cfop\": \"5102\",\n      \"unidade_comercial\": \"UN\",\n      \"quantidade_comercial\": 1,\n      \"valor_unitario_comercial\": 100.0,\n      \"valor_bruto\": 100.0\n    }\n  ],\n  \"formas_pagamento\": [\n    {\n      \"forma_pagamento\": \"01\",\n      \"valor_pagamento\": 1.00\n    }\n  ],\n  \"destinatario\": {\n    \"cpf\": \"12345678909\",\n    \"nome\": \"Cliente Teste\",\n    \"endereco\": {\n      \"logradouro\": \"Rua do Cliente\",\n      \"numero\": \"200\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Código de recusa', () => pm.expect(pm.response.json().erro.codigo).to.be.oneOf(['NOTA_RECUSADA_NAS_REGRAS','NOTA_RECUSADA_NA_CONFERENCIA','NOTA_RECUSADA_NA_CONTA']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.3 Sem destinatário e CEP numérico → 422 com TODOS os campos",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/conferir",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "conferir"
+              ],
+              "query": []
+            },
+            "description": "T-10. Falta o destinatário e o CEP do emitente vai como número (sem aspas). A API deve listar os dois problemas de uma vez.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ref\": \"{{ref}}\",\n  \"ambiente\": 2,\n  \"modelo\": 55,\n  \"numero\": {{numero}},\n  \"serie\": {{serie}},\n  \"natureza_operacao\": \"Venda de mercadoria\",\n  \"consumidor_final\": 1,\n  \"presenca_comprador\": 1,\n  \"modalidade_frete\": 9,\n  \"emitente\": {\n    \"cnpj\": \"{{cnpj}}\",\n    \"razao_social\": \"Empresa Teste Ltda\",\n    \"inscricao_estadual\": \"123456789\",\n    \"codigo_regime_tributario\": 1,\n    \"endereco\": {\n      \"logradouro\": \"Rua Teste\",\n      \"numero\": \"100\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": 1001000\n    }\n  },\n  \"items\": [\n    {\n      \"numero_item\": 1,\n      \"codigo_produto\": \"P001\",\n      \"descricao\": \"Produto de teste\",\n      \"codigo_ncm\": \"62044200\",\n      \"cfop\": \"5102\",\n      \"unidade_comercial\": \"UN\",\n      \"quantidade_comercial\": 1,\n      \"valor_unitario_comercial\": 100.0,\n      \"valor_bruto\": 100.0\n    }\n  ],\n  \"formas_pagamento\": [\n    {\n      \"forma_pagamento\": \"01\",\n      \"valor_pagamento\": 100.00\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('erro.codigo = ENTRADA_INVALIDA', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('ENTRADA_INVALIDA');",
+                  "});",
+                  "const det = pm.response.json().erro.detalhes;",
+                  "pm.test('Lista com mais de um campo', () => pm.expect(det).to.be.an('array').with.lengthOf.at.least(2));",
+                  "pm.test('Cada item tem campo e mensagem', () => det.forEach(x => pm.expect(x).to.have.keys('campo','mensagem')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.4 Ambiente 1 (produção) → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/conferir",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "conferir"
+              ],
+              "query": []
+            },
+            "description": "T-11. Produção NÃO é liberada.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ref\": \"{{ref}}\",\n  \"ambiente\": 1,\n  \"modelo\": 55,\n  \"numero\": {{numero}},\n  \"serie\": {{serie}},\n  \"natureza_operacao\": \"Venda de mercadoria\",\n  \"consumidor_final\": 1,\n  \"presenca_comprador\": 1,\n  \"modalidade_frete\": 9,\n  \"emitente\": {\n    \"cnpj\": \"{{cnpj}}\",\n    \"razao_social\": \"Empresa Teste Ltda\",\n    \"inscricao_estadual\": \"123456789\",\n    \"codigo_regime_tributario\": 1,\n    \"endereco\": {\n      \"logradouro\": \"Rua Teste\",\n      \"numero\": \"100\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  },\n  \"items\": [\n    {\n      \"numero_item\": 1,\n      \"codigo_produto\": \"P001\",\n      \"descricao\": \"Produto de teste\",\n      \"codigo_ncm\": \"62044200\",\n      \"cfop\": \"5102\",\n      \"unidade_comercial\": \"UN\",\n      \"quantidade_comercial\": 1,\n      \"valor_unitario_comercial\": 100.0,\n      \"valor_bruto\": 100.0\n    }\n  ],\n  \"formas_pagamento\": [\n    {\n      \"forma_pagamento\": \"01\",\n      \"valor_pagamento\": 100.00\n    }\n  ],\n  \"destinatario\": {\n    \"cpf\": \"12345678909\",\n    \"nome\": \"Cliente Teste\",\n    \"endereco\": {\n      \"logradouro\": \"Rua do Cliente\",\n      \"numero\": \"200\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('erro.codigo = AMBIENTE_NAO_LIBERADO', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('AMBIENTE_NAO_LIBERADO');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.5 Modelo 65 → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/conferir",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "conferir"
+              ],
+              "query": []
+            },
+            "description": "T-12. Só o modelo 55 está liberado.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ref\": \"{{ref}}\",\n  \"ambiente\": 2,\n  \"modelo\": 65,\n  \"numero\": {{numero}},\n  \"serie\": {{serie}},\n  \"natureza_operacao\": \"Venda de mercadoria\",\n  \"consumidor_final\": 1,\n  \"presenca_comprador\": 1,\n  \"modalidade_frete\": 9,\n  \"emitente\": {\n    \"cnpj\": \"{{cnpj}}\",\n    \"razao_social\": \"Empresa Teste Ltda\",\n    \"inscricao_estadual\": \"123456789\",\n    \"codigo_regime_tributario\": 1,\n    \"endereco\": {\n      \"logradouro\": \"Rua Teste\",\n      \"numero\": \"100\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  },\n  \"items\": [\n    {\n      \"numero_item\": 1,\n      \"codigo_produto\": \"P001\",\n      \"descricao\": \"Produto de teste\",\n      \"codigo_ncm\": \"62044200\",\n      \"cfop\": \"5102\",\n      \"unidade_comercial\": \"UN\",\n      \"quantidade_comercial\": 1,\n      \"valor_unitario_comercial\": 100.0,\n      \"valor_bruto\": 100.0\n    }\n  ],\n  \"formas_pagamento\": [\n    {\n      \"forma_pagamento\": \"01\",\n      \"valor_pagamento\": 100.00\n    }\n  ],\n  \"destinatario\": {\n    \"cpf\": \"12345678909\",\n    \"nome\": \"Cliente Teste\",\n    \"endereco\": {\n      \"logradouro\": \"Rua do Cliente\",\n      \"numero\": \"200\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('erro.codigo = MODELO_NAO_LIBERADO', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('MODELO_NAO_LIBERADO');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.6 Emitente sem certificado → erro claro",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/conferir",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "conferir"
+              ],
+              "query": []
+            },
+            "description": "T-12b. Troca o CNPJ do emitente por `cnpj_sem_certificado`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ref\": \"{{ref}}\",\n  \"ambiente\": 2,\n  \"modelo\": 55,\n  \"numero\": {{numero}},\n  \"serie\": {{serie}},\n  \"natureza_operacao\": \"Venda de mercadoria\",\n  \"consumidor_final\": 1,\n  \"presenca_comprador\": 1,\n  \"modalidade_frete\": 9,\n  \"emitente\": {\n    \"cnpj\": \"{{cnpj_sem_certificado}}\",\n    \"razao_social\": \"Empresa Teste Ltda\",\n    \"inscricao_estadual\": \"123456789\",\n    \"codigo_regime_tributario\": 1,\n    \"endereco\": {\n      \"logradouro\": \"Rua Teste\",\n      \"numero\": \"100\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  },\n  \"items\": [\n    {\n      \"numero_item\": 1,\n      \"codigo_produto\": \"P001\",\n      \"descricao\": \"Produto de teste\",\n      \"codigo_ncm\": \"62044200\",\n      \"cfop\": \"5102\",\n      \"unidade_comercial\": \"UN\",\n      \"quantidade_comercial\": 1,\n      \"valor_unitario_comercial\": 100.0,\n      \"valor_bruto\": 100.0\n    }\n  ],\n  \"formas_pagamento\": [\n    {\n      \"forma_pagamento\": \"01\",\n      \"valor_pagamento\": 100.00\n    }\n  ],\n  \"destinatario\": {\n    \"cpf\": \"12345678909\",\n    \"nome\": \"Cliente Teste\",\n    \"endereco\": {\n      \"logradouro\": \"Rua do Cliente\",\n      \"numero\": \"200\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Erro 4xx com código', () => { pm.expect(pm.response.code).to.be.within(400, 499); pm.expect(pm.response.json().erro.codigo).to.be.a('string'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5 · POST /v2/fiscal/nfe (emitir) — SÓ HOMOLOGAÇÃO",
+      "description": "T-13..T-19. Antes: confirme `numero` e `serie` livres na SEFAZ de teste. A ordem importa (5.1 antes de 5.2..5.4).",
+      "item": [
+        {
+          "name": "5.1 Emitir (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe"
+              ],
+              "query": []
+            },
+            "description": "T-13. Primeira emissão da ref. Esperado 201 e `jaExistia: false`. Com `FISCAL_ANEXAR_REGISTRO=true` vem o campo `registro`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ref\": \"{{ref}}\",\n  \"ambiente\": 2,\n  \"modelo\": 55,\n  \"numero\": {{numero}},\n  \"serie\": {{serie}},\n  \"natureza_operacao\": \"Venda de mercadoria\",\n  \"consumidor_final\": 1,\n  \"presenca_comprador\": 1,\n  \"modalidade_frete\": 9,\n  \"emitente\": {\n    \"cnpj\": \"{{cnpj}}\",\n    \"razao_social\": \"Empresa Teste Ltda\",\n    \"inscricao_estadual\": \"123456789\",\n    \"codigo_regime_tributario\": 1,\n    \"endereco\": {\n      \"logradouro\": \"Rua Teste\",\n      \"numero\": \"100\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  },\n  \"items\": [\n    {\n      \"numero_item\": 1,\n      \"codigo_produto\": \"P001\",\n      \"descricao\": \"Produto de teste\",\n      \"codigo_ncm\": \"62044200\",\n      \"cfop\": \"5102\",\n      \"unidade_comercial\": \"UN\",\n      \"quantidade_comercial\": 1,\n      \"valor_unitario_comercial\": 100.0,\n      \"valor_bruto\": 100.0\n    }\n  ],\n  \"formas_pagamento\": [\n    {\n      \"forma_pagamento\": \"01\",\n      \"valor_pagamento\": 100.00\n    }\n  ],\n  \"destinatario\": {\n    \"cpf\": \"12345678909\",\n    \"nome\": \"Cliente Teste\",\n    \"endereco\": {\n      \"logradouro\": \"Rua do Cliente\",\n      \"numero\": \"200\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Campos', () => pm.expect(d).to.include.keys('ref','situacao','chave','numero','serie','protocolo','jaExistia','orientacao'));",
+                  "pm.test('jaExistia = false', () => pm.expect(d.jaExistia).to.be.false);",
+                  "pm.test('Situação válida', () => pm.expect(d.situacao).to.be.oneOf(['AUTORIZADA','PROCESSANDO','REJEITADA','DENEGADA','CANCELADA']));",
+                  "pm.test('Registro anexado (precisa FISCAL_ANEXAR_REGISTRO=true)', () => pm.expect(d.registro).to.be.an('object'));",
+                  "pm.environment.set('ultima_ref', d.ref);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.2 Repetir a mesma emissão → 200 jaExistia",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe"
+              ],
+              "query": []
+            },
+            "description": "T-14. Mesmíssimo corpo do 5.1. Deve devolver 200 (não 201), `jaExistia: true` e NÃO chamar a NotaBig de novo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ref\": \"{{ref}}\",\n  \"ambiente\": 2,\n  \"modelo\": 55,\n  \"numero\": {{numero}},\n  \"serie\": {{serie}},\n  \"natureza_operacao\": \"Venda de mercadoria\",\n  \"consumidor_final\": 1,\n  \"presenca_comprador\": 1,\n  \"modalidade_frete\": 9,\n  \"emitente\": {\n    \"cnpj\": \"{{cnpj}}\",\n    \"razao_social\": \"Empresa Teste Ltda\",\n    \"inscricao_estadual\": \"123456789\",\n    \"codigo_regime_tributario\": 1,\n    \"endereco\": {\n      \"logradouro\": \"Rua Teste\",\n      \"numero\": \"100\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  },\n  \"items\": [\n    {\n      \"numero_item\": 1,\n      \"codigo_produto\": \"P001\",\n      \"descricao\": \"Produto de teste\",\n      \"codigo_ncm\": \"62044200\",\n      \"cfop\": \"5102\",\n      \"unidade_comercial\": \"UN\",\n      \"quantidade_comercial\": 1,\n      \"valor_unitario_comercial\": 100.0,\n      \"valor_bruto\": 100.0\n    }\n  ],\n  \"formas_pagamento\": [\n    {\n      \"forma_pagamento\": \"01\",\n      \"valor_pagamento\": 100.00\n    }\n  ],\n  \"destinatario\": {\n    \"cpf\": \"12345678909\",\n    \"nome\": \"Cliente Teste\",\n    \"endereco\": {\n      \"logradouro\": \"Rua do Cliente\",\n      \"numero\": \"200\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('jaExistia = true', () => pm.expect(d.jaExistia).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.3 Mesma ref, outro número → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe"
+              ],
+              "query": []
+            },
+            "description": "T-15. Usa a variável `numero_outro`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ref\": \"{{ref}}\",\n  \"ambiente\": 2,\n  \"modelo\": 55,\n  \"numero\": {{numero_outro}},\n  \"serie\": {{serie}},\n  \"natureza_operacao\": \"Venda de mercadoria\",\n  \"consumidor_final\": 1,\n  \"presenca_comprador\": 1,\n  \"modalidade_frete\": 9,\n  \"emitente\": {\n    \"cnpj\": \"{{cnpj}}\",\n    \"razao_social\": \"Empresa Teste Ltda\",\n    \"inscricao_estadual\": \"123456789\",\n    \"codigo_regime_tributario\": 1,\n    \"endereco\": {\n      \"logradouro\": \"Rua Teste\",\n      \"numero\": \"100\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  },\n  \"items\": [\n    {\n      \"numero_item\": 1,\n      \"codigo_produto\": \"P001\",\n      \"descricao\": \"Produto de teste\",\n      \"codigo_ncm\": \"62044200\",\n      \"cfop\": \"5102\",\n      \"unidade_comercial\": \"UN\",\n      \"quantidade_comercial\": 1,\n      \"valor_unitario_comercial\": 100.0,\n      \"valor_bruto\": 100.0\n    }\n  ],\n  \"formas_pagamento\": [\n    {\n      \"forma_pagamento\": \"01\",\n      \"valor_pagamento\": 100.00\n    }\n  ],\n  \"destinatario\": {\n    \"cpf\": \"12345678909\",\n    \"nome\": \"Cliente Teste\",\n    \"endereco\": {\n      \"logradouro\": \"Rua do Cliente\",\n      \"numero\": \"200\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('erro.codigo = REF_JA_USADA_COM_OUTRO_NUMERO', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('REF_JA_USADA_COM_OUTRO_NUMERO');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.4 Outra ref, mesmo número → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe"
+              ],
+              "query": []
+            },
+            "description": "T-16. Usa `ref_outra` com o número já emitido.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ref\": \"{{ref_outra}}\",\n  \"ambiente\": 2,\n  \"modelo\": 55,\n  \"numero\": {{numero}},\n  \"serie\": {{serie}},\n  \"natureza_operacao\": \"Venda de mercadoria\",\n  \"consumidor_final\": 1,\n  \"presenca_comprador\": 1,\n  \"modalidade_frete\": 9,\n  \"emitente\": {\n    \"cnpj\": \"{{cnpj}}\",\n    \"razao_social\": \"Empresa Teste Ltda\",\n    \"inscricao_estadual\": \"123456789\",\n    \"codigo_regime_tributario\": 1,\n    \"endereco\": {\n      \"logradouro\": \"Rua Teste\",\n      \"numero\": \"100\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  },\n  \"items\": [\n    {\n      \"numero_item\": 1,\n      \"codigo_produto\": \"P001\",\n      \"descricao\": \"Produto de teste\",\n      \"codigo_ncm\": \"62044200\",\n      \"cfop\": \"5102\",\n      \"unidade_comercial\": \"UN\",\n      \"quantidade_comercial\": 1,\n      \"valor_unitario_comercial\": 100.0,\n      \"valor_bruto\": 100.0\n    }\n  ],\n  \"formas_pagamento\": [\n    {\n      \"forma_pagamento\": \"01\",\n      \"valor_pagamento\": 100.00\n    }\n  ],\n  \"destinatario\": {\n    \"cpf\": \"12345678909\",\n    \"nome\": \"Cliente Teste\",\n    \"endereco\": {\n      \"logradouro\": \"Rua do Cliente\",\n      \"numero\": \"200\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('erro.codigo = NUMERO_JA_USADO', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('NUMERO_JA_USADO');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.5 Ambiente 1 (produção) → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe"
+              ],
+              "query": []
+            },
+            "description": "T-11. Produção deve ser recusada antes de qualquer chamada.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ref\": \"{{ref_outra}}\",\n  \"ambiente\": 1,\n  \"modelo\": 55,\n  \"numero\": {{numero}},\n  \"serie\": {{serie}},\n  \"natureza_operacao\": \"Venda de mercadoria\",\n  \"consumidor_final\": 1,\n  \"presenca_comprador\": 1,\n  \"modalidade_frete\": 9,\n  \"emitente\": {\n    \"cnpj\": \"{{cnpj}}\",\n    \"razao_social\": \"Empresa Teste Ltda\",\n    \"inscricao_estadual\": \"123456789\",\n    \"codigo_regime_tributario\": 1,\n    \"endereco\": {\n      \"logradouro\": \"Rua Teste\",\n      \"numero\": \"100\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  },\n  \"items\": [\n    {\n      \"numero_item\": 1,\n      \"codigo_produto\": \"P001\",\n      \"descricao\": \"Produto de teste\",\n      \"codigo_ncm\": \"62044200\",\n      \"cfop\": \"5102\",\n      \"unidade_comercial\": \"UN\",\n      \"quantidade_comercial\": 1,\n      \"valor_unitario_comercial\": 100.0,\n      \"valor_bruto\": 100.0\n    }\n  ],\n  \"formas_pagamento\": [\n    {\n      \"forma_pagamento\": \"01\",\n      \"valor_pagamento\": 100.00\n    }\n  ],\n  \"destinatario\": {\n    \"cpf\": \"12345678909\",\n    \"nome\": \"Cliente Teste\",\n    \"endereco\": {\n      \"logradouro\": \"Rua do Cliente\",\n      \"numero\": \"200\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('erro.codigo = AMBIENTE_NAO_LIBERADO', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('AMBIENTE_NAO_LIBERADO');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.6 Sem ref → 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe"
+              ],
+              "query": []
+            },
+            "description": "A ref é obrigatória na emissão.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ambiente\": 2,\n  \"modelo\": 55,\n  \"numero\": {{numero}},\n  \"serie\": {{serie}},\n  \"natureza_operacao\": \"Venda de mercadoria\",\n  \"consumidor_final\": 1,\n  \"presenca_comprador\": 1,\n  \"modalidade_frete\": 9,\n  \"emitente\": {\n    \"cnpj\": \"{{cnpj}}\",\n    \"razao_social\": \"Empresa Teste Ltda\",\n    \"inscricao_estadual\": \"123456789\",\n    \"codigo_regime_tributario\": 1,\n    \"endereco\": {\n      \"logradouro\": \"Rua Teste\",\n      \"numero\": \"100\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  },\n  \"items\": [\n    {\n      \"numero_item\": 1,\n      \"codigo_produto\": \"P001\",\n      \"descricao\": \"Produto de teste\",\n      \"codigo_ncm\": \"62044200\",\n      \"cfop\": \"5102\",\n      \"unidade_comercial\": \"UN\",\n      \"quantidade_comercial\": 1,\n      \"valor_unitario_comercial\": 100.0,\n      \"valor_bruto\": 100.0\n    }\n  ],\n  \"formas_pagamento\": [\n    {\n      \"forma_pagamento\": \"01\",\n      \"valor_pagamento\": 100.00\n    }\n  ],\n  \"destinatario\": {\n    \"cpf\": \"12345678909\",\n    \"nome\": \"Cliente Teste\",\n    \"endereco\": {\n      \"logradouro\": \"Rua do Cliente\",\n      \"numero\": \"200\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('erro.codigo = ENTRADA_INVALIDA', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('ENTRADA_INVALIDA');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.7 Rejeição da SEFAZ → 422 (NCM inexistente)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe"
+              ],
+              "query": []
+            },
+            "description": "T-17. NCM `00000000` deve ser rejeitado. Usa `ref_rejeicao` e `numero_rejeicao` (consome um número de teste).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ref\": \"{{ref_rejeicao}}\",\n  \"ambiente\": 2,\n  \"modelo\": 55,\n  \"numero\": {{numero_rejeicao}},\n  \"serie\": {{serie}},\n  \"natureza_operacao\": \"Venda de mercadoria\",\n  \"consumidor_final\": 1,\n  \"presenca_comprador\": 1,\n  \"modalidade_frete\": 9,\n  \"emitente\": {\n    \"cnpj\": \"{{cnpj}}\",\n    \"razao_social\": \"Empresa Teste Ltda\",\n    \"inscricao_estadual\": \"123456789\",\n    \"codigo_regime_tributario\": 1,\n    \"endereco\": {\n      \"logradouro\": \"Rua Teste\",\n      \"numero\": \"100\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  },\n  \"items\": [\n    {\n      \"numero_item\": 1,\n      \"codigo_produto\": \"P001\",\n      \"descricao\": \"Produto de teste\",\n      \"codigo_ncm\": \"00000000\",\n      \"cfop\": \"5102\",\n      \"unidade_comercial\": \"UN\",\n      \"quantidade_comercial\": 1,\n      \"valor_unitario_comercial\": 100.0,\n      \"valor_bruto\": 100.0\n    }\n  ],\n  \"formas_pagamento\": [\n    {\n      \"forma_pagamento\": \"01\",\n      \"valor_pagamento\": 100.00\n    }\n  ],\n  \"destinatario\": {\n    \"cpf\": \"12345678909\",\n    \"nome\": \"Cliente Teste\",\n    \"endereco\": {\n      \"logradouro\": \"Rua do Cliente\",\n      \"numero\": \"200\",\n      \"bairro\": \"Centro\",\n      \"municipio\": \"Sao Paulo\",\n      \"uf\": \"SP\",\n      \"cep\": \"01001000\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 NOTA_REJEITADA_PELA_SEFAZ ou 422 recusa na conferência', () => { pm.expect(pm.response.code).to.eql(422); pm.expect(pm.response.json().erro.codigo).to.be.a('string'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6 · GET /v2/fiscal/nfe/{ref}",
+      "description": "T-20..T-22. Rode várias vezes a 6.1 até AUTORIZADA.",
+      "item": [
+        {
+          "name": "6.1 Consultar a última nota emitida (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/{{ultima_ref}}?cnpj={{cnpj}}",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "{{ultima_ref}}"
+              ],
+              "query": [
+                {
+                  "key": "cnpj",
+                  "value": "{{cnpj}}"
+                }
+              ]
+            },
+            "description": "Se a nota estava PROCESSANDO, repita a cada alguns segundos até AUTORIZADA. `jaExistia` deve ser null.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('jaExistia = null na consulta', () => pm.expect(d.jaExistia).to.be.null);",
+                  "pm.test('Situação', () => pm.expect(d.situacao).to.be.oneOf(['AUTORIZADA','PROCESSANDO','REJEITADA','DENEGADA','CANCELADA']));",
+                  "if (d.situacao === 'PROCESSANDO') console.log('Ainda processando. Repita:', d.orientacao);",
+                  "if (d.situacao === 'AUTORIZADA') pm.test('Autorizada tem chave e protocolo', () => { pm.expect(d.chave).to.be.a('string'); pm.expect(d.protocolo).to.be.a('string'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.2 Ref inexistente → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/nao-existe-xyz?cnpj={{cnpj}}",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "nao-existe-xyz"
+              ],
+              "query": [
+                {
+                  "key": "cnpj",
+                  "value": "{{cnpj}}"
+                }
+              ]
+            },
+            "description": "T-21.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('erro.codigo = NOTA_NAO_ENCONTRADA', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('NOTA_NAO_ENCONTRADA');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.3 Sem cnpj → 422",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/{{ref}}",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "{{ref}}"
+              ],
+              "query": []
+            },
+            "description": "T-22. O `cnpj` na query é obrigatório.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('erro.codigo = ENTRADA_INVALIDA', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('ENTRADA_INVALIDA');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// ---- Conferências transversais (valem para todas as requisições) ----",
+          "// Só confere a API nova (a pasta 0.1 fala com o legado)",
+          "if (pm.request.url.toString().includes(pm.environment.get('base_api') || '__x__')) {",
+          "  pm.test('Resposta traz X-Request-Id', () => pm.expect(pm.response.headers.has('X-Request-Id')).to.be.true);",
+          "  let j = null; try { j = pm.response.json(); } catch (e) {}",
+          "  if (j && j.erro) {",
+          "    pm.test('Erro no formato {codigo, mensagem, detalhes}', () => {",
+          "      pm.expect(j.erro).to.include.keys('codigo', 'mensagem', 'detalhes');",
+          "      pm.expect(j.erro.detalhes === null || Array.isArray(j.erro.detalhes)).to.be.true;",
+          "    });",
+          "  }",
+          "  if (j && j.data) {",
+          "    // procura chaves com underscore em qualquer nível (camelCase é o combinado); 'xml' é texto e fica de fora",
+          "    const feias = [];",
+          "    const varrer = (o, caminho) => {",
+          "      if (Array.isArray(o)) return o.forEach((x, i) => varrer(x, caminho + '[' + i + ']'));",
+          "      if (o && typeof o === 'object') Object.keys(o).forEach(k => { if (k.includes('_')) feias.push(caminho + '.' + k); varrer(o[k], caminho + '.' + k); });",
+          "    };",
+          "    varrer(j.data, 'data');",
+          "    pm.test('Sem chaves snake_case na resposta (camelCase)', () => pm.expect(feias, feias.join(', ')).to.be.empty);",
+          "    pm.test('Sem token/chave de teste na resposta', () => {",
+          "      const t = pm.response.text();",
+          "      pm.expect(t).to.not.include('nbk_');",
+          "    });",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ]
+}

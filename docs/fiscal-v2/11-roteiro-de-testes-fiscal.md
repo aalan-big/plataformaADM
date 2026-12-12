@@ -6,6 +6,8 @@
 > **Prazo:** o teste da NotaBig vale até **2026-12-19**.
 > **Convenção:** use sempre dados **fictícios** nos exemplos (CNPJ `11222333000181`, ref `teste-0001`). Troque pelos dados reais **só no seu terminal**, nunca dentro de arquivos do repositório.
 
+> 🧪 **Prefere o Postman?** Importe os arquivos de `docs/fiscal-v2/postman/` (coleção + ambiente, com testes automáticos). Veja o `postman/README.md`.
+
 Como ler: cada tarefa tem **Faça** (o que rodar), **Esperado** (o que deve acontecer) e uma caixinha `[ ]` para marcar quando passar.
 
 ---
