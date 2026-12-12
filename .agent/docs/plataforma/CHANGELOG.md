@@ -1,5 +1,18 @@
 # Plataforma — Histórico de alterações
 
+## 2026-12-12 — Seed só do ADMIN na build do Render
+
+**Módulos afetados:** plataforma (infra)
+**Onde:** `prisma/seed-admin.ts`, `prisma/seed-admin-logica.ts`, `package.json`, `apps/server/.env.example`, `apps/server/test/seed-admin/`, `docs/seed-admin-render.md`
+
+### Adicionado
+- `npm run db:seed-admin`: cria o usuário ADMIN (idempotente, nunca sobrescreve senha). Só roda com `SEED_ADMIN_NA_BUILD=1`; sem `DATABASE_URL` ou com falha de banco avisa e sai com código 0. Sem `ADMIN_SENHA`, gera senha aleatória e a imprime uma vez no log.
+- `npm run build:render` = `build` + `db:migrar` + `db:seed-admin` (o `npm run build` não mudou).
+- Testes (12) com banco falso; guia em `docs/seed-admin-render.md`.
+
+### Pendência registrada
+- O `prisma/seed.ts` antigo usa o padrão `admin@admin.com` / `admin123` quando faltam as variáveis (inseguro); não foi alterado.
+
 ## 2026-12-02 — PLAT-11 nginx, PM2 e deploy com CI verde
 
 **Módulos afetados:** plataforma (infra)

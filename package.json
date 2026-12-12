@@ -19,6 +19,8 @@
     "db:migrar": "dotenv -e apps/server/.env -- prisma migrate deploy",
     "db:generate": "prisma generate",
     "db:seed": "dotenv -e apps/server/.env -- tsx prisma/seed.ts",
+    "db:seed-admin": "dotenv -e apps/server/.env -- tsx prisma/seed-admin.ts",
+    "build:render": "npm run build && npm run db:migrar && npm run db:seed-admin",
     "test:r2": "dotenv -e apps/server/.env -- tsx scripts/testar-backup-r2.ts",
     "backup:simular": "dotenv -e apps/server/.env -- tsx scripts/simular-limpeza-backup.ts",
     "backup:testar-email": "dotenv -e apps/server/.env -- tsx scripts/testar-email-retencao.ts",
