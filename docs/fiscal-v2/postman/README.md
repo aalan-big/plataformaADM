@@ -19,6 +19,14 @@ Coleção e ambiente para testar as 6 rotas `/v2/fiscal/*` (roteiro em `../11-ro
 5. Rode a pasta **0 · Preparação** (o login grava o `token` sozinho).
 6. Rode as demais pastas **em ordem** (botão *Run*). Na pasta 6, repita a 6.1 até `AUTORIZADA`.
 
+## Dados do emitente (nunca no repositório)
+
+O corpo da nota usa as variáveis `emitente_razao_social`, `emitente_ie`, `emitente_regime`, `emitente_logradouro`,
+`emitente_numero`, `emitente_bairro`, `emitente_cidade`, `emitente_uf` e `emitente_cep` (mais o `cnpj`).
+Preencha **só no Postman**. O endereço usa `cidade` (não `municipio`) e `data_emissao` usa `{{$isoTimestamp}}` (agora).
+Os campos fiscais do item (`icms_situacao_tributaria` 102, PIS/COFINS 07, CFOP 5102) são de Simples/MEI vendendo dentro do
+estado: se o emitente for de outro regime, ajuste. Rode a **4.1 (conferir)** primeiro: a resposta de erro da NotaBig diz o que falta.
+
 ## O que cada requisição confere
 
 - Status HTTP e `erro.codigo` esperados (aba *Test Results*).
