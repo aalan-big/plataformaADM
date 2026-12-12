@@ -1,6 +1,6 @@
 {
   "info": {
-    "_postman_id": "0c173ba9-6bfd-4ab2-865d-a36474a387a8",
+    "_postman_id": "532238e6-e969-4d88-a6af-f720df139c55",
     "name": "Plataforma ADM · Fiscal NotaBig (/v2/fiscal)",
     "description": "Roteiro de testes das 6 rotas fiscais (docs/fiscal-v2/11-roteiro-de-testes-fiscal.md).\n\n**Como usar:** importe esta coleção e o ambiente; selecione o ambiente; preencha as variáveis (`email_admin`, `senha_admin`, `cnpj`...); rode a pasta 0, depois as demais em ordem (botão *Run*). Só HOMOLOGAÇÃO. Nunca emita em produção. Nunca use DELETE de certificado.\n\nCada requisição tem testes automáticos (aba *Test Results*). Todas conferem também: cabeçalho `X-Request-Id`, formato de erro `{erro:{codigo,mensagem,detalhes}}` e ausência de chaves snake_case em `data`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
@@ -31,7 +31,7 @@
               ],
               "query": []
             },
-            "description": "Faz login na API LEGADA (porta 3001, `apps/server`) e guarda o token do painel na variável `token`. O legado precisa estar rodando (`npm run dev:server`). Usa as variáveis `email_admin` e `senha_admin` do ambiente.",
+            "description": "Faz login na API LEGADA (porta 3001, `apps/server`) e guarda o token do painel na variável `token`. Troque `base_legado` no ambiente pela URL da API legada (Render). Se o Render estiver dormindo, a 1ª chamada pode dar 502/timeout: espere e rode de novo. Se preferir, cole o token direto na variável `token` e pule esta. Usa as variáveis `email_admin` e `senha_admin` do ambiente.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{email_admin}}\",\n  \"senha\": \"{{senha_admin}}\"\n}",
@@ -47,16 +47,32 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Avisa se o endereço do legado ainda é o padrão local (no Render, troque no ambiente)",
+                  "const base = pm.environment.get('base_legado') || '';",
+                  "if (!base || base.includes('SEU-') || base.includes('localhost')) {",
+                  "  console.warn('base_legado = ' + base + ' -> se a API roda no Render, coloque a URL do Render no ambiente.');",
+                  "}",
+                  "console.log('Login em: ' + base + '/auth/login');"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// Confere que o login funcionou",
-                  "pm.test('Login 200/201', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
-                  "const j = pm.response.json();",
+                  "// Mostra no Console do Postman (View > Show Postman Console) o que aconteceu de verdade",
+                  "console.log('Login: status', pm.response.code, '| início da resposta:', pm.response.text().slice(0, 200));",
+                  "pm.test('Login 200/201 (se falhar, veja o Console)', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "// Render 'dormindo' devolve 502/503/504 com HTML: aguarde ~1 min e rode de novo",
+                  "let j = null; try { j = pm.response.json(); } catch (e) {}",
                   "// O legado responde { token, user }. Guardamos o token para as próximas chamadas.",
-                  "pm.test('Veio um token', () => pm.expect(j.token).to.be.a('string'));",
-                  "pm.environment.set('token', j.token);"
+                  "pm.test('Veio um token', () => pm.expect(j && j.token, 'resposta sem token').to.be.a('string'));",
+                  "if (j && j.token) pm.environment.set('token', j.token);"
                 ]
               }
             }
