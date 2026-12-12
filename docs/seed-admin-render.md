@@ -28,8 +28,10 @@ No painel do Render: seu serviço → **Environment** → **Add Environment Vari
 No painel do Render: serviço → **Settings** → **Build Command**. Use:
 
 ```bash
-npm ci && npm run build:render
+npm ci --include=dev && npm run build:render
 ```
+
+> **Por que `--include=dev`?** O Render roda com `NODE_ENV=production`, e nesse modo o `npm ci` **pula as `devDependencies`**. Mas o build precisa delas: `tailwindcss` e `@tailwindcss/postcss` (o `next build` do painel quebra no `postcss.config.mjs` sem elas), `typescript`, e `tsx`, `dotenv-cli` e `prisma` (migração e seed). O `--include=dev` força a instalação delas. (Alternativa: criar no Render a variável `NPM_CONFIG_PRODUCTION=false`.)
 
 O `build:render` (definido no `package.json` da raiz) faz, nesta ordem:
 
@@ -39,7 +41,7 @@ O `build:render` (definido no `package.json` da raiz) faz, nesta ordem:
 
 O `npm run build` sozinho **não mudou**: o seed só roda por `build:render`, e mesmo assim só com `SEED_ADMIN_NA_BUILD=1`.
 
-> Se o seu Build Command já roda as migrações por outro caminho, use `npm ci && npm run build && npm run db:seed-admin` (o seed tem que vir **depois** das migrações, senão a tabela `usuarios` pode ainda não existir; nesse caso ele só avisa e segue).
+> Se o seu Build Command já roda as migrações por outro caminho, use `npm ci --include=dev && npm run build && npm run db:seed-admin` (o seed tem que vir **depois** das migrações, senão a tabela `usuarios` pode ainda não existir; nesse caso ele só avisa e segue).
 
 ## Como achar a senha gerada no log
 
