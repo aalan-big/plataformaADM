@@ -223,3 +223,40 @@ export function refJaUsadaComOutroNumero(registro: { ref: string; numero: number
 export function notaNaoEncontrada(): ErroDeNegocio {
   return new ErroDeNegocio('NOTA_NAO_ENCONTRADA', 'Não há nota com esta ref para este CNPJ.', 'NAO_ENCONTRADO')
 }
+
+// ── Arquivos da nota: XML e PDF (fiscal FIS-06 §4.3) ─────────────────────────────
+
+// Onde o admin consulta a situação da nota (a ref vai codificada porque fica no caminho da URL).
+const consultaDaNota = (ref: string, cnpj: string) => `GET /v2/fiscal/nfe/${encodeURIComponent(ref)}?cnpj=${cnpj}`
+
+// 409: a NotaBig não tem o XML autorizado desta nota (ela está processando, foi rejeitada ou denegada).
+export function notaSemArquivoAutorizado(ref: string, cnpj: string): ErroDeNegocio {
+  return new ErroDeNegocio('NOTA_SEM_ARQUIVO_AUTORIZADO',
+    'Esta nota ainda não tem XML autorizado (ela está processando, foi rejeitada ou denegada). '
+    + `Consulte a situação em ${consultaDaNota(ref, cnpj)}.`, 'CONFLITO')
+}
+
+// 409: o evento existe, mas a Sefaz não devolveu o comprovante dele (sem comprovante, não há arquivo).
+export function eventoSemComprovante(): ErroDeNegocio {
+  return new ErroDeNegocio('EVENTO_SEM_COMPROVANTE',
+    'A Sefaz não devolveu o comprovante deste evento, então o arquivo não existe. Avise o suporte técnico.', 'CONFLITO')
+}
+
+// 404 do XML do cancelamento: a nota não existe ou não foi cancelada.
+export function cancelamentoNaoEncontrado(): ErroDeNegocio {
+  return new ErroDeNegocio('CANCELAMENTO_NAO_ENCONTRADO', 'Esta nota não existe ou não foi cancelada.', 'NAO_ENCONTRADO')
+}
+
+// 404 dos arquivos da carta: a nota não existe ou não tem a carta com esta sequência.
+export function cartaNaoEncontrada(sequencia: number): ErroDeNegocio {
+  return new ErroDeNegocio('CARTA_NAO_ENCONTRADA',
+    `Esta nota não existe ou não tem a carta de correção de sequência ${sequencia}.`, 'NAO_ENCONTRADO')
+}
+
+// 503 com código próprio (D-7): o arquivo guardado na NotaBig falhou na conferência de integridade
+// (sha256). "Tente de novo" não resolve; o caso precisa chegar ao suporte da NotaBig.
+export function arquivoCorrompidoNaNotabig(): ErroDeNegocio {
+  return new ErroDeNegocio('NOTABIG_ARQUIVO_CORROMPIDO',
+    'O arquivo guardado na NotaBig não passou na conferência de integridade. Avise o suporte técnico; repetir o pedido não resolve.',
+    'INDISPONIVEL')
+}

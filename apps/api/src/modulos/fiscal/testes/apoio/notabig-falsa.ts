@@ -5,7 +5,7 @@
 // da máquina e nenhuma nota é emitida. Cada teste diz o que ele responde
 // (função "responder") e depois confere o que ele RECEBEU (lista "pedidos").
 // ============================================================================
-import { createServer, type IncomingHttpHeaders, type Server } from 'node:http'
+import { createServer, type IncomingHttpHeaders, type Server, type ServerResponse } from 'node:http'
 
 // Um pedido que a NotaBig falsa recebeu.
 export interface PedidoRecebido {
@@ -15,9 +15,15 @@ export interface PedidoRecebido {
   corpo: string //                   o corpo em texto ('' quando não tem)
 }
 
-// A resposta que o teste quer: status, corpo (objeto vira JSON; texto vai como está) e cabeçalhos extras.
+// A resposta que o teste quer: status, corpo e cabeçalhos extras.
+// - corpo: objeto vira JSON; texto vai como está; Buffer (bytes, FIS-06) vai como está, sem conversão.
+// - cabecalhos: trocam os padrões (ex.: 'Content-Type': 'application/pdf').
 // "nao-responder" segura a conexão aberta sem responder (para testar o tempo esgotado).
-export type RespostaFalsa = { status: number; corpo?: unknown; cabecalhos?: Record<string, string> } | 'nao-responder'
+// { escrever } deixa o teste escrever a resposta à mão (ex.: mandar um arquivo em pedaços).
+export type RespostaFalsa =
+  | { status: number; corpo?: unknown; cabecalhos?: Record<string, string> }
+  | { escrever: (res: ServerResponse) => void }
+  | 'nao-responder'
 
 export interface NotabigFalsa {
   url: string //                           endereço base (ex.: http://127.0.0.1:41234/api/v1)
@@ -47,9 +53,11 @@ export async function subirNotabigFalsa(): Promise<NotabigFalsa> {
       falsa.pedidos.push(pedido)
       const resposta = falsa.responder(pedido)
       if (resposta === 'nao-responder') return // a conexão fica pendurada até o cliente desistir
-      const texto = typeof resposta.corpo === 'string' ? resposta.corpo : JSON.stringify(resposta.corpo ?? null)
+      if ('escrever' in resposta) return resposta.escrever(res) // o teste escreve sozinho
+      // Buffer e texto vão como estão; o resto vira JSON.
+      const corpo = Buffer.isBuffer(resposta.corpo) || typeof resposta.corpo === 'string' ? resposta.corpo : JSON.stringify(resposta.corpo ?? null)
       res.writeHead(resposta.status, { 'Content-Type': 'application/json', ...resposta.cabecalhos })
-      res.end(texto)
+      res.end(corpo)
     })
   })
   // Porta 0 = o sistema escolhe uma livre.

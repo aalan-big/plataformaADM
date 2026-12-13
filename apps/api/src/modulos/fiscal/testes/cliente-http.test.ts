@@ -139,4 +139,25 @@ describe('ClienteHttpNotabig', () => {
     for (const proibido of [TOKEN, CHAVE, '11222333000181', 'senha-de-mentira', 'Bearer'])
       expect(texto, proibido).not.toContain(proibido)
   })
+
+  // FIS-05 §6.6 e FIS-06 §6.2: um 5xx pedido de volta pela rota ("statusDevolvidos") é lido como resposta.
+  it('9. statusDevolvidos: [501] devolve o 501 com o corpo (log warn, desfecho RECUSADO); sem a lista, o mesmo 501 continua INCERTO', async () => {
+    falsa.responder = () => ({ status: 501, corpo: { message: 'fora do prazo' } })
+    const { cliente, log } = montar()
+    expect(await cliente.enviar({ ...umPost, statusDevolvidos: [501] })).toEqual({ status: 501, corpo: { message: 'fora do prazo' }, segundosParaEsperar: null })
+    expect(log.linhas()[0]).toMatchObject({ level: 40, status: 501, desfecho: 'RECUSADO' })
+    const erro = await erroDe(cliente.enviar(umPost)) // outra rota, sem a lista
+    expect([erro.desfecho, erro.statusHttp]).toEqual(['INCERTO', 501])
+    // A lista vale só para os status dela: um 503 continua INCERTO mesmo com [501].
+    falsa.responder = () => ({ status: 503, corpo: { message: 'Sefaz não respondeu' } })
+    const erro503 = await erroDe(cliente.enviar({ ...umPost, statusDevolvidos: [501] }))
+    expect([erro503.desfecho, erro503.statusHttp]).toEqual(['INCERTO', 503])
+    expect(falsa.pedidos).toHaveLength(3) // nenhuma repetição
+  })
+
+  it('10. enviar sem statusDevolvidos continua tratando 500 como INCERTO (nada mudou para as rotas JSON)', async () => {
+    falsa.responder = () => ({ status: 500, corpo: { message: 'XML guardado não confere com o sha256' } })
+    const erro = await erroDe(montar().cliente.enviar(umGet))
+    expect([erro.desfecho, erro.statusHttp, erro.message]).toEqual(['INCERTO', 500, 'erro do servidor da NotaBig'])
+  })
 })

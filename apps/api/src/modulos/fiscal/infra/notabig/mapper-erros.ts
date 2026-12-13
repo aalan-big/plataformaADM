@@ -138,3 +138,10 @@ export function erroDaNotabig(resposta: RespostaDaNotabig, idDaRequisicao: strin
     resposta.segundosParaEsperar,
   )
 }
+
+// O texto fala de "sha256"? (fiscal FIS-06 §6.5, premissa DV-46). É assim que reconhecemos o 500
+// "XML guardado não confere com o sha256": a NotaBig ainda não manda um código para isso (N15).
+// Sem acento e sem maiúsculas, e o hífen não importa ("SHA-256" também vale).
+export function contemSha256(mensagem: string): boolean {
+  return semAcento(mensagem).replace(/-/g, '').includes('sha256')
+}
