@@ -9,6 +9,8 @@
 // ============================================================================
 
 export interface Diario {
+  // FIS-07: a linha de resumo da tarefa de reconciliação (só contagens) e as notas que ela mudou.
+  info(mensagem: string, dados?: Record<string, unknown>): void
   aviso(mensagem: string, dados?: Record<string, unknown>): void
   erro(mensagem: string, dados?: Record<string, unknown>): void
 }

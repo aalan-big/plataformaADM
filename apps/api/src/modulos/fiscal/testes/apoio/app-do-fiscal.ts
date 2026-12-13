@@ -8,6 +8,7 @@
 // ============================================================================
 import { Global, Module, type INestApplication, type MiddlewareConsumer, type NestModule } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
+import { AGENDADOR } from '../../../../plataforma/agendador/agendador'
 import { CONFIGURACAO } from '../../../../plataforma/config/configuracao'
 import { HttpModule } from '../../../../plataforma/http/http.module'
 import { LOGGER } from '../../../../plataforma/logs/logger'
@@ -45,8 +46,12 @@ export async function subirAppDoFiscal(opcoes: { config?: Record<string, unknown
   // A base do app: configuração, logger capturado e o middleware que dá o id a cada requisição.
   @Global()
   @Module({
-    providers: [{ provide: CONFIGURACAO, useValue: config }, { provide: LOGGER, useValue: log.logger }],
-    exports: [CONFIGURACAO, LOGGER],
+    providers: [
+      { provide: CONFIGURACAO, useValue: config }, { provide: LOGGER, useValue: log.logger },
+      // Agendador falso (FIS-07): a tarefa de reconciliação liga/desliga no boot sem pg-boss.
+      { provide: AGENDADOR, useValue: { registrar: async () => {}, remover: async () => {} } },
+    ],
+    exports: [CONFIGURACAO, LOGGER, AGENDADOR],
   })
   class BaseDeTeste implements NestModule {
     configure(consumidor: MiddlewareConsumer) { consumidor.apply(RegistroDeRequisicaoMiddleware).forRoutes('{*caminho}') }

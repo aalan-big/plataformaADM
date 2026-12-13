@@ -12,6 +12,7 @@ export interface OpcoesDoFiscal {
   ambientesLiberados: readonly (1 | 2)[] // FISCAL_AMBIENTES_LIBERADOS
   diasDeAviso: number //                    FISCAL_AVISO_VENCIMENTO_DIAS
   anexarRegistro: boolean //                FISCAL_ANEXAR_REGISTRO
+  idadeMinimaDaReconciliacaoMinutos: number // FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS (FIS-07 parte c)
 }
 
 // Primeira linha de TODO caso de uso que fala com a NotaBig: sem configuração, para antes

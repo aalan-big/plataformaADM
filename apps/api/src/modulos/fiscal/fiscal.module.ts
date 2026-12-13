@@ -23,6 +23,7 @@ import { CorrigirNota } from './aplicacao/corrigir-nota'
 import { EmitirNota } from './aplicacao/emitir-nota'
 import type { OpcoesDoFiscal } from './aplicacao/opcoes-do-fiscal'
 import { ResultadoDoEvento } from './aplicacao/resultado-do-evento'
+import { ReconciliarNotasPendentes } from './aplicacao/tarefas/reconciliar-notas-pendentes'
 import { ArquivosController } from './http/arquivos.controller'
 import { CertificadosController } from './http/certificados.controller'
 import { EuController } from './http/eu.controller'
@@ -37,6 +38,7 @@ import { TokenNotabig } from './infra/notabig/token-notabig'
 import { RegistroDeEventosPrisma } from './infra/prisma/registro-de-eventos-prisma'
 import { RegistroDeNotasPrisma } from './infra/prisma/registro-de-notas-prisma'
 import { RelogioDoSistema } from './infra/relogio-do-sistema'
+import { DIARIO, TarefasAgendadasDoFiscal } from './infra/tarefas-agendadas'
 
 // Os tokens das portas do fiscal (os testes trocam as implementações por estes nomes).
 export const RELOGIO = Symbol('RelogioDoFiscal')
@@ -46,7 +48,8 @@ export const CONSULTA_DO_TOKEN = Symbol('ConsultaDoToken')
 export const EMISSOR_FISCAL = Symbol('EmissorFiscal')
 export const COFRE_DE_CERTIFICADOS = Symbol('CofreDeCertificados')
 export const REGISTRO_DE_NOTAS = Symbol('RegistroDeNotas')
-export const DIARIO = Symbol('DiarioDoFiscal')
+// O token do Diario mora em infra/tarefas-agendadas.ts (a tarefa precisa dele sem importar este arquivo).
+export { DIARIO }
 export const ARQUIVOS_FISCAIS = Symbol('ArquivosFiscais') // FIS-06: XML e PDF da nota
 export const REGISTRO_DE_EVENTOS = Symbol('RegistroDeEventos') // FIS-05: cancelamento e cartas
 
@@ -66,6 +69,7 @@ const portas: Provider[] = [
       ambientesLiberados: config.FISCAL_AMBIENTES_LIBERADOS,
       diasDeAviso: config.FISCAL_AVISO_VENCIMENTO_DIAS,
       anexarRegistro: config.FISCAL_ANEXAR_REGISTRO,
+      idadeMinimaDaReconciliacaoMinutos: config.FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS,
     }),
     inject: [CONFIGURACAO],
   },
@@ -103,10 +107,13 @@ const casosDeUso: Provider[] = [
   casoDeUso(ResultadoDoEvento, [REGISTRO_DE_EVENTOS, DIARIO]),
   casoDeUso(CancelarNota, [EMISSOR_FISCAL, REGISTRO_DE_NOTAS, REGISTRO_DE_EVENTOS, ConfirmarNota, ResultadoDoEvento, OPCOES_DO_FISCAL]),
   casoDeUso(CorrigirNota, [EMISSOR_FISCAL, REGISTRO_DE_NOTAS, REGISTRO_DE_EVENTOS, ConfirmarNota, ResultadoDoEvento, OPCOES_DO_FISCAL]),
+  // Tarefa de reconciliação de notas pendentes (FIS-07 parte c).
+  casoDeUso(ReconciliarNotasPendentes, [REGISTRO_DE_NOTAS, EMISSOR_FISCAL, CONSULTA_DO_TOKEN, ConfirmarNota, RELOGIO, DIARIO, OPCOES_DO_FISCAL]),
 ]
 
 @Module({
   controllers: [EuController, CertificadosController, NfeController, ArquivosController, EventosController],
-  providers: [...portas, ...casosDeUso],
+  // TarefasAgendadasDoFiscal liga (ou remove) a agenda da reconciliação no boot (FIS-07 §6.3.6).
+  providers: [...portas, ...casosDeUso, TarefasAgendadasDoFiscal],
 })
 export class FiscalModule {}

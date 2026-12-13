@@ -8,4 +8,7 @@
 
 export interface Relogio {
   agora(): Date
+  // Espera "ms" milissegundos (FIS-07: a pausa entre as consultas da tarefa de reconciliação).
+  // Nos testes, o relógio parado só anota a espera, sem esperar de verdade.
+  esperar(ms: number): Promise<void>
 }

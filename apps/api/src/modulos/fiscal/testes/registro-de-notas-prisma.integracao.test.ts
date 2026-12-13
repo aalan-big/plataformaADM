@@ -74,8 +74,9 @@ describe('RegistroDeNotasPrisma', () => {
       JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'fiscal' AND t.typname = 'SituacaoDaNota' ORDER BY e.enumsortorder`
     expect(valores.map(v => v.valor)).toEqual(['ENVIANDO', 'PROCESSANDO', 'AUTORIZADA', 'REJEITADA', 'DENEGADA', 'CANCELADA', 'RECUSADA'])
     const indices = await prisma.$queryRaw<{ nome: string }[]>`SELECT indexname AS nome FROM pg_indexes WHERE schemaname = 'fiscal' ORDER BY 1`
-    // Só os índices de fiscal.nota (a FIS-05 criou os de evento_da_nota no mesmo schema).
-    expect(indices.map(i => i.nome).filter(nome => nome.startsWith('nota_'))).toEqual(['nota_cnpj_ref_unica', 'nota_pkey'])
+    // Só os índices de fiscal.nota (a FIS-05 criou os de evento_da_nota no mesmo schema; a FIS-07,
+    // os dois índices não únicos de fiscal.nota, sem nenhuma unicidade nova de número: DV-11).
+    expect(indices.map(i => i.nome).filter(nome => nome.startsWith('nota_'))).toEqual(['nota_cnpj_ref_unica', 'nota_pkey', 'nota_serie_numero_idx', 'nota_situacao_atualizada_idx'])
   })
 })
 
@@ -91,6 +92,9 @@ describe('EmitirNota com o registro no banco (corrida da mesma ref)', () => {
       buscar: async chave => { if (++buscas === 2) liberar(); await asDuas; return registro.buscar(chave) },
       criarEnviando: novoRegistro => registro.criarEnviando(novoRegistro),
       atualizar: (id, mudancas) => registro.atualizar(id, mudancas),
+      buscarPorId: id => registro.buscarPorId(id),
+      listarPendentes: filtro => registro.listarPendentes(filtro),
+      atualizarSeNaoMudou: (id, lidoEm, mudancas) => registro.atualizarSeNaoMudou(id, lidoEm, mudancas),
     }
     const emissor = new EmissorEmMemoria()
     const emitir = new EmitirNota(emissor, comBarreira, new ConfirmarNota(registro, new DiarioEmMemoria()), opcoesDeTeste())

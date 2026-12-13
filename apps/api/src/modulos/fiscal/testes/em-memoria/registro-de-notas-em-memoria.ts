@@ -4,7 +4,9 @@
 // ============================================================================
 import { randomUUID } from 'node:crypto'
 import type { Diario } from '../../aplicacao/portas/diario'
-import type { MudancasDoRegistro, NovoRegistro, RegistroDaNota, RegistroDeNotas } from '../../aplicacao/portas/registro-de-notas'
+import type {
+  FiltroDePendentes, MudancasDoRegistro, NovoRegistro, RegistroDaNota, RegistroDeNotas,
+} from '../../aplicacao/portas/registro-de-notas'
 
 // Um registro de exemplo (dados fictícios).
 export function umRegistro(mudar: Partial<RegistroDaNota> = {}): RegistroDaNota {
@@ -45,11 +47,44 @@ export class RegistroDeNotasEmMemoria implements RegistroDeNotas {
     this.gravacoes++
     return { ...linha }
   }
+
+  // ── FIS-07 §6.3 ──
+
+  // Simula "outra gravação chegou antes": cada função da lista roda UMA vez, logo antes de uma
+  // gravação condicional, e pode mudar a linha (ex.: outra chamada gravou AUTORIZADA).
+  antesDaGravacaoCondicional: ((linha: RegistroDaNota) => void)[] = []
+
+  async buscarPorId(id: string): Promise<RegistroDaNota | null> {
+    const achado = this.linhas.find(l => l.id === id)
+    return achado ? { ...achado } : null
+  }
+
+  async listarPendentes({ situacoes, atualizadaAntesDe, limite }: FiltroDePendentes): Promise<RegistroDaNota[]> {
+    return this.linhas
+      .filter(l => situacoes.includes(l.situacao) && l.atualizadaEm.getTime() < atualizadaAntesDe.getTime())
+      .sort((a, b) => a.atualizadaEm.getTime() - b.atualizadaEm.getTime()) // as mais antigas primeiro
+      .slice(0, limite)
+      .map(l => ({ ...l }))
+  }
+
+  async atualizarSeNaoMudou(id: string, lidoEm: Date, mudancas: MudancasDoRegistro): Promise<RegistroDaNota | null> {
+    const linha = this.linhas.find(l => l.id === id)
+    if (!linha) return null
+    const outraGravacao = this.antesDaGravacaoCondicional.shift()
+    if (outraGravacao) {
+      outraGravacao(linha) // "outra chamada" grava antes desta: a versão muda
+      linha.atualizadaEm = this.agora()
+    }
+    if (linha.atualizadaEm.getTime() !== lidoEm.getTime()) return null // mudou desde a leitura: não grava
+    return this.atualizar(id, mudancas)
+  }
 }
 
 export class DiarioEmMemoria implements Diario {
+  infos: { mensagem: string; dados: Record<string, unknown> }[] = []
   avisos: { mensagem: string; dados: Record<string, unknown> }[] = []
   erros: { mensagem: string; dados: Record<string, unknown> }[] = []
+  info(mensagem: string, dados: Record<string, unknown> = {}) { this.infos.push({ mensagem, dados }) }
   aviso(mensagem: string, dados: Record<string, unknown> = {}) { this.avisos.push({ mensagem, dados }) }
   erro(mensagem: string, dados: Record<string, unknown> = {}) { this.erros.push({ mensagem, dados }) }
 }

@@ -8,4 +8,9 @@ export class RelogioDoSistema implements Relogio {
   agora(): Date {
     return new Date() // a hora atual do servidor
   }
+
+  // "setTimeout" chama a função depois de "ms" milissegundos; a Promise termina nessa hora.
+  esperar(ms: number): Promise<void> {
+    return new Promise(pronto => setTimeout(pronto, ms))
+  }
 }

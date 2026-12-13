@@ -89,3 +89,42 @@ describe('ConfirmarNota', () => {
     expect(registros.gravacoes).toBe(0)
   })
 })
+
+// FIS-07 §6.3.4 e D-12 (§10.3 item 5): toda gravação é CONDICIONAL à versão lida (atualizadaEm).
+describe('ConfirmarNota — gravação condicional (FIS-07)', () => {
+  it('outra gravação chega antes UMA vez → relê e grava a partir da situação nova', async () => {
+    const registro = comRegistro({ situacao: 'ENVIANDO' })
+    // "Outra chamada" grava PROCESSANDO antes; a confirmação (AUTORIZADA) relê e ainda pode ir para frente.
+    registros.antesDaGravacaoCondicional.push(linha => { linha.situacao = 'PROCESSANDO' })
+    const depois = await confirmar.aplicar(registro, umaNota(), ID)
+    expect(depois).toMatchObject({ situacao: 'AUTORIZADA', idDaRequisicao: ID })
+    expect(diario.avisos).toHaveLength(0)
+  })
+
+  it('a corrida do critério 24: a consulta manual gravou AUTORIZADA; uma resposta velha (PROCESSANDO) NÃO rebaixa', async () => {
+    const lido = comRegistro({ situacao: 'ENVIANDO' }) // o que a tarefa leu
+    registros.antesDaGravacaoCondicional.push(linha => { linha.situacao = 'AUTORIZADA'; linha.protocolo = '135260000000001' })
+    const depois = await confirmar.aplicar(lido, umaNota({ situacao: 'PROCESSANDO', protocolo: null }), ID)
+    expect(depois).toMatchObject({ situacao: 'AUTORIZADA', protocolo: '135260000000001' })
+    expect(registros.linhas[0]?.situacao).toBe('AUTORIZADA')
+    expect(diario.avisos[0]?.mensagem).toContain('andar para trás') // a releitura mostrou uma situação que não pode ir
+  })
+
+  it('duas corridas seguidas → nada gravado e aviso "registro mudou durante a confirmação"', async () => {
+    const registro = comRegistro({ situacao: 'ENVIANDO' })
+    registros.antesDaGravacaoCondicional.push(() => {}, () => {}) // duas gravações alheias seguidas (só a versão muda)
+    const gravacoesAntes = registros.gravacoes
+    const depois = await confirmar.aplicar(registro, umaNota(), ID)
+    expect(depois?.situacao).toBe('ENVIANDO')
+    expect(registros.gravacoes).toBe(gravacoesAntes)
+    expect(diario.avisos.map(a => a.mensagem)).toEqual(['fiscal: registro mudou durante a confirmação; nada gravado'])
+  })
+
+  it('erro INCERTO: só anota o id da chamada, também de forma condicional (perdeu a corrida → não insiste)', async () => {
+    const registro = comRegistro({ situacao: 'PROCESSANDO' })
+    registros.antesDaGravacaoCondicional.push(linha => { linha.situacao = 'AUTORIZADA' })
+    const depois = await confirmar.aplicarErro(registro, new ErroDoProvedor('INCERTO', 'x', null), 'x', ID)
+    expect(depois?.situacao).toBe('AUTORIZADA') // devolve o registro como está agora
+    expect(depois?.idDaRequisicao).not.toBe(ID)
+  })
+})

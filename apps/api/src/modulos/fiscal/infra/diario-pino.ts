@@ -13,6 +13,7 @@ export class DiarioPino implements Diario {
     this.logger = logger.child({ modulo: 'fiscal' })
   }
 
+  info(mensagem: string, dados: Record<string, unknown> = {}) { this.logger.info(dados, mensagem) }
   aviso(mensagem: string, dados: Record<string, unknown> = {}) { this.logger.warn(dados, mensagem) }
   erro(mensagem: string, dados: Record<string, unknown> = {}) { this.logger.error(dados, mensagem) }
 }
