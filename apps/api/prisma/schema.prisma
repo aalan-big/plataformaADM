@@ -54,8 +54,14 @@ model Nota {
   eventos        EventoDaNota[] // FIS-05: os eventos pedidos para esta nota (lado "muitos" da relação; não cria coluna)
 
   // Mesma regra da NotaBig: a ref é única por CNPJ. É ela que resolve duas emissões simultâneas.
-  // Sem unicidade de número nesta fase (decisão D-1 da FIS-04): rever junto da U2.
+  // Sem unicidade de número (decisão D-1 da FIS-04): com a FIS-07, a garantia de "um número uma vez
+  // só" é a alocação com bloqueio de linha no contador (fiscal.numeracao), não um índice único.
   @@unique([cnpjEmitente, ref], map: "nota_cnpj_ref_unica")
+  // FIS-07 parte c: a tarefa de reconciliação busca as notas pendentes mais antigas.
+  @@index([situacao, atualizadaEm], map: "nota_situacao_atualizada_idx")
+  // FIS-07 partes a e b: "este número desta série já tem nota?". NÃO é único (números de notas
+  // RECUSADA podem se repetir em refs diferentes, DV-11).
+  @@index([cnpjEmitente, ambiente, modelo, serie, numero], map: "nota_serie_numero_idx")
   @@map("nota")
   @@schema("fiscal")
 }
@@ -103,5 +109,61 @@ model EventoDaNota {
   @@unique([cnpjEmitente, ref, tipo, ordem], map: "evento_cnpj_ref_tipo_ordem_unico")
   @@index([notaId], map: "evento_nota_idx")
   @@map("evento_da_nota")
+  @@schema("fiscal")
+}
+
+// ── Numeração e inutilização (fiscal FIS-07 §5.1) ────────────────────────────────
+
+/// O contador de números de uma série (FIS-07 parte a). Uma linha por (CNPJ, ambiente, modelo, série).
+model Numeracao {
+  cnpjEmitente  String   @map("cnpj_emitente") @db.VarChar(14)
+  ambiente      Int
+  modelo        Int
+  serie         Int
+  numeroInicial Int      @map("numero_inicial") // a semente: daqui para baixo a plataforma não sabe nada
+  proximoNumero Int      @map("proximo_numero") // o próximo número que a plataforma vai dar
+  criadaEm      DateTime @default(now()) @map("criada_em")
+  atualizadaEm  DateTime @updatedAt @map("atualizada_em")
+
+  // A chave É a série: dois contadores para a mesma série são impossíveis.
+  @@id([cnpjEmitente, ambiente, modelo, serie], map: "numeracao_pk")
+  @@map("numeracao")
+  @@schema("fiscal")
+}
+
+/// Situação do NOSSO registro de uma faixa inutilizada (FIS-07 parte b).
+enum SituacaoDaInutilizacao {
+  ENVIANDO // local: gravado ANTES de chamar a NotaBig; pode ter sido registrada lá
+  INUTILIZADA // a Sefaz registrou (fim)
+  RECUSADA // a NotaBig ou a Sefaz recusou; pode ser pedida de novo
+
+  @@schema("fiscal")
+}
+
+/// Uma faixa de números declarada à Sefaz como "não será usada".
+model Inutilizacao {
+  id             String                 @id @default(uuid()) @db.Uuid
+  cnpjEmitente   String                 @map("cnpj_emitente") @db.VarChar(14)
+  uf             String                 @db.Char(2)
+  ambiente       Int
+  modelo         Int
+  serie          Int
+  ano            Int
+  numeroInicial  Int                    @map("numero_inicial")
+  numeroFinal    Int                    @map("numero_final")
+  justificativa  String                 @db.VarChar(255) // texto sobre a numeração, sem dado de pessoa (D-9)
+  situacao       SituacaoDaInutilizacao
+  codigoSefaz    String?                @map("codigo_sefaz") @db.VarChar(10)
+  motivo         String?                @db.VarChar(500)
+  protocolo      String?                @db.VarChar(60)
+  idDaRequisicao String?                @map("id_da_requisicao") @db.Uuid
+  criadaEm       DateTime               @default(now()) @map("criada_em")
+  atualizadaEm   DateTime               @updatedAt @map("atualizada_em")
+
+  // Idempotência: a MESMA faixa é a mesma inutilização (como na NotaBig).
+  @@unique([cnpjEmitente, ambiente, modelo, serie, ano, numeroInicial, numeroFinal], map: "inutilizacao_faixa_unica")
+  // Para achar as faixas de uma série (cruzamento e lista de números para inutilizar).
+  @@index([cnpjEmitente, ambiente, modelo, serie], map: "inutilizacao_serie_idx")
+  @@map("inutilizacao")
   @@schema("fiscal")
 }

@@ -27,6 +27,10 @@ const listaSeparadaPorVirgula = z
 // Variável de ambiente é sempre texto: "true"/"false" vira booleano de verdade.
 const booleano = z.enum(['true', 'false']).default('false').transform(valor => valor === 'true')
 
+// A linha vazia do .env ("NOME=") vira "variável ausente", para valer o padrão (fiscal FIS-07).
+// "preprocess" roda ANTES da conferência: o valor que segue para o schema já é undefined.
+const vazioViraAusente = (valor: unknown) => (valor === '' ? undefined : valor)
+
 // Texto opcional em que a linha vazia do .env ("NOME=") conta como "não preenchido".
 // O vazio é conferido PRIMEIRO: se viesse depois, o z.string() já aceitaria o "" como texto.
 const textoOpcional = z.literal('').transform(() => undefined).or(z.string().optional())
@@ -105,6 +109,16 @@ export const esquemaDaConfiguracao = z.object({
     .default(30),
   // "true" preenche o campo "registro" das respostas de emissão e consulta (só em teste). Padrão false.
   FISCAL_ANEXAR_REGISTRO: booleano,
+  // Liga a tarefa que fecha notas paradas em ENVIANDO/PROCESSANDO (fiscal FIS-07 parte c). Nasce
+  // DESLIGADA (padrão false), como as tarefas do backup. A linha vazia do .env também conta como false.
+  FISCAL_RECONCILIACAO_ATIVA: z.preprocess(vazioViraAusente, booleano),
+  // Só notas paradas há MAIS que estes minutos entram na tarefa (padrão 15, mínimo 5). Garante que uma
+  // emissão em andamento nunca é mexida. Conferido também contra o NOTABIG_TIMEOUT_MS (logo abaixo).
+  FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS: z.preprocess(vazioViraAusente, z.coerce
+    .number({ error: 'FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS deve ser um número inteiro de 5 ou mais' })
+    .int('FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS deve ser um número inteiro de 5 ou mais')
+    .min(5, 'FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS deve ser um número inteiro de 5 ou mais')
+    .default(15)),
 })
 
 // O tipo que o resto do código usa no lugar de process.env.
@@ -136,6 +150,11 @@ export function lerConfiguracao(ambiente: NodeJS.ProcessEnv = process.env): Conf
   // é erro de digitação, não escolha. A mensagem cita os NOMES, nunca o valor.
   if (Boolean(dados.NOTABIG_URL_BASE) !== Boolean(dados.NOTABIG_TOKEN))
     throw new Error('Configuração inválida — a API não sobe:\n- NOTABIG_URL_BASE e NOTABIG_TOKEN devem ser preenchidas juntas')
+
+  // Fiscal (FIS-07 §6.3.2): a idade mínima da reconciliação tem de passar do tempo máximo de uma
+  // chamada à NotaBig. Senão a tarefa poderia consultar uma nota que ainda está sendo emitida agora.
+  if (dados.FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS * 60_000 <= dados.NOTABIG_TIMEOUT_MS)
+    throw new Error('Configuração inválida — a API não sobe:\n- FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS (em minutos) deve ser maior que NOTABIG_TIMEOUT_MS (em milissegundos)')
 
   return {
     ...dados,

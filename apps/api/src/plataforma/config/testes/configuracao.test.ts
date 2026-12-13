@@ -92,6 +92,9 @@ describe('lerConfiguracao — fiscal (NotaBig)', () => {
     expect(config.FISCAL_AMBIENTES_LIBERADOS).toEqual([2])
     expect(config.FISCAL_AVISO_VENCIMENTO_DIAS).toBe(30)
     expect(config.FISCAL_ANEXAR_REGISTRO).toBe(false)
+    // FIS-07: a reconciliação nasce DESLIGADA e com idade mínima de 15 minutos.
+    expect(config.FISCAL_RECONCILIACAO_ATIVA).toBe(false)
+    expect(config.FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS).toBe(15)
   })
 
   it('1b. URL e token preenchidos juntos são aceitos; texto vazio conta como ausente', () => {
@@ -127,6 +130,21 @@ describe('lerConfiguracao — fiscal (NotaBig)', () => {
       expect(() => lerConfiguracao({ ...ambienteValido(), FISCAL_AVISO_VENCIMENTO_DIAS: valor }), valor).toThrow(/FISCAL_AVISO_VENCIMENTO_DIAS/)
     expect(lerConfiguracao({ ...ambienteValido(), FISCAL_AVISO_VENCIMENTO_DIAS: '0' }).FISCAL_AVISO_VENCIMENTO_DIAS).toBe(0)
     expect(lerConfiguracao({ ...ambienteValido(), FISCAL_ANEXAR_REGISTRO: 'true' }).FISCAL_ANEXAR_REGISTRO).toBe(true)
+  })
+
+  // Fiscal FIS-07 §6.3.2 (critério 19): as duas variáveis da reconciliação.
+  it('7. FISCAL_RECONCILIACAO_*: liga com "true"; vazio = padrão; idade < 5, não inteira ou que não passa do NOTABIG_TIMEOUT_MS derruba o boot', () => {
+    expect(lerConfiguracao({ ...ambienteValido(), FISCAL_RECONCILIACAO_ATIVA: 'true' }).FISCAL_RECONCILIACAO_ATIVA).toBe(true)
+    const vazias = lerConfiguracao({ ...ambienteValido(), FISCAL_RECONCILIACAO_ATIVA: '', FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS: '' })
+    expect([vazias.FISCAL_RECONCILIACAO_ATIVA, vazias.FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS]).toEqual([false, 15])
+    expect(lerConfiguracao({ ...ambienteValido(), FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS: '5' }).FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS).toBe(5)
+    expect(() => lerConfiguracao({ ...ambienteValido(), FISCAL_RECONCILIACAO_ATIVA: 'sim' })).toThrow(/FISCAL_RECONCILIACAO_ATIVA/)
+    for (const valor of ['4', '0', '-1', '5.5', 'abc'])
+      expect(() => lerConfiguracao({ ...ambienteValido(), FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS: valor }), valor).toThrow(/FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS deve ser um número inteiro de 5 ou mais/)
+    // 5 minutos = 300000 ms: com um tempo máximo de 300000 ms (ou mais) a tarefa poderia pegar uma emissão em andamento.
+    expect(() => lerConfiguracao({ ...ambienteValido(), FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS: '5', NOTABIG_TIMEOUT_MS: '300000' }))
+      .toThrow(/FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS \(em minutos\) deve ser maior que NOTABIG_TIMEOUT_MS/)
+    expect(lerConfiguracao({ ...ambienteValido(), FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS: '5', NOTABIG_TIMEOUT_MS: '299999' }).NOTABIG_TIMEOUT_MS).toBe(299999)
   })
 
   it('6. a mensagem de erro nunca contém o valor do NOTABIG_TOKEN', () => {
