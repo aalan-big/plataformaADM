@@ -6,7 +6,7 @@
 | Lugar        | Sistema novo (`apps/api/prisma/`, `apps/api/src/modulos/fiscal/`) |
 | Fase         | 3 · Fiscal, construção antecipada ([ADR-001 do fiscal](../../../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), aceita em 2026-12-12) |
 | Dependências | [FIS-01](./SPEC-01-BASE-FISCAL.md) (cliente, erros comuns, base Prisma) e [FIS-04](./SPEC-04-EMISSAO-CONSULTA-FISCAL.md) (tabela `fiscal.nota`, `ConfirmarNota`, transições). Premissa: os ajustes A1 a A5 de 2026-12-13 ([CHANGELOG](../../../docs/fiscal/CHANGELOG.md)) já estão na branch. Para o teste real: **N3** (permissões `nfe:cancelar` e `nfe:corrigir` no token de teste) |
-| Bloqueia     | [FIS-06](../SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) **parte B** (arquivos de eventos), só na verificação real |
+| Bloqueia     | [FIS-06](./SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) **parte B** (arquivos de eventos), só na verificação real |
 | Referência   | OpenAPI da NotaBig (cópia de referência com dados fictícios em `docs/fiscal-v2/notabig-openapi-referencia.yml` da `feat/plataforma`): `POST /nfe/{ref}/cancelamento`, `POST /nfe/{ref}/carta-correcao`, schemas `PedidoCancelamento`, `NotaCancelada`, `PedidoCartaCorrecao`, `NotaCartaCorrecao`, `Evento`, `RecusaSefaz`; plano [`09`](../../../../docs/fiscal-v2/09-plano-primeira-entrega-notabig.md) §6; [`10`](../../../../docs/fiscal-v2/10-pendencias-e-divergencias-notabig.md) §1.2 (P10) e §4 (N1, N3); regra [`api-contract`](../../../rules/api-contract.md); skill [`migration`](../../../skills/migration/SKILL.md) |
 
 > **Revisão 1 (2026-12-13) — implementação (decisões aprovadas pelo usuário; desvios registrados aqui em vez de edição silenciosa):**
@@ -45,7 +45,7 @@ Deixar o admin **cancelar** uma NF-e autorizada e mandar **cartas de correção*
 
 | Item | Onde fica |
 |------|-----------|
-| Baixar o XML do cancelamento, o XML e o PDF da carta | [FIS-06](../SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) parte B |
+| Baixar o XML do cancelamento, o XML e o PDF da carta | [FIS-06](./SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) parte B |
 | Inutilização de números | [FIS-07](../SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md) parte (b) |
 | Reconciliar eventos que ficaram `ENVIANDO` (tarefa agendada) | Não nesta série: a NotaBig não tem rota de consulta de evento; o admin repete o pedido (§6.4 e §6.5). A FIS-07 (c) reconcilia **notas**, não eventos |
 | Cancelar NFC-e (modelo 65), cancelamento por substituição, evento de "ator interessado", manifestação do destinatário | NFC-e é a FIS-08 (planejada); os outros eventos não existem no contrato da NotaBig |
@@ -65,7 +65,7 @@ Deixar o admin **cancelar** uma NF-e autorizada e mandar **cartas de correção*
 | `modulos/fiscal/aplicacao/portas/emissor-fiscal.ts` | alterar | `cancelar`, `corrigir`, tipos `EventoDoProvedor`, `NotaCancelada`, `NotaCorrigida` (§6.3) |
 | `modulos/fiscal/aplicacao/cancelar-nota.ts` | criar | Caso de uso do cancelamento (§6.4) |
 | `modulos/fiscal/aplicacao/corrigir-nota.ts` | criar | Caso de uso da carta de correção (§6.5) |
-| `modulos/fiscal/infra/notabig/cliente-http.ts` | alterar | `statusDevolvidos` no `PedidoParaANotabig` (§6.6). Se a [FIS-06](../SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) for implementada antes, ela já terá criado o campo: aqui só se usa |
+| `modulos/fiscal/infra/notabig/cliente-http.ts` | alterar | `statusDevolvidos` no `PedidoParaANotabig` (§6.6). Se a [FIS-06](./SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) for implementada antes, ela já terá criado o campo: aqui só se usa |
 | `modulos/fiscal/infra/notabig/emissor-notabig.ts` | alterar | `cancelar` e `corrigir` (§6.6) |
 | `modulos/fiscal/infra/notabig/mapper-resposta.ts` | alterar | `lerNotaCancelada`, `lerNotaCorrigida`, `lerEvento` (§6.6) |
 | `modulos/fiscal/infra/notabig/mapper-erros.ts` | alterar | 422 de evento (camada `sefaz` sem nota obrigatória; fragmentos de texto) e o 501 (§6.7) |
@@ -161,7 +161,7 @@ Saída:
 }
 ```
 
-- `cartaDeCorrecao.sequencia` é `null` quando a NotaBig não a devolver (DV-41): o schema `Evento` do OpenAPI não lista esse campo. A sequência é o número que a [FIS-06](../SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) usa para baixar o XML e o PDF da carta.
+- `cartaDeCorrecao.sequencia` é `null` quando a NotaBig não a devolver (DV-41): o schema `Evento` do OpenAPI não lista esse campo. A sequência é o número que a [FIS-06](./SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) usa para baixar o XML e o PDF da carta.
 
 ### 4.3. Erros (acrescentam à [tabela comum da FIS-01 §4.2](./SPEC-01-BASE-FISCAL.md#42-tradução-comum-dos-erros-da-notabig-vale-para-todas-as-rotas-do-módulo))
 
@@ -673,7 +673,7 @@ export const respostaDaCarta = camposDaNota.extend({
 
 - **[FIS-04](./SPEC-04-EMISSAO-CONSULTA-FISCAL.md)** — sem mudança de comportamento. O comentário do enum `CANCELADA` no `schema.prisma` ("o cancelamento é de outro plano") passa a citar a FIS-05. Ao implementar, acrescentar na FIS-04 a nota de revisão: "a situação `CANCELADA` passa a nascer também do cancelamento da FIS-05 (`ConfirmarNota.aplicar` com a nota devolvida pela NotaBig)".
 - **[FIS-01](./SPEC-01-BASE-FISCAL.md)** — o cliente HTTP ganha `statusDevolvidos` (§6.6). Nota de revisão na FIS-01 §6.4 ao implementar: "5xx listados em `statusDevolvidos` voltam ao adaptador".
-- **[FIS-06](../SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md)** — usa `statusDevolvidos` com o 500 do sha256. Quem for implementada primeiro cria o campo.
+- **[FIS-06](./SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md)** — usa `statusDevolvidos` com o 500 do sha256. Quem for implementada primeiro cria o campo.
 
 ## 9. Critérios de aceite
 

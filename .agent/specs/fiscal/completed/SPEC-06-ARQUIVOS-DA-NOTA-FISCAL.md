@@ -2,12 +2,23 @@
 
 | Campo        | Valor |
 |--------------|-------|
-| Status       | Backlog |
+| Status       | Concluída (2026-12-13) |
 | Lugar        | Sistema novo (`apps/api/src/modulos/fiscal/`). **Sem** tabela nova e **sem** migração |
-| Fase         | 3 · Fiscal, construção antecipada ([ADR-001 do fiscal](../../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), aceita em 2026-12-12) |
-| Dependências | **Parte A** (XML e DANFE da nota): só [FIS-01](./completed/SPEC-01-BASE-FISCAL.md) e [FIS-04](./completed/SPEC-04-EMISSAO-CONSULTA-FISCAL.md); pode ser implementada **antes** da FIS-05. **Parte B** (arquivos dos eventos): o código não depende da [FIS-05](./completed/SPEC-05-EVENTOS-DA-NOTA-FISCAL.md), mas a verificação real precisa de uma nota cancelada e de uma carta registrada, que só a FIS-05 produz por esta plataforma. Premissa: ajustes A1 a A5 de 2026-12-13 na branch |
+| Fase         | 3 · Fiscal, construção antecipada ([ADR-001 do fiscal](../../../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), aceita em 2026-12-12) |
+| Dependências | **Parte A** (XML e DANFE da nota): só [FIS-01](./SPEC-01-BASE-FISCAL.md) e [FIS-04](./SPEC-04-EMISSAO-CONSULTA-FISCAL.md); pode ser implementada **antes** da FIS-05. **Parte B** (arquivos dos eventos): o código não depende da [FIS-05](./SPEC-05-EVENTOS-DA-NOTA-FISCAL.md), mas a verificação real precisa de uma nota cancelada e de uma carta registrada, que só a FIS-05 produz por esta plataforma. Premissa: ajustes A1 a A5 de 2026-12-13 na branch |
 | Bloqueia     | Ponte com o ERP (FIS-09, planejada): o ERP hoje recebe URLs da Focus; com a NotaBig a plataforma é quem serve o arquivo (`09` §6, "alta prioridade da ponte") |
-| Referência   | OpenAPI da NotaBig (cópia de referência em `docs/fiscal-v2/notabig-openapi-referencia.yml` da `feat/plataforma`): `GET /nfe/{ref}/xml`, `/danfe`, `/nfe/{ref}/cancelamento/xml`, `/nfe/{ref}/carta-correcao/{sequencia}/xml` e `/pdf`, cabeçalho `Accept`; plano [`09`](../../../docs/fiscal-v2/09-plano-primeira-entrega-notabig.md) §6; [`10`](../../../docs/fiscal-v2/10-pendencias-e-divergencias-notabig.md) §1.2 (P12); regras [`api-contract`](../../rules/api-contract.md) e [`backend-architecture`](../../rules/backend-architecture.md) |
+| Referência   | OpenAPI da NotaBig (cópia de referência em `docs/fiscal-v2/notabig-openapi-referencia.yml` da `feat/plataforma`): `GET /nfe/{ref}/xml`, `/danfe`, `/nfe/{ref}/cancelamento/xml`, `/nfe/{ref}/carta-correcao/{sequencia}/xml` e `/pdf`, cabeçalho `Accept`; plano [`09`](../../../../docs/fiscal-v2/09-plano-primeira-entrega-notabig.md) §6; [`10`](../../../../docs/fiscal-v2/10-pendencias-e-divergencias-notabig.md) §1.2 (P12); regras [`api-contract`](../../../rules/api-contract.md) e [`backend-architecture`](../../../rules/backend-architecture.md) |
+
+> **Revisão 1 (2026-12-13) — implementação (decisões aprovadas pelo usuário; desvios registrados aqui):**
+> - **Aprovadas** as decisões D-1 a D-10, em especial **D-1** (buffer com limite de 10 MB) e **D-3** (`@Res()` no módulo, sem mexer em `plataforma/http`). Parte A implementada antes da FIS-05 e a parte B depois, como no roteiro (§7.2, passos 7 e 9).
+> - **Nome padrão do arquivo:** a coluna "Nome do arquivo (padrão)" da §4.1 mostra os nomes da **NotaBig** (`{chave}-procNFe.xml`...), mas a plataforma não lê o registro antes de pedir (D-6) e não sabe a chave. Vale o código da §6.1: o nome da NotaBig é mantido quando é seguro (D-9); senão, o padrão com a ref limpa (`nfe-{ref}-procNFe.xml`, `danfe-{ref}.pdf`, `nfe-{ref}-cancelamento-procEventoNFe.xml`, `nfe-{ref}-cce-{n}-procEventoNFe.xml`, `cce-{n}-{ref}.pdf`).
+> - **Domínio sem `Buffer`:** `conteudoConfere` compara os números dos bytes (`%PDF-` = 0x25 0x50 0x44 0x46 0x2d), a alternativa da nota da §6.1; nada do Node no domínio. Função de apoio nova `ehArquivoDeEvento` no mesmo arquivo.
+> - **422 e outro 4xx** (400, 413...) viram 503 `NOTABIG_RESPOSTA_INESPERADA` por uma regra explícita no `baixar-arquivo.ts` (a tabela comum diria `NOTABIG_SEM_RESPOSTA` para um 4xx desconhecido, o que contraria a §4.3).
+> - **`contemSha256`** mora em `infra/notabig/mapper-erros.ts` (premissa DV-46: "sha256" ou "SHA-256" no texto, sem acento nem maiúsculas).
+> - **Arquivo novo fora da lista da §3:** `http/respostas-de-erro.ts` (atalho `@ErrosDaRota` que documenta os erros de cada rota no OpenAPI: 401, 404, 409, 422, 429 e 503; o 403 vem do guard). Reaproveitado pelas rotas da FIS-05 e da FIS-07.
+> - **Testes de rota** em `rotas-v2-arquivos.test.ts` (não no `rotas-v2.test.ts`), sobre o apoio novo `apoio/app-do-fiscal.ts`, com o **adaptador de verdade** apontando para a NotaBig falsa (e não a porta em memória da §10.4): os bytes atravessam todo o caminho (fetch → Buffer → Express), um teste mais forte de integridade. A porta em memória (`em-memoria/arquivos-em-memoria.ts`) cobre o caso de uso (§10.2).
+> - **NotaBig falsa** (`apoio/notabig-falsa.ts`): aceita `Buffer` como corpo e uma resposta `{ escrever }` para mandar o arquivo em pedaços (corte do envio grande e tempo esgotado no meio dos bytes). Os testes antigos não mudaram.
+> - **Não verificado:** critério 16 (teste real em homologação). A parte A já pode ser testada (o token tem `nfe:consultar`); a parte B precisa de uma nota cancelada e de uma carta registrada (FIS-05 + N3). Roteiro no [ROTEIRO](../ROTEIRO-IMPLEMENTACAO.md) §7.7.
 
 > **Como ler esta spec:** a NotaBig **não** devolve link para baixar o XML ou o PDF (a `Nota` não tem `url_xml` nem `url_pdf`). Ela tem rotas que devolvem o **próprio arquivo**, e essas rotas exigem o token da plataforma, que nunca pode sair do servidor. Por isso a plataforma vira um **proxy autenticado**: o admin pede o arquivo à plataforma, a plataforma pede à NotaBig com o token dela e devolve os bytes, sem mudar nada.
 
@@ -44,7 +55,7 @@ Servir ao admin, pelo `/v2`, o **XML autorizado** da NF-e (procNFe), o **DANFE**
 | `modulos/fiscal/aplicacao/baixar-arquivo.ts` | criar | Caso de uso único, com a tradução de erros por tipo de arquivo (§6.4) | A (B acrescenta os tipos) |
 | `modulos/fiscal/dominio/arquivo.ts` | criar | Tipos de arquivo, limite de tamanho, nome de arquivo seguro e conferência do formato (§6.1) | A |
 | `modulos/fiscal/dominio/erros.ts` | alterar | Códigos da §4.3 | A e B |
-| `modulos/fiscal/infra/notabig/cliente-http.ts` | alterar | Método `baixar` e `statusDevolvidos` (§6.2). Se a [FIS-05](./completed/SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) vier antes, o `statusDevolvidos` já existe | A |
+| `modulos/fiscal/infra/notabig/cliente-http.ts` | alterar | Método `baixar` e `statusDevolvidos` (§6.2). Se a [FIS-05](./SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) vier antes, o `statusDevolvidos` já existe | A |
 | `modulos/fiscal/infra/notabig/arquivos-notabig.ts` | criar | Adaptador da porta (§6.5) | A (B acrescenta) |
 | `modulos/fiscal/infra/notabig/mapper-erros.ts` | alterar | Reconhece o 500 do sha256 pelo texto (§6.5) | A |
 | `modulos/fiscal/http/arquivos.controller.ts` | criar | As 5 rotas, respondendo com `@Res()` (§6.6) | A e B |
@@ -251,7 +262,7 @@ async function lerBytesComLimite(resposta: Response, limite: number): Promise<Bu
 7. `nomeSugerido`: lido do cabeçalho `Content-Disposition` da NotaBig (`filename="..."`); `null` se ausente.
 8. Linha de log: a mesma do `enviar`, mais `tamanhoBytes` e `tipoDeConteudo`. **Nunca** os bytes, nem um pedaço deles, nem o nome do arquivo (ele leva a chave de acesso, que identifica a nota).
 
-`statusDevolvidos` é o mesmo campo da [FIS-05](./completed/SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) §6.6 (quem for implementada primeiro cria).
+`statusDevolvidos` é o mesmo campo da [FIS-05](./SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) §6.6 (quem for implementada primeiro cria).
 
 ### 6.3. Porta `ArquivosFiscais` (`aplicacao/portas/arquivos-fiscais.ts`)
 
@@ -415,36 +426,36 @@ Arquivos fiscais são pequenos e o uso é administrativo: a vantagem do streamin
 
 ## 8. Ajustes em outras specs
 
-- **[FIS-01](./completed/SPEC-01-BASE-FISCAL.md)** — o cliente HTTP ganha o método `baixar` (§6.2). Nota de revisão na FIS-01 §6.4 ao implementar: "respostas binárias pelo `baixar`; o `enviar` continua só JSON".
-- **[FIS-05](./completed/SPEC-05-EVENTOS-DA-NOTA-FISCAL.md)** — divide o `statusDevolvidos` (quem vier primeiro cria).
+- **[FIS-01](./SPEC-01-BASE-FISCAL.md)** — o cliente HTTP ganha o método `baixar` (§6.2). Nota de revisão na FIS-01 §6.4 ao implementar: "respostas binárias pelo `baixar`; o `enviar` continua só JSON".
+- **[FIS-05](./SPEC-05-EVENTOS-DA-NOTA-FISCAL.md)** — divide o `statusDevolvidos` (quem vier primeiro cria).
 - **`testes/apoio/notabig-falsa.ts`** — passa a aceitar `corpo` do tipo `Buffer` (enviado como está, sem `JSON.stringify`) e o `Content-Type` nos `cabecalhos` da resposta falsa. Os testes atuais continuam iguais (objeto vira JSON, texto vai como texto).
 
 ## 9. Critérios de aceite
 
 **Parte A — XML e DANFE da nota**
 
-- [ ] 1. `GET .../xml?cnpj=` com a NotaBig devolvendo um XML: **200**, `Content-Type: application/xml; charset=utf-8`, `Content-Disposition: attachment; filename="<nome>"`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, e o corpo **byte a byte igual** ao da NotaBig (sha256 igual), **sem** envelope `{ data }`.
-- [ ] 2. `GET .../danfe?cnpj=` com um PDF de teste que contém **todos os 256 valores de byte** e sequências que não são UTF-8 válido: 200 `application/pdf` e o sha256 do corpo recebido igual ao do enviado.
-- [ ] 3. NotaBig 404 → 404 `NOTA_NAO_ENCONTRADA`; 409 → 409 `NOTA_SEM_ARQUIVO_AUTORIZADO` com a orientação; os dois em JSON `{ erro }` com `detalhes: null`.
-- [ ] 4. NotaBig 500 com "não confere com o sha256" → 503 `NOTABIG_ARQUIVO_CORROMPIDO`; 500 sem esse texto e 502/503 → 503 `NOTABIG_SEM_RESPOSTA`.
-- [ ] 5. 200 com `Content-Type: application/json`, com corpo vazio, com bytes que não começam com `<` (XML) ou `%PDF-` (PDF), ou maior que 10 MB (com e sem `Content-Length`) → 503 `NOTABIG_RESPOSTA_INESPERADA`; no caso grande, a leitura é interrompida (a NotaBig falsa vê a conexão fechada antes de mandar tudo).
-- [ ] 6. Tempo esgotado no meio do envio dos bytes → 503 `NOTABIG_SEM_RESPOSTA`.
-- [ ] 7. Nome sugerido pela NotaBig com aspas, barra, quebra de linha ou começando com ponto → nome padrão; nome seguro → mantido.
-- [ ] 8. `cnpj` ausente ou inválido, `ref` com 61 caracteres → 422 sem chamar.
-- [ ] 9. 401, 403 (`nfe:consultar` na mensagem) e 429 → tabela comum.
-- [ ] 10. Nenhum log contém bytes do arquivo, o nome do arquivo, a chave de acesso, o token ou o CNPJ inteiro; a linha da chamada tem `tamanhoBytes`.
+- [x] 1. `GET .../xml?cnpj=` com a NotaBig devolvendo um XML: **200**, `Content-Type: application/xml; charset=utf-8`, `Content-Disposition: attachment; filename="<nome>"`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, e o corpo **byte a byte igual** ao da NotaBig (sha256 igual), **sem** envelope `{ data }`. _(verificado: `rotas-v2-arquivos.test.ts` 1/2 e `arquivos-notabig.test.ts` 1)_
+- [x] 2. `GET .../danfe?cnpj=` com um PDF de teste que contém **todos os 256 valores de byte** e sequências que não são UTF-8 válido: 200 `application/pdf` e o sha256 do corpo recebido igual ao do enviado. _(verificado: `arquivos-notabig.test.ts` 2 — 300 KB com os 256 valores de byte — e `rotas-v2-arquivos.test.ts` 1/2)_
+- [x] 3. NotaBig 404 → 404 `NOTA_NAO_ENCONTRADA`; 409 → 409 `NOTA_SEM_ARQUIVO_AUTORIZADO` com a orientação; os dois em JSON `{ erro }` com `detalhes: null`. _(verificado: `rotas-v2-arquivos.test.ts` 3 e `baixar-arquivo.test.ts` 1)_
+- [x] 4. NotaBig 500 com "não confere com o sha256" → 503 `NOTABIG_ARQUIVO_CORROMPIDO`; 500 sem esse texto e 502/503 → 503 `NOTABIG_SEM_RESPOSTA`. _(verificado: `rotas-v2-arquivos.test.ts` 4, `arquivos-notabig.test.ts` 4 e `baixar-arquivo.test.ts` 2/4)_
+- [x] 5. 200 com `Content-Type: application/json`, com corpo vazio, com bytes que não começam com `<` (XML) ou `%PDF-` (PDF), ou maior que 10 MB (com e sem `Content-Length`) → 503 `NOTABIG_RESPOSTA_INESPERADA`; no caso grande, a leitura é interrompida (a NotaBig falsa vê a conexão fechada antes de mandar tudo). _(verificado: `arquivos-notabig.test.ts` 5 — os dois testes, inclusive a NotaBig falsa vendo a conexão fechar antes do fim — e `rotas-v2-arquivos.test.ts` 5)_
+- [x] 6. Tempo esgotado no meio do envio dos bytes → 503 `NOTABIG_SEM_RESPOSTA`. _(verificado: `arquivos-notabig.test.ts` 6)_
+- [x] 7. Nome sugerido pela NotaBig com aspas, barra, quebra de linha ou começando com ponto → nome padrão; nome seguro → mantido. _(verificado: `arquivos-notabig.test.ts` 7 e `arquivo.test.ts` 3)_
+- [x] 8. `cnpj` ausente ou inválido, `ref` com 61 caracteres → 422 sem chamar. _(verificado: `rotas-v2-arquivos.test.ts` 8)_
+- [x] 9. 401, 403 (`nfe:consultar` na mensagem) e 429 → tabela comum. _(verificado: `baixar-arquivo.test.ts` 9 e `rotas-v2-arquivos.test.ts` 9)_
+- [x] 10. Nenhum log contém bytes do arquivo, o nome do arquivo, a chave de acesso, o token ou o CNPJ inteiro; a linha da chamada tem `tamanhoBytes`. _(verificado: `arquivos-notabig.test.ts` 10 e `rotas-v2-arquivos.test.ts` 10)_
 
 **Parte B — arquivos dos eventos**
 
-- [ ] 11. As 3 rotas de evento repetem os critérios 1, 2 (PDF da carta), 4, 5 e 8 com os seus caminhos.
-- [ ] 12. 404 → `CANCELAMENTO_NAO_ENCONTRADO` e `CARTA_NAO_ENCONTRADA` (com a sequência na mensagem); 409 → `EVENTO_SEM_COMPROVANTE`.
-- [ ] 13. `sequencia` 0, 21, `abc` ou `1.5` → 422 sem chamar; `1` e `20` aceitos.
+- [x] 11. As 3 rotas de evento repetem os critérios 1, 2 (PDF da carta), 4, 5 e 8 com os seus caminhos. _(verificado: `rotas-v2-arquivos.test.ts`, parte B, testes 11)_
+- [x] 12. 404 → `CANCELAMENTO_NAO_ENCONTRADO` e `CARTA_NAO_ENCONTRADA` (com a sequência na mensagem); 409 → `EVENTO_SEM_COMPROVANTE`. _(verificado: `rotas-v2-arquivos.test.ts` 12 e `baixar-arquivo.test.ts` 1)_
+- [x] 13. `sequencia` 0, 21, `abc` ou `1.5` → 422 sem chamar; `1` e `20` aceitos. _(verificado: `rotas-v2-arquivos.test.ts` 13 e 11)_
 
 **Gerais**
 
-- [ ] 14. Sem token 401; não admin 403, nas 5 rotas.
-- [ ] 15. `openapi.json` com as 5 rotas (200 como `application/xml` ou `application/pdf`); `typecheck`, `fronteiras`, `openapi:conferir` e a suíte inteira verdes; nenhum teste existente do `enviar` mudou de resultado.
-- [ ] 16. **Teste real em homologação** (§11), com o usuário: parte A logo (o token já tem `nfe:consultar`); parte B depois da FIS-05 e da N3.
+- [x] 14. Sem token 401; não admin 403, nas 5 rotas. _(verificado: `rotas-v2-arquivos.test.ts` 14, nas 5 rotas)_
+- [x] 15. `openapi.json` com as 5 rotas (200 como `application/xml` ou `application/pdf`); `typecheck`, `fronteiras`, `openapi:conferir` e a suíte inteira verdes; nenhum teste existente do `enviar` mudou de resultado. _(verificado: `openapi:conferir`, `typecheck`, `fronteiras` e a suíte inteira verdes; `cliente-http.test.ts` 1 a 10 sem mudança de resultado no `enviar`)_
+- [ ] 16. **Teste real em homologação** (§11), com o usuário: parte A logo (o token já tem `nfe:consultar`); parte B depois da FIS-05 e da N3. _(**não verificado**: teste real é do usuário; parte A possível já, parte B depois da FIS-05 e da N3)_
 
 ## 10. Casos de teste
 

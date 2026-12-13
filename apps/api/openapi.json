@@ -621,6 +621,213 @@
         ]
       }
     },
+    "/v2/fiscal/nfe/{ref}/cancelamento/xml": {
+      "get": {
+        "operationId": "ArquivosController_xmlDoCancelamento",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 60,
+              "type": "string"
+            }
+          },
+          {
+            "name": "cnpj",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{14}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "procEventoNFe do cancelamento, como a NotaBig guarda. Sem envelope { data }.",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem token ou token inválido. Código NAO_AUTENTICADO."
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
+          },
+          "404": {
+            "description": "Não encontrado. Códigos: CANCELAMENTO_NAO_ENCONTRADO."
+          },
+          "409": {
+            "description": "O estado impede o pedido (regra de negócio). Códigos: EVENTO_SEM_COMPROVANTE."
+          },
+          "422": {
+            "description": "Dados inválidos (ENTRADA_INVALIDA, com a lista de campos em detalhes) ou recusados. Códigos: ENTRADA_INVALIDA."
+          },
+          "429": {
+            "description": "Muitos pedidos à NotaBig. Código NOTABIG_LIMITE_DE_PEDIDOS."
+          },
+          "503": {
+            "description": "NotaBig indisponível, sem configuração ou com resposta inesperada (códigos NOTABIG_*). Códigos: NOTABIG_NAO_CONFIGURADA, NOTABIG_SEM_RESPOSTA, NOTABIG_RESPOSTA_INESPERADA, NOTABIG_ARQUIVO_CORROMPIDO, NOTABIG_SEM_PERMISSAO, NOTABIG_CREDENCIAL_RECUSADA."
+          }
+        },
+        "tags": [
+          "fiscal (painel)"
+        ]
+      }
+    },
+    "/v2/fiscal/nfe/{ref}/carta-correcao/{sequencia}/xml": {
+      "get": {
+        "operationId": "ArquivosController_xmlDaCarta",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 60,
+              "type": "string"
+            }
+          },
+          {
+            "name": "sequencia",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minimum": 1,
+              "maximum": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cnpj",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{14}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "procEventoNFe da carta de correção, como a NotaBig guarda. Sem envelope { data }.",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem token ou token inválido. Código NAO_AUTENTICADO."
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
+          },
+          "404": {
+            "description": "Não encontrado. Códigos: CARTA_NAO_ENCONTRADA."
+          },
+          "409": {
+            "description": "O estado impede o pedido (regra de negócio). Códigos: EVENTO_SEM_COMPROVANTE."
+          },
+          "422": {
+            "description": "Dados inválidos (ENTRADA_INVALIDA, com a lista de campos em detalhes) ou recusados. Códigos: ENTRADA_INVALIDA."
+          },
+          "429": {
+            "description": "Muitos pedidos à NotaBig. Código NOTABIG_LIMITE_DE_PEDIDOS."
+          },
+          "503": {
+            "description": "NotaBig indisponível, sem configuração ou com resposta inesperada (códigos NOTABIG_*). Códigos: NOTABIG_NAO_CONFIGURADA, NOTABIG_SEM_RESPOSTA, NOTABIG_RESPOSTA_INESPERADA, NOTABIG_ARQUIVO_CORROMPIDO, NOTABIG_SEM_PERMISSAO, NOTABIG_CREDENCIAL_RECUSADA."
+          }
+        },
+        "tags": [
+          "fiscal (painel)"
+        ]
+      }
+    },
+    "/v2/fiscal/nfe/{ref}/carta-correcao/{sequencia}/pdf": {
+      "get": {
+        "operationId": "ArquivosController_pdfDaCarta",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 60,
+              "type": "string"
+            }
+          },
+          {
+            "name": "sequencia",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minimum": 1,
+              "maximum": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cnpj",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{14}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF da carta de correção (A4), como a NotaBig gera. Sem envelope { data }.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem token ou token inválido. Código NAO_AUTENTICADO."
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
+          },
+          "404": {
+            "description": "Não encontrado. Códigos: CARTA_NAO_ENCONTRADA."
+          },
+          "409": {
+            "description": "O estado impede o pedido (regra de negócio). Códigos: EVENTO_SEM_COMPROVANTE."
+          },
+          "422": {
+            "description": "Dados inválidos (ENTRADA_INVALIDA, com a lista de campos em detalhes) ou recusados. Códigos: ENTRADA_INVALIDA."
+          },
+          "429": {
+            "description": "Muitos pedidos à NotaBig. Código NOTABIG_LIMITE_DE_PEDIDOS."
+          },
+          "503": {
+            "description": "NotaBig indisponível, sem configuração ou com resposta inesperada (códigos NOTABIG_*). Códigos: NOTABIG_NAO_CONFIGURADA, NOTABIG_SEM_RESPOSTA, NOTABIG_RESPOSTA_INESPERADA, NOTABIG_ARQUIVO_CORROMPIDO, NOTABIG_SEM_PERMISSAO, NOTABIG_CREDENCIAL_RECUSADA."
+          }
+        },
+        "tags": [
+          "fiscal (painel)"
+        ]
+      }
+    },
     "/v2/fiscal/nfe/{ref}/cancelamento": {
       "post": {
         "operationId": "EventosController_cancelar",

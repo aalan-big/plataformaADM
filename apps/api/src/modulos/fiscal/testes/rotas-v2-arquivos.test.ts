@@ -126,3 +126,87 @@ describe('GET /v2/fiscal/nfe/{ref}/xml e /danfe (parte A)', () => {
     }
   })
 })
+
+// As rotas da parte B (arquivos dos eventos): [caminho na plataforma, caminho na NotaBig, tipo, bytes, Content-Type esperado].
+const ROTAS_DE_EVENTO: [string, string, string, Buffer, string][] = [
+  [`/v2/fiscal/nfe/andre-0001/cancelamento/xml?cnpj=${CNPJ}`, `/api/v1/nfe/andre-0001/cancelamento/xml?cnpj=${CNPJ}`, 'application/xml', XML, 'application/xml; charset=utf-8'],
+  [`/v2/fiscal/nfe/andre-0001/carta-correcao/1/xml?cnpj=${CNPJ}`, `/api/v1/nfe/andre-0001/carta-correcao/1/xml?cnpj=${CNPJ}`, 'application/xml', XML, 'application/xml; charset=utf-8'],
+  [`/v2/fiscal/nfe/andre-0001/carta-correcao/20/pdf?cnpj=${CNPJ}`, `/api/v1/nfe/andre-0001/carta-correcao/20/pdf?cnpj=${CNPJ}`, 'application/pdf', PDF, 'application/pdf'],
+]
+
+describe('GET .../cancelamento/xml e .../carta-correcao/{sequencia}/xml|pdf (parte B)', () => {
+  it('11. 200 com os bytes IGUAIS (sha256), sem envelope, cabeçalhos da §4.2 e o caminho certo na NotaBig (sequência 1 e 20 aceitas)', async () => {
+    for (const [caminho, naNotabig, tipoDaNotabig, bytes, tipoEsperado] of ROTAS_DE_EVENTO) {
+      falsa.pedidos.length = 0
+      falsa.responder = () => ({ status: 200, corpo: bytes, cabecalhos: { 'Content-Type': tipoDaNotabig } })
+      const resposta = await baixar(caminho)
+      expect(resposta.status, caminho).toBe(200)
+      expect(sha256(resposta.bytes), caminho).toBe(sha256(bytes))
+      expect(resposta.cabecalhos.get('content-type'), caminho).toBe(tipoEsperado)
+      expect(resposta.cabecalhos.get('cache-control')).toBe('no-store')
+      expect(resposta.cabecalhos.get('x-content-type-options')).toBe('nosniff')
+      expect(resposta.cabecalhos.get('content-disposition'), caminho).toMatch(/^attachment; filename="[A-Za-z0-9._-]+"$/)
+      expect(falsa.pedidos.map(p => [p.caminho, p.cabecalhos.accept]), caminho).toEqual([[naNotabig, tipoDaNotabig]])
+    }
+  })
+
+  it('11. sem nome da NotaBig → nome padrão com a ref e a sequência', async () => {
+    falsa.responder = () => ({ status: 200, corpo: PDF, cabecalhos: { 'Content-Type': 'application/pdf' } })
+    expect((await baixar(ROTAS_DE_EVENTO[2]![0])).cabecalhos.get('content-disposition')).toBe('attachment; filename="cce-20-andre-0001.pdf"')
+    falsa.responder = () => ({ status: 200, corpo: XML, cabecalhos: { 'Content-Type': 'application/xml' } })
+    expect((await baixar(ROTAS_DE_EVENTO[0]![0])).cabecalhos.get('content-disposition')).toBe('attachment; filename="nfe-andre-0001-cancelamento-procEventoNFe.xml"')
+  })
+
+  it('12. 404 → CANCELAMENTO_NAO_ENCONTRADO e CARTA_NAO_ENCONTRADA (com a sequência); 409 → EVENTO_SEM_COMPROVANTE', async () => {
+    falsa.responder = () => ({ status: 404, corpo: { message: 'Não encontrado' } })
+    const cancelamento = await baixar(ROTAS_DE_EVENTO[0]![0])
+    expect([cancelamento.status, json(cancelamento.bytes).erro]).toEqual([404, { codigo: 'CANCELAMENTO_NAO_ENCONTRADO', mensagem: 'Esta nota não existe ou não foi cancelada.', detalhes: null }])
+    const carta = await baixar(ROTAS_DE_EVENTO[2]![0])
+    expect([carta.status, json(carta.bytes).erro.codigo, json(carta.bytes).erro.mensagem]).toEqual(
+      [404, 'CARTA_NAO_ENCONTRADA', 'Esta nota não existe ou não tem a carta de correção de sequência 20.'])
+    falsa.responder = () => ({ status: 409, corpo: { message: 'Sefaz não devolveu o comprovante' } })
+    for (const [caminho] of ROTAS_DE_EVENTO) {
+      const resposta = await baixar(caminho)
+      expect([resposta.status, json(resposta.bytes).erro.codigo], caminho).toEqual([409, 'EVENTO_SEM_COMPROVANTE'])
+    }
+  })
+
+  it('11 (critério 4). 500 com sha256 → 503 NOTABIG_ARQUIVO_CORROMPIDO; 502 → 503 NOTABIG_SEM_RESPOSTA', async () => {
+    for (const [caminho] of ROTAS_DE_EVENTO) {
+      falsa.responder = () => ({ status: 500, corpo: { message: 'XML não confere com o sha256: avise o suporte' } })
+      expect(json((await baixar(caminho)).bytes).erro.codigo, caminho).toBe('NOTABIG_ARQUIVO_CORROMPIDO')
+      falsa.responder = () => ({ status: 502, corpo: {} })
+      expect(json((await baixar(caminho)).bytes).erro.codigo, caminho).toBe('NOTABIG_SEM_RESPOSTA')
+    }
+  })
+
+  it('11 (critério 5). 200 com JSON, vazio ou conteúdo que não confere → 503 NOTABIG_RESPOSTA_INESPERADA', async () => {
+    falsa.responder = () => ({ status: 200, corpo: { pdf: 'x' } })
+    expect(json((await baixar(ROTAS_DE_EVENTO[2]![0])).bytes).erro.codigo).toBe('NOTABIG_RESPOSTA_INESPERADA')
+    falsa.responder = () => ({ status: 200, corpo: Buffer.from('<html>'), cabecalhos: { 'Content-Type': 'application/pdf' } })
+    expect(json((await baixar(ROTAS_DE_EVENTO[2]![0])).bytes).erro.codigo).toBe('NOTABIG_RESPOSTA_INESPERADA')
+    falsa.responder = () => ({ status: 200, corpo: Buffer.alloc(0), cabecalhos: { 'Content-Type': 'application/xml' } })
+    expect(json((await baixar(ROTAS_DE_EVENTO[0]![0])).bytes).erro.codigo).toBe('NOTABIG_RESPOSTA_INESPERADA')
+  })
+
+  it('13. sequência 0, 21, "abc" ou "1.5" → 422 sem chamar; 1 e 20 aceitos (no teste 11)', async () => {
+    for (const sequencia of ['0', '21', 'abc', '1.5', '-1']) {
+      for (const arquivo of ['xml', 'pdf']) {
+        const resposta = await baixar(`/v2/fiscal/nfe/andre-0001/carta-correcao/${sequencia}/${arquivo}?cnpj=${CNPJ}`)
+        expect([resposta.status, json(resposta.bytes).erro.codigo], `${sequencia}/${arquivo}`).toEqual([422, 'ENTRADA_INVALIDA'])
+        expect(json(resposta.bytes).erro.detalhes.map((d: { campo: string }) => d.campo)).toEqual(['sequencia'])
+      }
+    }
+    // cnpj ausente nas rotas de evento também → 422 (critério 8 repetido).
+    expect((await baixar('/v2/fiscal/nfe/andre-0001/cancelamento/xml')).status).toBe(422)
+    expect(falsa.pedidos).toHaveLength(0)
+  })
+
+  it('14. sem token → 401; não admin → 403, nas 3 rotas de evento', async () => {
+    for (const [caminho] of ROTAS_DE_EVENTO) {
+      expect((await baixar(caminho, {})).status, caminho).toBe(401)
+      expect((await baixar(caminho, { Authorization: `Bearer ${tokenDoAdmin(SEGREDO_DO_ADMIN, 'CLIENTE')}` })).status, caminho).toBe(403)
+    }
+    expect(falsa.pedidos).toHaveLength(0)
+  })
+})

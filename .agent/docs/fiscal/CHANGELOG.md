@@ -2,6 +2,20 @@
 
 > Acumulado, mais recente no topo. Uma entrada por spec concluída (ou por mudança de comportamento na trilha leve). Skill `doc` §7.2.
 
+## 2026-12-13 — FIS-06 parte B (arquivos dos eventos) — FIS-06 concluída
+
+**Módulos afetados:** fiscal
+**Onde:** apps/api
+
+### Adicionado
+- `GET /v2/fiscal/nfe/{ref}/cancelamento/xml?cnpj=`, `GET /v2/fiscal/nfe/{ref}/carta-correcao/{sequencia}/xml?cnpj=` e `.../pdf?cnpj=` (só admin): o XML do cancelamento e o XML/PDF de cada carta, pelo mesmo proxy da parte A (bytes sem alteração, sem envelope, limite de 10 MB). A `sequencia` vem do caminho e é conferida (inteiro de 1 a 20; `0`, `21`, `abc`, `1.5` → 422 sem chamar).
+- 404 vira `CANCELAMENTO_NAO_ENCONTRADO` ou `CARTA_NAO_ENCONTRADA` (com a sequência na mensagem); 409 vira `EVENTO_SEM_COMPROVANTE`.
+- OpenAPI: as 3 rotas com `application/xml`/`application/pdf` no 200 e os erros em JSON.
+
+### Verificação
+- `rotas-v2-arquivos.test.ts` (parte B): bytes iguais por sha256, cabeçalhos, caminhos e `Accept` na NotaBig, 404/409/500/502, conteúdo estranho, sequência inválida, 401/403.
+- **Não verificado:** teste real (precisa de uma nota cancelada e de uma carta registrada em homologação: FIS-05 + N3).
+
 ## 2026-12-13 — FIS-05 Eventos da nota (cancelamento e carta de correção) e FIS-06 parte A (XML e DANFE)
 
 **Módulos afetados:** fiscal (e uma migração do `apps/api`; `apps/api/vitest.config.ts` só na configuração de teste)
@@ -29,7 +43,7 @@
 **Módulos afetados:** fiscal (só `.agent/`)
 **Onde:** docs
 
-- Escritas, em **Backlog**, a partir do OpenAPI oficial da NotaBig (cópia de referência com dados fictícios na `feat/plataforma`): [FIS-05](../../specs/fiscal/completed/SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) (cancelamento e carta de correção, tabela `fiscal.evento_da_nota`), [FIS-06](../../specs/fiscal/SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) (XML e PDF por proxy autenticado, sem tabela) e [FIS-07](../../specs/fiscal/SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md) (contador de números, inutilização e tarefa de reconciliação).
+- Escritas, em **Backlog**, a partir do OpenAPI oficial da NotaBig (cópia de referência com dados fictícios na `feat/plataforma`): [FIS-05](../../specs/fiscal/completed/SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) (cancelamento e carta de correção, tabela `fiscal.evento_da_nota`), [FIS-06](../../specs/fiscal/completed/SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) (XML e PDF por proxy autenticado, sem tabela) e [FIS-07](../../specs/fiscal/SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md) (contador de números, inutilização e tarefa de reconciliação).
 - **Nenhum código, migração ou teste** foi criado; nenhum comportamento mudou. As migrações estão só descritas.
 - A FIS-07 adota "a plataforma aloca o número" como **premissa pendente** da decisão U2 do usuário (DV-47).
 - Divergências novas DV-40 a DV-54 no [README das specs](../../specs/fiscal/README.md#7-divergências-e-lacunas-encontradas); perguntas novas à NotaBig N11 a N18 (§12 de cada spec). Nenhuma spec concluída foi editada: as contradições com a FIS-04 (U2, mensagem do A2, `ConfirmarNota`) estão listadas como notas de revisão a aplicar na implementação (FIS-07 §8, DV-48).

@@ -9,6 +9,8 @@
 > **Revisão 3 (2026-12-13) — segunda série escrita:** FIS-05 (eventos), FIS-06 (arquivos) e FIS-07 (numeração, inutilização e reconciliação), todas em **Backlog**. Ordem, portões, pontos de atenção e verificação final na **§7** (as seções 0 a 6 continuam valendo para a primeira série).
 >
 > **Revisão 4 (2026-12-13) — passos 7 e 8 implementados:** FIS-06 parte A (XML e DANFE) e FIS-05 (cancelamento e carta, migração `20261213181254_fiscal_evento_da_nota`) na `feat/fiscal`, testadas sem rede. Decisões 11 a 14 da §7.6 aprovadas pelo usuário. A verificação real (§7.7) continua com o usuário.
+>
+> **Revisão 5 (2026-12-13) — passo 9 implementado:** FIS-06 parte B (arquivos dos eventos); FIS-06 concluída.
 
 ## 0. Antes de começar (portões)
 
