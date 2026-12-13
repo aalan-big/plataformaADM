@@ -36,12 +36,21 @@ npm ci --include=dev && npm run build:render
 O `build:render` (definido no `package.json` da raiz) faz, nesta ordem:
 
 1. `npm run build` — o mesmo build de sempre (painel, API legada e sistema novo);
-2. `npm run db:migrar` — `prisma migrate deploy` (as migrações vêm **antes** do seed);
-3. `npm run db:seed-admin` — o seed do admin.
+2. `npm run db:migrar` — `prisma migrate deploy` do **legado** (schema `public`);
+3. `npm run prisma:migrar --workspace=apps/api` — `prisma migrate deploy` do **sistema novo** (schema `fiscal`, tabela `fiscal.nota`);
+4. `npm run db:seed-admin` — o seed do admin (as migrações vêm **antes** dele).
 
 O `npm run build` sozinho **não mudou**: o seed só roda por `build:render`, e mesmo assim só com `SEED_ADMIN_NA_BUILD=1`.
 
-> Se o seu Build Command já roda as migrações por outro caminho, use `npm ci --include=dev && npm run build && npm run db:seed-admin` (o seed tem que vir **depois** das migrações, senão a tabela `usuarios` pode ainda não existir; nesse caso ele só avisa e segue).
+### Por que o passo 3 existe
+
+O `db:migrar` (passo 2) só migra o **legado**: ele usa o `prisma.config.ts` da raiz e o `prisma/schema.prisma` do legado. O sistema novo (`apps/api`) tem **outro** Prisma, com outro schema (`fiscal`) e outra pasta de migrações (`apps/api/prisma/migrations/`). Sem o passo 3, o schema `fiscal` nunca era criado no Render e `POST /v2/fiscal/nfe` respondia 500 com `The table fiscal.nota does not exist`.
+
+> **Qual banco o passo 3 usa?** O `apps/api/prisma.config.ts` lê **só** a variável `DATABASE_URL`. Ele tenta carregar um `apps/api/.env`, mas esse arquivo não existe no Render; então vale a `DATABASE_URL` que o Render exporta para o ambiente da build, a **mesma** que a API já usa (o `loadEnvFile` nunca troca uma variável já exportada). A tabela de controle das migrações do sistema novo fica no schema `api_migracoes`, separada da `public._prisma_migrations` do legado: as duas migrações convivem no mesmo banco sem se atrapalhar. Não é preciso criar variável nova.
+
+> A `infra/deploy.sh` (VPS) **não mudou**: ela já roda as migrações do sistema novo sozinha. O passo 3 existe só para o Render.
+
+> Se o seu Build Command já roda as migrações por outro caminho, use `npm ci --include=dev && npm run build && npm run db:seed-admin` (o seed tem que vir **depois** das migrações, senão a tabela `usuarios` pode ainda não existir; nesse caso ele só avisa e segue). Atenção: esse caminho tem de migrar **as duas** bases (legado e sistema novo), senão o fiscal quebra.
 
 ## Como achar a senha gerada no log
 

@@ -2,6 +2,18 @@
 
 > Acumulado, mais recente no topo. Uma entrada por spec concluída (ou por mudança de comportamento na trilha leve). Skill `doc` §7.2.
 
+## 2026-12-13 — Ajustes pós-teste em homologação (A1 a A5)
+
+**Módulos afetados:** fiscal (e `package.json` da raiz, só no A1)
+**Onde:** apps/api, docs
+
+> Trilha leve. Ajustes que apareceram ao testar o módulo à mão no Render (só homologação). Cada um é um commit.
+
+### A1 — Migração do sistema novo no build do Render
+- `build:render` (raiz) passou a rodar `npm run prisma:migrar --workspace=apps/api` **depois** do `db:migrar` e **antes** do `db:seed-admin`. Antes, só o legado era migrado: o schema `fiscal` nunca existia no Render e `POST /v2/fiscal/nfe` dava 500 `The table fiscal.nota does not exist`.
+- `npm run build` e `infra/deploy.sh` **não mudaram** (a VPS já migra o sistema novo).
+- No Render, o `apps/api/prisma.config.ts` usa a `DATABASE_URL` exportada no ambiente da build (não existe `apps/api/.env` lá; a variável exportada vence). Registrado em `docs/seed-admin-render.md`.
+
 ## 2026-12-12 — FIS-04 Emissão, consulta e tabela `fiscal.nota`
 
 **Módulos afetados:** fiscal (e a primeira migração do `apps/api`)
