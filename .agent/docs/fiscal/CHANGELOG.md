@@ -14,6 +14,14 @@
 - `npm run build` e `infra/deploy.sh` **não mudaram** (a VPS já migra o sistema novo).
 - No Render, o `apps/api/prisma.config.ts` usa a `DATABASE_URL` exportada no ambiente da build (não existe `apps/api/.env` lá; a variável exportada vence). Registrado em `docs/seed-admin-render.md`.
 
+### A2 — Rejeições 539 e 206 da Sefaz viram erro de número queimado
+- Rejeição da Sefaz com `codigoSefaz` **539** (número já usado com outra chave) → **409 `NUMERO_JA_USADO`**; **206** (NF-e já inutilizada) → **409 `NUMERO_INUTILIZADO`** (código novo). Antes os dois eram 422 `NOTA_REJEITADA_PELA_SEFAZ`, que orientava "reenvie com a mesma ref e o mesmo número" (o que nunca funcionaria).
+- A mensagem manda usar **outro número e uma ref nova** (a mesma ref com outro número dá `REF_JA_USADA_COM_OUTRO_NUMERO`) e diz que a nota anterior ficou registrada como rejeitada. O registro continua `REJEITADA` com código e motivo (`ConfirmarNota` não mudou).
+- A regra está num só lugar: tabela `REJEICOES_COM_NUMERO_QUEIMADO` e função `traduzirRejeicaoDaSefaz` em `dominio/erros.ts`. Os outros códigos seguem 422 `NOTA_REJEITADA_PELA_SEFAZ`.
+- Contrato `/v2`: **acrescenta** um código (`NUMERO_INUTILIZADO`) e muda o status/código das respostas de 539 e 206 (de 422 para 409). Nenhum cliente (ERP ou painel) consome a rota ainda; mudança aprovada pelo usuário no pedido do ajuste.
+- **Ponto em aberto (não implementado):** o código **204** (duplicidade de NF-e com chave de acesso **idêntica**) pode precisar do mesmo tratamento. Falta saber como a NotaBig devolve esse caso (nota nova ou a mesma nota?) antes de decidir se vira `NUMERO_JA_USADO` ou "nota já existe".
+- Spec FIS-04: Revisão 3, tabelas §4.3 e §4.4 e critério 5.
+
 ## 2026-12-12 — FIS-04 Emissão, consulta e tabela `fiscal.nota`
 
 **Módulos afetados:** fiscal (e a primeira migração do `apps/api`)

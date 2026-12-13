@@ -13,7 +13,7 @@
 import { exigirAmbienteLiberado } from '../dominio/ambiente'
 import {
   ambienteNaoLiberadoPelaNotabig, emitenteSemCertificado, ErroDoProvedor, notaDenegadaPelaSefaz, notaRecusadaNaConferencia,
-  notaRejeitadaPelaSefaz, numeroJaUsado, refEmProcessamento, refJaUsadaComOutroNumero, respostaInesperadaDaNotabig, traduzirErroDoProvedor,
+  numeroJaUsado, refEmProcessamento, refJaUsadaComOutroNumero, respostaInesperadaDaNotabig, traduzirErroDoProvedor, traduzirRejeicaoDaSefaz,
 } from '../dominio/erros'
 import { situacaoAntesDeEnviar } from '../dominio/nota'
 import { exigirModeloLiberado } from '../dominio/tipo-documento'
@@ -106,7 +106,9 @@ export class EmitirNota {
     switch (erro.desfecho) {
       case 'RECUSADO_PELA_SEFAZ': {
         const nota = erro.extras.nota as NotaDoProvedor | undefined
-        if (nota?.situacao === 'REJEITADA') return notaRejeitadaPelaSefaz(nota)
+        // REJEITADA: o código da Sefaz decide entre a rejeição comum (422) e o número queimado (409, dominio/erros.ts).
+        // O registro NÃO muda por causa disto: ele vira REJEITADA no ConfirmarNota, como sempre.
+        if (nota?.situacao === 'REJEITADA') return traduzirRejeicaoDaSefaz(nota)
         if (nota?.situacao === 'DENEGADA') return notaDenegadaPelaSefaz(nota)
         return respostaInesperadaDaNotabig() // a Sefaz recusou, mas a nota não veio como esperado
       }

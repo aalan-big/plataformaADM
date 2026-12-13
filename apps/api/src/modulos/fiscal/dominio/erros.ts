@@ -145,6 +145,48 @@ export function notaRejeitadaPelaSefaz(nota: RespostaDaSefaz): ErroDeNegocio {
     `A Sefaz rejeitou a nota (${daSefaz(nota)}). Corrija os dados e envie de novo com a mesma ref e o mesmo número.`, 'ENTRADA_INVALIDA')
 }
 
+// ── Rejeições da Sefaz que "queimam" o número (ajuste A2 de 2026-12-13) ───────────
+// Na rejeição comum, corrigir os dados e reenviar com a MESMA ref e o MESMO número funciona.
+// Em alguns códigos da Sefaz isso é mentira: o NÚMERO em si não pode mais ser usado. Esta
+// tabela é o ÚNICO lugar que sabe quais são. Para tratar um código novo, acrescente uma
+// linha (a chave é o código da Sefaz, em texto) e o teste dela; nada mais precisa mudar.
+//   codigo     → o código de erro que a plataforma devolve (sempre 409: o estado impede, não os dados)
+//   explicacao → por que o número não serve mais, em português simples
+const REJEICOES_COM_NUMERO_QUEIMADO: Record<string, { codigo: 'NUMERO_JA_USADO' | 'NUMERO_INUTILIZADO'; explicacao: string }> = {
+  '539': {
+    codigo: 'NUMERO_JA_USADO',
+    explicacao: 'este número já foi usado em outra nota, com outra chave de acesso',
+  },
+  '206': {
+    codigo: 'NUMERO_INUTILIZADO',
+    explicacao: 'este número já foi inutilizado na Sefaz (declarado como não usado) e não pode mais ser usado',
+  },
+  // Ponto em aberto (CHANGELOG, 2026-12-13): o código 204 (duplicidade com a MESMA chave) pode
+  // pedir o mesmo tratamento. Não incluído de propósito: falta ver como a NotaBig o devolve.
+}
+
+// 409: a Sefaz rejeitou o NÚMERO da nota. A mensagem manda usar OUTRO número e uma ref NOVA
+// (a plataforma recusa a mesma ref com outro número: REF_JA_USADA_COM_OUTRO_NUMERO) e avisa
+// que a nota anterior ficou registrada como rejeitada (o registro continua REJEITADA).
+function numeroQueimadoPelaSefaz(
+  regra: { codigo: 'NUMERO_JA_USADO' | 'NUMERO_INUTILIZADO'; explicacao: string },
+  nota: RespostaDaSefaz,
+): ErroDeNegocio {
+  return new ErroDeNegocio(regra.codigo,
+    `A Sefaz rejeitou o número desta nota (${daSefaz(nota)}): ${regra.explicacao}. `
+    + 'Envie a nota com OUTRO número e uma ref nova (a plataforma recusa a mesma ref com outro número: REF_JA_USADA_COM_OUTRO_NUMERO). '
+    + 'A nota anterior ficou registrada como rejeitada.', 'CONFLITO')
+}
+
+// Porta de entrada da tradução de uma rejeição da Sefaz: se o código está na tabela acima, o
+// número está queimado (409); senão é a rejeição comum (422), que se corrige com a mesma ref.
+export function traduzirRejeicaoDaSefaz(nota: RespostaDaSefaz): ErroDeNegocio {
+  const codigo = (nota.codigoSefaz ?? '').trim()
+  // hasOwn: só vale uma linha da tabela (um texto como "constructor" não pode achar nada herdado do objeto).
+  const regra = Object.hasOwn(REJEICOES_COM_NUMERO_QUEIMADO, codigo) ? REJEICOES_COM_NUMERO_QUEIMADO[codigo] : undefined
+  return regra ? numeroQueimadoPelaSefaz(regra, nota) : notaRejeitadaPelaSefaz(nota)
+}
+
 // 409: nota denegada não volta; o número fica gasto.
 export function notaDenegadaPelaSefaz(nota: RespostaDaSefaz): ErroDeNegocio {
   return new ErroDeNegocio('NOTA_DENEGADA_PELA_SEFAZ',

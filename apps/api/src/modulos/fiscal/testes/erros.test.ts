@@ -2,7 +2,7 @@
 // Domínio puro: cada teste monta um ErroDoProvedor "à mão" e confere o ErroDeNegocio que sai.
 import { describe, it, expect } from 'vitest'
 import { ErroDeNegocio } from '../../../plataforma/erros/erro-de-negocio'
-import { ErroDoProvedor, traduzirErroDoProvedor, type ComoTraduzir, type DesfechoDoErro } from '../dominio/erros'
+import { ErroDoProvedor, traduzirErroDoProvedor, traduzirRejeicaoDaSefaz, type ComoTraduzir, type DesfechoDoErro } from '../dominio/erros'
 
 // Como uma rota "sem recurso" (ex.: /eu ou um POST) pede a tradução.
 const semRecurso: ComoTraduzir = { quando404: 'CONFIGURACAO_INVALIDA', permissao: 'certificados:gerir' }
@@ -72,5 +72,35 @@ describe('traduzirErroDoProvedor (tabela 4.2 da FIS-01)', () => {
 
   it('2. desfecho de recusa sem tradução da rota → lança (é bug)', () => {
     expect(() => traduzirErroDoProvedor(erro('RECUSADO_ANTES_DA_SEFAZ', 422), semRecurso)).toThrow(/sem tradução/)
+  })
+})
+
+describe('traduzirRejeicaoDaSefaz (tabela de códigos que queimam o número)', () => {
+  it('código fora da tabela (ou sem código) → 422 NOTA_REJEITADA_PELA_SEFAZ, a rejeição comum', () => {
+    for (const codigoSefaz of ['225', null, '', 'constructor']) {
+      expect(resumo(traduzirRejeicaoDaSefaz({ codigoSefaz, motivo: 'Algum motivo' })).codigo, String(codigoSefaz)).toBe('NOTA_REJEITADA_PELA_SEFAZ')
+    }
+    expect(traduzirRejeicaoDaSefaz({ codigoSefaz: '225', motivo: 'Algum motivo' }).tipo).toBe('ENTRADA_INVALIDA')
+  })
+
+  it('539 → 409 NUMERO_JA_USADO e 206 → 409 NUMERO_INUTILIZADO (mensagem completa)', () => {
+    expect(resumo(traduzirRejeicaoDaSefaz({ codigoSefaz: '539', motivo: 'Duplicidade de NF-e, com diferença na Chave de Acesso' }))).toEqual({
+      codigo: 'NUMERO_JA_USADO', tipo: 'CONFLITO', detalhes: null,
+      mensagem: 'A Sefaz rejeitou o número desta nota (código 539: Duplicidade de NF-e, com diferença na Chave de Acesso): '
+        + 'este número já foi usado em outra nota, com outra chave de acesso. '
+        + 'Envie a nota com OUTRO número e uma ref nova (a plataforma recusa a mesma ref com outro número: REF_JA_USADA_COM_OUTRO_NUMERO). '
+        + 'A nota anterior ficou registrada como rejeitada.',
+    })
+    expect(resumo(traduzirRejeicaoDaSefaz({ codigoSefaz: '206', motivo: 'NF-e já está inutilizada na Base de Dados da SEFAZ' }))).toEqual({
+      codigo: 'NUMERO_INUTILIZADO', tipo: 'CONFLITO', detalhes: null,
+      mensagem: 'A Sefaz rejeitou o número desta nota (código 206: NF-e já está inutilizada na Base de Dados da SEFAZ): '
+        + 'este número já foi inutilizado na Sefaz (declarado como não usado) e não pode mais ser usado. '
+        + 'Envie a nota com OUTRO número e uma ref nova (a plataforma recusa a mesma ref com outro número: REF_JA_USADA_COM_OUTRO_NUMERO). '
+        + 'A nota anterior ficou registrada como rejeitada.',
+    })
+  })
+
+  it('o código vem com espaços → ainda reconhece', () => {
+    expect(traduzirRejeicaoDaSefaz({ codigoSefaz: ' 539 ', motivo: null }).codigo).toBe('NUMERO_JA_USADO')
   })
 })

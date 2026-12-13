@@ -163,6 +163,7 @@ Encontradas ao escrever as specs, em 2026-12-12. **Nenhuma foi corrigida em sil�
 | DV-36 | O `09` não diz onde a nota vem no corpo do 422 `camada: "sefaz"` | Lacuna `09` §4.4 | Lida do campo `nota` ou do próprio corpo; sem nota legível → `INCERTO` (FIS-04 Revisão 2) | Premissa |
 | DV-35 | O guard de admin do `/v2` não confere papel (`role`): qualquer token válido do painel passa. A FIS-01 (critério 14) previa 403 para quem não é admin | FIS-01 × PLAT-04 (que deixou `@Roles` fora) | Não alterado (seria mudança em `plataforma/seguranca`); 401 testados, 403 "não verificado" (FIS-01 Revisão 3). Vale igual para as 6 rotas do fiscal e as do backup | **Decisão do usuário** |
 | DV-34 | O formato interno dos itens de `divergencias` (camada conta) e `problemas` (camada regras) não está no `09` | Lacuna `09` §5.1 | Regra de montagem da lista de `detalhes` como premissa (FIS-03 §4.3, D-8); conferir no OpenAPI e no teste real | Premissa |
+| DV-38 | A rejeição da Sefaz 539 (número já usado com outra chave) e a 206 (NF-e já inutilizada) queimam o **número**, mas a FIS-04 §4.3 orientava corrigir e reenviar com a mesma ref e o mesmo número | Achado no teste em homologação (2026-12-13) × FIS-04 §4.3 | **Traduzido** (ajuste A2): 409 `NUMERO_JA_USADO` e 409 `NUMERO_INUTILIZADO` (novo), mensagem manda usar outro número e ref nova; registro segue `REJEITADA`; regra em tabela única em `dominio/erros.ts` (FIS-04 Revisão 3). O código 204 fica em aberto | Resolvido (pedido do usuário) |
 
 ### 7.1. Recomendações do `10` §5 assumidas como premissa
 

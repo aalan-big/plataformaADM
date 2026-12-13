@@ -54,13 +54,14 @@ describe('EmitirNota', () => {
   })
 
   it('3a. 422 sefaz rejeitada (422) e denegada (409), com código e motivo na mensagem', async () => {
-    const rejeitada = umaNota({ situacao: 'REJEITADA', codigoSefaz: '539', motivo: 'Duplicidade de NF-e', chave: null, protocolo: null })
+    // 225 (falha no schema do XML) é uma rejeição "comum": se resolve corrigindo os dados (o 539 e o 206 têm o teste 3d).
+    const rejeitada = umaNota({ situacao: 'REJEITADA', codigoSefaz: '225', motivo: 'Falha no Schema XML', chave: null, protocolo: null })
     emissor.erroDaEmissao = new ErroDoProvedor('RECUSADO_PELA_SEFAZ', 'rejeitada', 422, [], { camada: 'sefaz', nota: rejeitada })
     expect(await erroDe(emitir())).toEqual({
       codigo: 'NOTA_REJEITADA_PELA_SEFAZ', tipo: 'ENTRADA_INVALIDA', detalhes: null,
-      mensagem: 'A Sefaz rejeitou a nota (código 539: Duplicidade de NF-e). Corrija os dados e envie de novo com a mesma ref e o mesmo número.',
+      mensagem: 'A Sefaz rejeitou a nota (código 225: Falha no Schema XML). Corrija os dados e envie de novo com a mesma ref e o mesmo número.',
     })
-    expect(registros.linhas[0]).toMatchObject({ situacao: 'REJEITADA', codigoSefaz: '539', motivo: 'Duplicidade de NF-e' })
+    expect(registros.linhas[0]).toMatchObject({ situacao: 'REJEITADA', codigoSefaz: '225', motivo: 'Falha no Schema XML' })
 
     registros = new RegistroDeNotasEmMemoria()
     const denegada = umaNota({ situacao: 'DENEGADA', codigoSefaz: '302', motivo: 'Irregularidade fiscal do destinatário', protocolo: null })
@@ -70,6 +71,29 @@ describe('EmitirNota', () => {
       mensagem: 'A Sefaz denegou a nota (código 302: Irregularidade fiscal do destinatário). Este número não pode ser usado de novo.',
     })
     expect(registros.linhas[0]?.situacao).toBe('DENEGADA')
+  })
+
+  it('3d. Sefaz rejeita o NÚMERO: 539 → 409 NUMERO_JA_USADO e 206 → 409 NUMERO_INUTILIZADO, com o registro REJEITADA como sempre', async () => {
+    const casos = [
+      { codigoSefaz: '539', motivo: 'Duplicidade de NF-e, com diferença na Chave de Acesso', codigo: 'NUMERO_JA_USADO', trecho: 'já foi usado em outra nota, com outra chave de acesso' },
+      { codigoSefaz: '206', motivo: 'NF-e já está inutilizada na Base de Dados da SEFAZ', codigo: 'NUMERO_INUTILIZADO', trecho: 'já foi inutilizado na Sefaz' },
+    ]
+    for (const { codigoSefaz, motivo, codigo, trecho } of casos) {
+      registros = new RegistroDeNotasEmMemoria() // um registro novo por caso
+      const rejeitada = umaNota({ situacao: 'REJEITADA', codigoSefaz, motivo, chave: null, protocolo: null })
+      emissor.erroDaEmissao = new ErroDoProvedor('RECUSADO_PELA_SEFAZ', 'rejeitada', 422, [], { camada: 'sefaz', nota: rejeitada })
+      const erro = await erroDe(emitir())
+      // 409 (CONFLITO): o número é que está queimado, não os dados da nota.
+      expect([erro.codigo, erro.tipo, erro.detalhes], codigoSefaz).toEqual([codigo, 'CONFLITO', null])
+      // A mensagem manda trocar o número E a ref, e avisa que a nota anterior ficou rejeitada.
+      expect(erro.mensagem, codigoSefaz).toContain(`código ${codigoSefaz}: ${motivo}`)
+      expect(erro.mensagem, codigoSefaz).toContain(trecho)
+      expect(erro.mensagem, codigoSefaz).toContain('OUTRO número e uma ref nova')
+      expect(erro.mensagem, codigoSefaz).toContain('REF_JA_USADA_COM_OUTRO_NUMERO')
+      expect(erro.mensagem, codigoSefaz).toContain('A nota anterior ficou registrada como rejeitada.')
+      // O registro no banco é o de sempre numa rejeição: REJEITADA, com código e motivo da Sefaz.
+      expect(registros.linhas[0], codigoSefaz).toMatchObject({ situacao: 'REJEITADA', codigoSefaz, motivo })
+    }
   })
 
   it('3b. 422 conta, regras e sem camada → RECUSADA e os três códigos da FIS-03 com a lista', async () => {

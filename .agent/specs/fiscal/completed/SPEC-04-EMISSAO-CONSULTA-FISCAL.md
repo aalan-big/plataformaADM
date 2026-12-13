@@ -153,6 +153,14 @@ Saída (formato da `api-contract` §4):
 | Entrada | `ref` no caminho (1 a 60 caracteres); `cnpj` na query, **obrigatório** na nossa rota (14 dígitos), para evitar o 409 "a ref existe em mais de um CNPJ" (`09` §5.2) |
 | Sucesso | **200**, mesmo formato da §4.1, com `jaExistia: null`. `registro` é `null` quando `FISCAL_ANEXAR_REGISTRO=false` **ou** quando a nota não foi emitida por esta plataforma (não criamos registro na consulta) |
 
+> **Revisão 3 (2026-12-13) — rejeições 539 e 206 da Sefaz (ajuste A2, achado no teste em homologação):** a rejeição `NOTA_REJEITADA_PELA_SEFAZ` sempre orientava "corrija os dados e envie de novo com a **mesma ref e o mesmo número**". Para dois códigos isso engana, porque o **número** está queimado e reenviar com ele nunca funciona:
+> - **539** (Duplicidade de NF-e, com diferença na Chave de Acesso: o número já foi usado com outra chave) → **409 `NUMERO_JA_USADO`** (código que já existia, ganhou mensagem própria para quando a origem é a Sefaz);
+> - **206** (NF-e já está inutilizada na base da SEFAZ) → **409 `NUMERO_INUTILIZADO`** (código **novo**).
+> - A mensagem manda usar **OUTRO número e uma ref nova** (a plataforma recusa a mesma ref com outro número: `REF_JA_USADA_COM_OUTRO_NUMERO`) e avisa que a nota anterior ficou registrada como rejeitada. O **registro continua `REJEITADA`**, com código e motivo da Sefaz, como na rejeição comum (o `ConfirmarNota` não mudou).
+> - A regra fica **num lugar só**: a tabela `REJEICOES_COM_NUMERO_QUEIMADO` e a função `traduzirRejeicaoDaSefaz` em `dominio/erros.ts` (o `emitir-nota.ts` só chama a função). Tratar um código novo é acrescentar uma linha.
+> - Os demais códigos continuam 422 `NOTA_REJEITADA_PELA_SEFAZ`. O critério 5 desta spec segue valendo para eles (o teste passou a usar o código 225 como rejeição "comum").
+> - **Ponto em aberto (não implementado):** o código **204** (duplicidade de NF-e com a **mesma** chave de acesso) pode pedir o mesmo tratamento; falta ver como a NotaBig o devolve (registrado no `CHANGELOG.md`).
+
 ### 4.3. Erros (acrescentam à [tabela comum da FIS-01 §4.2](./SPEC-01-BASE-FISCAL.md#42-tradução-comum-dos-erros-da-notabig-vale-para-todas-as-rotas-do-módulo))
 
 Desfechos da emissão (refina a tabela do `09` §4.3; a coluna "registro" diz como o nosso registro fica). Todos com `detalhes: null`, salvo onde a coluna diz outra coisa.
@@ -161,12 +169,14 @@ Desfechos da emissão (refina a tabela do `09` §4.3; a coluna "registro" diz co
 |---------------------|----------|:------:|----------|------------|------------|
 | 200 autorizada | `AUTORIZADA` + chave, protocolo, código, motivo | 201 ou 200 (§4.1) | — | — | — |
 | 202 `processando` | `PROCESSANDO` | 201 ou 200 (§4.1), com `orientacao` | — | — | — |
-| 422 `camada: "sefaz"`, `situacao: "rejeitada"` | `REJEITADA` + código e motivo | 422 | `NOTA_REJEITADA_PELA_SEFAZ` | "A Sefaz rejeitou a nota (código <codigo_sefaz>: <motivo>). Corrija os dados e envie de novo com a mesma ref e o mesmo número." | `null` |
+| 422 `camada: "sefaz"`, `situacao: "rejeitada"` (qualquer código, **menos 539 e 206**) | `REJEITADA` + código e motivo | 422 | `NOTA_REJEITADA_PELA_SEFAZ` | "A Sefaz rejeitou a nota (código <codigo_sefaz>: <motivo>). Corrija os dados e envie de novo com a mesma ref e o mesmo número." | `null` |
+| 422 `camada: "sefaz"`, `situacao: "rejeitada"`, `codigo_sefaz` **539** (Revisão 3) | `REJEITADA` + código e motivo | 409 | `NUMERO_JA_USADO` | "A Sefaz rejeitou o número desta nota (código 539: <motivo>): este número já foi usado em outra nota, com outra chave de acesso. Envie a nota com OUTRO número e uma ref nova (a plataforma recusa a mesma ref com outro número: REF_JA_USADA_COM_OUTRO_NUMERO). A nota anterior ficou registrada como rejeitada." | `null` |
+| 422 `camada: "sefaz"`, `situacao: "rejeitada"`, `codigo_sefaz` **206** (Revisão 3) | `REJEITADA` + código e motivo | 409 | `NUMERO_INUTILIZADO` | "A Sefaz rejeitou o número desta nota (código 206: <motivo>): este número já foi inutilizado na Sefaz (declarado como não usado) e não pode mais ser usado. Envie a nota com OUTRO número e uma ref nova (...). A nota anterior ficou registrada como rejeitada." | `null` |
 | 422 `camada: "sefaz"`, `situacao: "denegada"` | `DENEGADA` + código e motivo | 409 | `NOTA_DENEGADA_PELA_SEFAZ` | "A Sefaz denegou a nota (código <codigo_sefaz>: <motivo>). Este número não pode ser usado de novo." | `null` |
 | 422 `camada: "conta"` | `RECUSADA` (`motivo`: texto da NotaBig) | 422 | `NOTA_RECUSADA_NA_CONTA` | como na FIS-03 §4.2 | lista (FIS-03 §4.3) |
 | 422 `camada: "regras"` | `RECUSADA` | 422 | `NOTA_RECUSADA_NAS_REGRAS` | idem | lista |
 | 422 sem `camada`, texto não reconhecido | `RECUSADA` | 422 | `NOTA_RECUSADA_NA_CONFERENCIA` | idem | lista dos `errors` ou `null` |
-| 422 "número já usado" (classificado por texto, §6.7) | `RECUSADA` | 409 | `NUMERO_JA_USADO` | o texto da NotaBig | `null` |
+| 422 "número já usado" (classificado por texto, §6.7; **sem** `camada`, ou seja, não vem da Sefaz) | `RECUSADA` | 409 | `NUMERO_JA_USADO` | o texto da NotaBig | `null` |
 | 422 "CNPJ sem certificado ativo" (por texto) | `RECUSADA` | 409 | `EMITENTE_SEM_CERTIFICADO` | "O CNPJ emitente não tem certificado ativo na NotaBig. Envie o certificado (POST /v2/fiscal/certificados) e tente de novo." | `null` |
 | 422 "produção não liberada" (por texto) | `RECUSADA` | 409 | `AMBIENTE_NAO_LIBERADO` | o texto da NotaBig | `null` |
 | 409 (a mesma `ref` sendo emitida agora) | **não muda** | 409 | `REF_EM_PROCESSAMENTO` | "Esta nota está sendo emitida agora. Repita em alguns segundos." | `null` |
@@ -176,7 +186,7 @@ Desfechos da emissão (refina a tabela do `09` §4.3; a coluna "registro" diz co
 | Concorrência: outra chamada criou o registro da mesma (`cnpj`, `ref`) neste instante (local, **sem chamar**) | o da outra chamada | 409 | `REF_EM_PROCESSAMENTO` | idem acima | `null` |
 | Local: mesma `ref` com outro número, série, modelo ou ambiente | não muda | 409 | `REF_JA_USADA_COM_OUTRO_NUMERO` | "A ref teste-0001 já foi usada com o número 1, série 1, modelo 55, ambiente 2. Use outra ref ou os mesmos valores." | `null` |
 
-Por que 409 e não 422 em `NOTA_DENEGADA_PELA_SEFAZ`, `NUMERO_JA_USADO`, `EMITENTE_SEM_CERTIFICADO` e `AMBIENTE_NAO_LIBERADO`: o pedido está bem formado; o que impede é o **estado** (nota denegada não volta, número já gasto, CNPJ sem certificado, ambiente fechado). A `api-contract` §5 põe "regra de negócio violada / conflito de estado / duplicidade" em 409. `NOTA_REJEITADA_PELA_SEFAZ` fica em 422 porque se resolve **corrigindo os dados** da nota e reenviando.
+Por que 409 e não 422 em `NOTA_DENEGADA_PELA_SEFAZ`, `NUMERO_JA_USADO`, `NUMERO_INUTILIZADO`, `EMITENTE_SEM_CERTIFICADO` e `AMBIENTE_NAO_LIBERADO`: o pedido está bem formado; o que impede é o **estado** (nota denegada não volta, número já gasto, CNPJ sem certificado, ambiente fechado). A `api-contract` §5 põe "regra de negócio violada / conflito de estado / duplicidade" em 409. `NOTA_REJEITADA_PELA_SEFAZ` fica em 422 porque se resolve **corrigindo os dados** da nota e reenviando.
 
 Consulta:
 
@@ -195,7 +205,7 @@ Consulta:
 | 201 | Registro criado nesta chamada | — |
 | 401 / 403 | Guard | Guard |
 | 404 | — | `NOTA_NAO_ENCONTRADA` |
-| 409 | `MODELO_NAO_LIBERADO`, `AMBIENTE_NAO_LIBERADO`, `REF_JA_USADA_COM_OUTRO_NUMERO`, `REF_EM_PROCESSAMENTO`, `NOTA_DENEGADA_PELA_SEFAZ`, `NUMERO_JA_USADO`, `EMITENTE_SEM_CERTIFICADO` | — |
+| 409 | `MODELO_NAO_LIBERADO`, `AMBIENTE_NAO_LIBERADO`, `REF_JA_USADA_COM_OUTRO_NUMERO`, `REF_EM_PROCESSAMENTO`, `NOTA_DENEGADA_PELA_SEFAZ`, `NUMERO_JA_USADO`, `NUMERO_INUTILIZADO`, `EMITENTE_SEM_CERTIFICADO` | — |
 | 422 | `ENTRADA_INVALIDA`, `NOTA_REJEITADA_PELA_SEFAZ`, `NOTA_RECUSADA_NA_CONTA`, `NOTA_RECUSADA_NAS_REGRAS`, `NOTA_RECUSADA_NA_CONFERENCIA` | `ENTRADA_INVALIDA` |
 | 429 | `NOTABIG_LIMITE_DE_PEDIDOS` | idem |
 | 503 | `NOTABIG_*` | idem |
@@ -213,7 +223,7 @@ enum SituacaoDaNota {
   ENVIANDO     // local: gravado ANTES de chamar a NotaBig; pode ter virado nota lá
   PROCESSANDO  // NotaBig: a Sefaz não respondeu a tempo; a NotaBig consulta sozinha a cada minuto
   AUTORIZADA   // NotaBig: Sefaz autorizou
-  REJEITADA    // NotaBig: Sefaz rejeitou; corrigir e reenviar com a mesma ref e o mesmo número
+  REJEITADA    // NotaBig: Sefaz rejeitou; corrigir e reenviar com a mesma ref e o mesmo número (exceto 539 e 206: o número está queimado, Revisão 3)
   DENEGADA     // NotaBig: Sefaz denegou (fim)
   CANCELADA    // NotaBig: cancelada (cancelamento é de outro plano)
   RECUSADA     // local: a NotaBig recusou antes da Sefaz, ou nem aceitou o pedido (credencial, limite)
@@ -578,6 +588,7 @@ Reaproveitam e refinam os do `09` §4.7 (F3) e §5.2 (F4).
 - [x] 3. Repetir a mesma `ref` e o mesmo corpo: **200**, **sem segundo registro** (atualiza o mesmo); repetir sobre `AUTORIZADA` **não** a rebaixa, nem quando a repetição esgota o tempo. _(verificado: `rotas-v2.test.ts` (1 e 7/3) e `emitir-nota.test.ts` (3 e 10))_
 - [x] 4. Mesma `ref` com outro `numero` (ou `serie`, `modelo`, `ambiente`): **409 `REF_JA_USADA_COM_OUTRO_NUMERO`**, sem chamar a NotaBig. _(verificado: `rotas-v2.test.ts` (4) e `emitir-nota.test.ts` (7))_
 - [x] 5. Rejeição da Sefaz: registro `REJEITADA` com código e motivo, resposta **422 `NOTA_REJEITADA_PELA_SEFAZ`** com o código e o motivo na mensagem e `detalhes: null`; o reenvio com a mesma `ref` e o mesmo número volta a ser aceito (registro passa por `ENVIANDO` e termina `AUTORIZADA`; resposta 200). _(verificado: `rotas-v2.test.ts` (5/6) e `emitir-nota.test.ts` (3a e 9))_
+  > _Revisão 3 (2026-12-13): para os códigos **539** e **206** a resposta é 409 `NUMERO_JA_USADO` / `NUMERO_INUTILIZADO` (o registro continua `REJEITADA`); verificado em `emitir-nota.test.ts` (3d), `erros.test.ts` e `rotas-v2.test.ts` (5b)._
 - [x] 6. Denegação: registro `DENEGADA`, **409 `NOTA_DENEGADA_PELA_SEFAZ`**; nenhuma resposta posterior tira a nota de `DENEGADA`. _(verificado: `rotas-v2.test.ts` (5/6), `emitir-nota.test.ts` (3a) e `nota.test.ts` (DENEGADA só vai para DENEGADA))_
 - [x] 7. Tempo esgotado: registro **continua `ENVIANDO`**, resposta 503 `NOTABIG_SEM_RESPOSTA` com a orientação; o reenvio seguinte atualiza o **mesmo** registro. _(verificado: `rotas-v2.test.ts` (7/3) e `emitir-nota.test.ts` (6))_
 - [x] 8. `ambiente: 1` (padrão) ou `modelo: 65`: **409** sem chamar a NotaBig e **sem criar registro**. _(verificado: `rotas-v2.test.ts` (8) e `emitir-nota.test.ts` (8))_

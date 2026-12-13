@@ -501,11 +501,26 @@ describe('emissão e consulta', () => {
     expect([falsa.pedidos.length, registroDasRotas.linhas.length]).toEqual([0, 0])
   })
 
+  it('5b. Sefaz rejeita o número: 539 → 409 NUMERO_JA_USADO e 206 → 409 NUMERO_INUTILIZADO, registro REJEITADA, e a mesma ref com outro número é recusada', async () => {
+    const casos = [{ codigoSefaz: '539', codigo: 'NUMERO_JA_USADO' }, { codigoSefaz: '206', codigo: 'NUMERO_INUTILIZADO' }]
+    for (const { codigoSefaz, codigo } of casos) {
+      registroDasRotas.linhas.length = 0
+      falsa.responder = () => ({ status: 422, corpo: { message: 'Rejeitada', camada: 'sefaz', nota: { ...notaAutorizada, situacao: 'rejeitada', codigo_sefaz: codigoSefaz, motivo: 'Motivo da Sefaz', protocolo: null } } })
+      const resposta = await chamar(comNotabig.url, NFE, doAdmin(), umPedido())
+      expect([resposta.status, resposta.corpo.erro.codigo, resposta.corpo.erro.detalhes], codigoSefaz).toEqual([409, codigo, null])
+      expect(resposta.corpo.erro.mensagem, codigoSefaz).toContain('OUTRO número e uma ref nova')
+      expect(registroDasRotas.linhas[0]?.situacao, codigoSefaz).toBe('REJEITADA')
+      // O que a mensagem manda fazer: a mesma ref com outro número é recusada pela plataforma.
+      const mesmaRefOutroNumero = await chamar(comNotabig.url, NFE, doAdmin(), { ...umPedido(), numero: 99 })
+      expect([mesmaRefOutroNumero.status, mesmaRefOutroNumero.corpo.erro.codigo], codigoSefaz).toEqual([409, 'REF_JA_USADA_COM_OUTRO_NUMERO'])
+    }
+  })
+
   it('5/6. rejeição (422) e denegação (409) da Sefaz, com detalhes null', async () => {
-    falsa.responder = () => ({ status: 422, corpo: { message: 'Rejeitada', camada: 'sefaz', nota: { ...notaAutorizada, situacao: 'rejeitada', codigo_sefaz: '539', motivo: 'Duplicidade de NF-e', protocolo: null } } })
+    falsa.responder = () => ({ status: 422, corpo: { message: 'Rejeitada', camada: 'sefaz', nota: { ...notaAutorizada, situacao: 'rejeitada', codigo_sefaz: '225', motivo: 'Falha no Schema XML', protocolo: null } } })
     const rejeitada = await chamar(comNotabig.url, NFE, doAdmin(), umPedido())
     expect([rejeitada.status, rejeitada.corpo.erro.codigo, rejeitada.corpo.erro.detalhes]).toEqual([422, 'NOTA_REJEITADA_PELA_SEFAZ', null])
-    expect(rejeitada.corpo.erro.mensagem).toContain('código 539: Duplicidade de NF-e')
+    expect(rejeitada.corpo.erro.mensagem).toContain('código 225: Falha no Schema XML')
     // O reenvio com a mesma ref e o mesmo número volta a ser aceito: 200 e AUTORIZADA.
     falsa.responder = () => ({ status: 200, corpo: notaAutorizada })
     const reenvio = await chamar(comNotabig.url, NFE, doAdmin(), umPedido())
