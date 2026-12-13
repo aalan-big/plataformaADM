@@ -34,6 +34,12 @@
 - A quantidade de itens do inteiro não é repassada. `totais`, `chave`, `xml`, `confere` e `modelo` não mudaram.
 - Testes dos dois formatos (`mapper-resposta.test.ts` e `rotas-v2.test.ts`). FIS-03 Revisão 3; README: DV-37.
 
+### A5 — Documentação com os campos reais do item
+- O único exemplo de **corpo de requisição** de nota nos docs (FIS-03 §4.1) foi reescrito com os campos reais do OpenAPI da NotaBig: item completo com `ncm` (não `codigo_ncm`), emitente MEI (CRT 4: `icms_origem 0`, CSOSN `"102"`, PIS/COFINS CST `"49"` zerados, sem `ibs_cbs_*`), sem `data_emissao`, `cidade` no endereço, `indicador_ie` no destinatário, CNPJ/IE/número/CEP em texto e `ref` com prefixo `andre-`. Nota curta com a lista de campos do item no plano `09` §4.1.
+- Só exemplos de documentação: nenhuma lógica, teste, fixture de resposta ou validação mudou. Dados fictícios (CNPJ `11222333000181`, "Empresa Teste Ltda"); nenhum dado real do emitente de homologação foi escrito.
+- `codigo_ncm` só aparece no mapper da Focus do legado (`apps/server`, código congelado), que não foi tocado. FIS-03 Revisão 4.
+- **Não verificado:** os tipos de `cfop` (texto) e `valor_unitario_comercial` (número) no exemplo vêm do pedido, não do OpenAPI oficial (fora do repositório).
+
 ## 2026-12-12 — FIS-04 Emissão, consulta e tabela `fiscal.nota`
 
 **Módulos afetados:** fiscal (e a primeira migração do `apps/api`)

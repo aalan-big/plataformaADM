@@ -11,6 +11,8 @@
 
 > **Revisão 1 (2026-12-12) — formato da `api-contract` (usuário):** a resposta usa `camelCase` (inclusive dentro de `itens` e `totais`); a recusa da conferência deixou de ser um objeto em `detalhes` e virou **três códigos** (um por camada: conta, regras, sem camada) com a **lista de campos** em `detalhes`; `MODELO_NAO_LIBERADO` e `AMBIENTE_NAO_LIBERADO` passaram de 422 para **409** (regra de negócio, `api-contract` §5). Ver [FIS-01](./SPEC-01-BASE-FISCAL.md) D-11.
 
+> **Revisão 4 (2026-12-13) — campos reais no exemplo do corpo (ajuste A5):** o exemplo de corpo da §4.1 tinha `items` vazio (`"..."`), `razao_social` em maiúsculas e sem `cidade`, `indicador_ie` nem o regime MEI. Foi trocado por um exemplo **completo e fictício** de emitente MEI (CRT 4), com os campos reais do item (`ncm`, e **não** `codigo_ncm`; `numero_item`, `codigo_produto`, `descricao`, `cfop`, `unidade_comercial`, `quantidade_comercial`, `valor_unitario_comercial`, `icms_situacao_tributaria`, `pis_situacao_tributaria`, `cofins_situacao_tributaria`), sem `data_emissao`, com `cidade` no endereço, `indicador_ie` no destinatário, CNPJ/IE/número/CEP em texto e a `ref` com o prefixo `andre-`. **Só o exemplo mudou:** nenhuma regra, validação, fixture de teste ou resposta. Dados 100% fictícios (CNPJ `11222333000181`, "Empresa Teste Ltda"); nenhum dado do emitente real de homologação entra no repositório. **Não verificado:** os tipos de `cfop` (texto) e `valor_unitario_comercial` (número) vêm da lista do pedido, não do OpenAPI oficial (ele não está no repositório): conferir no teste real (critério 11). A `ref` com prefixo de pessoa contraria o `teste-0001` da DV-24, mas é o prefixo que a NotaBig exige em homologação.
+
 > **Revisão 3 (2026-12-13) — `itens` como número ou lista (DV-37, ajuste A4):** o OpenAPI oficial da NotaBig diz que `Conferencia.itens` é um **inteiro** (a quantidade de itens), mas a implementação e os testes tratavam como **lista** (`z.array(z.unknown())`). Se a NotaBig mandasse o inteiro, a plataforma devolveria 503 `NOTABIG_RESPOSTA_INESPERADA` depois de uma conferência aprovada. Decisão: a leitura (`lerConferencia`, `infra/notabig/mapper-resposta.ts`) aceita **lista** (como antes, chaves em `camelCase`) **ou inteiro**; com inteiro, a resposta da plataforma traz `itens: []`, **sem mudar o contrato** (`itens` continua sendo lista). A quantidade que vinha no inteiro não é repassada (a lista vazia não a carrega); se for preciso, entra depois como campo novo e opcional. `itens` ausente continua virando `[]`; texto, `null` ou número quebrado continuam sendo resposta inesperada. `totais`, `chave`, `xml`, `confere` e `modelo` não mudaram. Testes: `mapper-resposta.test.ts` (`lerConferencia`) e `rotas-v2.test.ts` (1b).
 
 > **Revisão 2 (2026-12-12) — ajustes da implementação (nenhum muda o escopo):**
@@ -83,11 +85,11 @@ Esta spec também define as peças que a emissão (FIS-04) reaproveita: o **form
 | Sucesso | **200** (ação que não cria nada, `api-contract` §3) |
 | Efeitos | Nenhum: não grava, não reserva número, não vai à Sefaz. Pode repetir à vontade (respeitando 60 pedidos/min em teste) |
 
-Exemplo de corpo (fictício e resumido; campos extras passam):
+Exemplo de corpo (**fictício**, de um emitente **MEI** — CRT 4 —; campos extras passam):
 
 ```json
 {
-  "ref": "teste-0001",
+  "ref": "andre-0001",
   "ambiente": 2,
   "modelo": 55,
   "numero": 1,
@@ -98,16 +100,46 @@ Exemplo de corpo (fictício e resumido; campos extras passam):
   "modalidade_frete": 9,
   "emitente": {
     "cnpj": "11222333000181",
-    "razao_social": "EMPRESA EXEMPLO LTDA",
+    "razao_social": "Empresa Teste Ltda",
     "inscricao_estadual": "0012345678",
-    "codigo_regime_tributario": 1,
-    "endereco": { "logradouro": "Rua Exemplo", "numero": "100", "bairro": "Centro", "codigo_municipio": "3550308", "uf": "SP", "cep": "01001000" }
+    "codigo_regime_tributario": 4,
+    "endereco": { "logradouro": "Rua Exemplo", "numero": "100", "bairro": "Centro", "cidade": "São Paulo", "codigo_municipio": "3550308", "uf": "SP", "cep": "01001000" }
   },
-  "destinatario": { "cnpj": "99888777000166", "nome": "CLIENTE EXEMPLO LTDA" },
-  "items": [ { "...": "..." } ],
+  "destinatario": { "cnpj": "99888777000166", "nome": "Cliente Exemplo Ltda", "indicador_ie": 9 },
+  "items": [
+    {
+      "numero_item": 1,
+      "codigo_produto": "P001",
+      "descricao": "Produto de exemplo",
+      "ncm": "49019900",
+      "cfop": "5102",
+      "unidade_comercial": "UN",
+      "quantidade_comercial": 1,
+      "valor_unitario_comercial": 10,
+      "icms_origem": 0,
+      "icms_situacao_tributaria": "102",
+      "pis_situacao_tributaria": "49",
+      "pis_base_calculo": 0,
+      "pis_aliquota_porcentual": 0,
+      "pis_valor": 0,
+      "cofins_situacao_tributaria": "49",
+      "cofins_base_calculo": 0,
+      "cofins_aliquota_porcentual": 0,
+      "cofins_valor": 0
+    }
+  ],
   "formas_pagamento": [ { "...": "..." } ]
 }
 ```
+
+Regras do exemplo (do OpenAPI oficial da NotaBig; ver a Revisão 4):
+
+- **Item (`items[]`)** — obrigatórios: `numero_item`, `codigo_produto`, `descricao`, `ncm` (**não** `codigo_ncm`), `cfop`, `unidade_comercial`, `quantidade_comercial`, `valor_unitario_comercial`, `icms_situacao_tributaria`, `pis_situacao_tributaria` e `cofins_situacao_tributaria`.
+- **Emitente MEI (CRT 4):** `icms_origem: 0`; `icms_situacao_tributaria: "102"` (CSOSN, o código do Simples Nacional); PIS e COFINS com CST `"49"` e `*_base_calculo`, `*_aliquota_porcentual` e `*_valor` iguais a `0`; **sem** campos `ibs_cbs_*`.
+- **`data_emissao` não é enviada:** quem põe a data é a NotaBig.
+- O endereço usa `cidade` (**não** `municipio`); o `destinatario` usa `indicador_ie`.
+- **Sempre texto (entre aspas):** CNPJ, inscrição estadual, número do endereço e CEP.
+- A `ref` de teste leva o prefixo `andre-` (o prefixo que a NotaBig exige em homologação, P20).
 
 > **Por que a entrada continua com os nomes da NotaBig:** o corpo da NF-e tem dezenas de campos, com a lista completa ainda pedida à NotaBig (N8). Traduzir a entrada exigiria um mapper de todos eles (o `mapper-nfe.ts`, que o `10` §2 tirou desta fase). A `api-contract` §4 trata do corpo de **resposta**; a entrada segue o formato que a NotaBig documenta.
 
