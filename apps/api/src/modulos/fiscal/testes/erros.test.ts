@@ -2,7 +2,11 @@
 // Domínio puro: cada teste monta um ErroDoProvedor "à mão" e confere o ErroDeNegocio que sai.
 import { describe, it, expect } from 'vitest'
 import { ErroDeNegocio } from '../../../plataforma/erros/erro-de-negocio'
-import { ErroDoProvedor, traduzirErroDoProvedor, traduzirRejeicaoDaSefaz, type ComoTraduzir, type DesfechoDoErro } from '../dominio/erros'
+import {
+  arquivoCorrompidoNaNotabig, cancelamentoNaoEncontrado, cartaAnteriorSemResposta, cartaNaoEncontrada, ErroDoProvedor, eventoEmProcessamento,
+  eventoRecusadoPelaNotabig, eventoSemComprovante, limiteDeCartasAtingido, notaNaoAutorizada, notaSemArquivoAutorizado, prazoDeCancelamentoEncerrado,
+  traduzirErroDoProvedor, traduzirRecusaDoEvento, traduzirRejeicaoDaSefaz, type ComoTraduzir, type DesfechoDoErro,
+} from '../dominio/erros'
 
 // Como uma rota "sem recurso" (ex.: /eu ou um POST) pede a tradução.
 const semRecurso: ComoTraduzir = { quando404: 'CONFIGURACAO_INVALIDA', permissao: 'certificados:gerir' }
@@ -102,5 +106,70 @@ describe('traduzirRejeicaoDaSefaz (tabela de códigos que queimam o número)', (
 
   it('o código vem com espaços → ainda reconhece', () => {
     expect(traduzirRejeicaoDaSefaz({ codigoSefaz: ' 539 ', motivo: null }).codigo).toBe('NUMERO_JA_USADO')
+  })
+})
+
+// ── Eventos da nota (fiscal FIS-05 §10.4 item 10) ──
+describe('traduzirRecusaDoEvento (tabela REJEICOES_DE_EVENTO)', () => {
+  const sefaz = (codigoSefaz: string | null, motivo: string | null = 'motivo da Sefaz') => ({ codigoSefaz, motivo })
+
+  it('501 no cancelamento → 409 PRAZO_DE_CANCELAMENTO_ENCERRADO com o código e o motivo na mensagem', () => {
+    expect(resumo(traduzirRecusaDoEvento('CANCELAMENTO', sefaz('501', 'Prazo de cancelamento superior ao previsto')))).toEqual({
+      codigo: 'PRAZO_DE_CANCELAMENTO_ENCERRADO', tipo: 'CONFLITO', detalhes: null,
+      mensagem: 'A Sefaz recusou o cancelamento: o prazo para cancelar esta nota acabou (código 501: Prazo de cancelamento superior ao previsto). A nota continua autorizada.',
+    })
+  })
+
+  it('501 na carta → 422 comum (a regra é só do cancelamento); 784 na carta → 409 CARTA_NAO_PERMITIDA_NO_CUPOM', () => {
+    expect(resumo(traduzirRecusaDoEvento('CARTA_DE_CORRECAO', sefaz('501')))).toEqual({
+      codigo: 'CARTA_RECUSADA_PELA_SEFAZ', tipo: 'ENTRADA_INVALIDA', detalhes: null,
+      mensagem: 'A Sefaz recusou a carta de correção (código 501: motivo da Sefaz). Corrija o texto e envie de novo.',
+    })
+    expect(resumo(traduzirRecusaDoEvento('CARTA_DE_CORRECAO', sefaz('784')))).toEqual({
+      codigo: 'CARTA_NAO_PERMITIDA_NO_CUPOM', tipo: 'CONFLITO', detalhes: null,
+      mensagem: 'A carta de correção só vale para NF-e (modelo 55). Para corrigir um cupom (NFC-e), cancele e emita outro.',
+    })
+    // 784 num cancelamento não é cupom: recusa comum.
+    expect(traduzirRecusaDoEvento('CANCELAMENTO', sefaz('784')).codigo).toBe('CANCELAMENTO_RECUSADO_PELA_SEFAZ')
+  })
+
+  it('outro código → 422 CANCELAMENTO_RECUSADO_PELA_SEFAZ com a mensagem exata; sem código nem motivo → "não informado"', () => {
+    expect(resumo(traduzirRecusaDoEvento('CANCELAMENTO', sefaz('221', 'Rejeição de teste')))).toEqual({
+      codigo: 'CANCELAMENTO_RECUSADO_PELA_SEFAZ', tipo: 'ENTRADA_INVALIDA', detalhes: null,
+      mensagem: 'A Sefaz recusou o cancelamento (código 221: Rejeição de teste). A nota continua autorizada.',
+    })
+    expect(traduzirRecusaDoEvento('CANCELAMENTO', sefaz(null, null)).message).toBe(
+      'A Sefaz recusou o cancelamento (código não informado: sem motivo informado). A nota continua autorizada.')
+  })
+
+  it('Object.hasOwn: "constructor" e "toString" não acham nada herdado; código com espaços ainda reconhece', () => {
+    expect(traduzirRecusaDoEvento('CANCELAMENTO', sefaz('constructor')).codigo).toBe('CANCELAMENTO_RECUSADO_PELA_SEFAZ')
+    expect(traduzirRecusaDoEvento('CARTA_DE_CORRECAO', sefaz('toString')).codigo).toBe('CARTA_RECUSADA_PELA_SEFAZ')
+    expect(traduzirRecusaDoEvento('CANCELAMENTO', sefaz(' 501 ')).codigo).toBe('PRAZO_DE_CANCELAMENTO_ENCERRADO')
+  })
+
+  it('HTTP 501 (sem código da Sefaz) → mensagem curta; demais mensagens exatas da §4.3', () => {
+    expect(prazoDeCancelamentoEncerrado(null).message).toBe('A Sefaz recusou o cancelamento: o prazo para cancelar esta nota acabou. A nota continua autorizada.')
+    expect(resumo(limiteDeCartasAtingido())).toEqual({ codigo: 'LIMITE_DE_CARTAS_ATINGIDO', tipo: 'CONFLITO', detalhes: null, mensagem: 'Esta nota já tem 20 cartas de correção, o limite da Sefaz.' })
+    expect(notaNaoAutorizada('andre/1', '11222333000181').message).toBe(
+      'Só dá para cancelar ou corrigir uma nota autorizada. Consulte a situação em GET /v2/fiscal/nfe/andre%2F1?cnpj=11222333000181.')
+    expect(cartaAnteriorSemResposta()).toMatchObject({ codigo: 'CARTA_ANTERIOR_SEM_RESPOSTA', tipo: 'CONFLITO' })
+    expect(eventoEmProcessamento()).toMatchObject({ codigo: 'EVENTO_EM_PROCESSAMENTO', tipo: 'CONFLITO' })
+    const recusa = eventoRecusadoPelaNotabig(new ErroDoProvedor('RECUSADO_ANTES_DA_SEFAZ', 'texto da NotaBig', 422, [{ campo: 'correcao', mensagem: 'curta' }]))
+    expect(resumo(recusa)).toEqual({ codigo: 'EVENTO_RECUSADO_PELA_NOTABIG', tipo: 'ENTRADA_INVALIDA', mensagem: 'A NotaBig recusou o pedido: texto da NotaBig', detalhes: [{ campo: 'correcao', mensagem: 'curta' }] })
+  })
+})
+
+// ── Arquivos da nota (fiscal FIS-06 §4.3) ──
+describe('erros dos arquivos', () => {
+  it('códigos, tipos e mensagens', () => {
+    expect(resumo(notaSemArquivoAutorizado('andre-0001', '11222333000181'))).toEqual({
+      codigo: 'NOTA_SEM_ARQUIVO_AUTORIZADO', tipo: 'CONFLITO', detalhes: null,
+      mensagem: 'Esta nota ainda não tem XML autorizado (ela está processando, foi rejeitada ou denegada). Consulte a situação em GET /v2/fiscal/nfe/andre-0001?cnpj=11222333000181.',
+    })
+    expect(cancelamentoNaoEncontrado()).toMatchObject({ codigo: 'CANCELAMENTO_NAO_ENCONTRADO', tipo: 'NAO_ENCONTRADO' })
+    expect(cartaNaoEncontrada(7).message).toBe('Esta nota não existe ou não tem a carta de correção de sequência 7.')
+    expect(eventoSemComprovante()).toMatchObject({ codigo: 'EVENTO_SEM_COMPROVANTE', tipo: 'CONFLITO' })
+    expect(arquivoCorrompidoNaNotabig()).toMatchObject({ codigo: 'NOTABIG_ARQUIVO_CORROMPIDO', tipo: 'INDISPONIVEL' })
   })
 })

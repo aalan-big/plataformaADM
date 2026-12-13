@@ -7,6 +7,8 @@
 > **Revisão 2 (2026-12-12) — passos 1 a 5 implementados:** FIS-01, FIS-03, FIS-02 e FIS-04 concluídas na `feat/fiscal` (um commit por spec), testadas sem rede. O **passo 6** (verificação real, §3) continua pendente com o usuário: depende do `apps/api/.env`, de N3 e N10 e da janela até 2026-12-19.
 >
 > **Revisão 3 (2026-12-13) — segunda série escrita:** FIS-05 (eventos), FIS-06 (arquivos) e FIS-07 (numeração, inutilização e reconciliação), todas em **Backlog**. Ordem, portões, pontos de atenção e verificação final na **§7** (as seções 0 a 6 continuam valendo para a primeira série).
+>
+> **Revisão 4 (2026-12-13) — passos 7 e 8 implementados:** FIS-06 parte A (XML e DANFE) e FIS-05 (cancelamento e carta, migração `20261213181254_fiscal_evento_da_nota`) na `feat/fiscal`, testadas sem rede. Decisões 11 a 14 da §7.6 aprovadas pelo usuário. A verificação real (§7.7) continua com o usuário.
 
 ## 0. Antes de começar (portões)
 

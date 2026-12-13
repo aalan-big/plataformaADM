@@ -125,8 +125,55 @@ function motivoLocalPeloTexto(mensagem: string): { motivoLocal?: string } {
   return achado ? { motivoLocal: achado.motivoLocal } : {}
 }
 
-// Monta o ErroDoProvedor de uma resposta 4xx. O 422 é lido pela camada; o resto, pelo status.
-export function erroDaNotabig(resposta: RespostaDaNotabig, idDaRequisicao: string): ErroDoProvedor {
+// ── Eventos da nota (fiscal FIS-05 §6.7) ─────────────────────────────────────────
+
+// Os 422 "sem camada" dos EVENTOS, reconhecidos PELO TEXTO (premissa D-9, no padrão da DV-26).
+// Cada linha: TODOS os pedaços precisam aparecer. "cupom" e "784" são duas linhas (vale um OU outro).
+// Quem decide se o motivo vale para o tipo de evento (ex.: cupom só na carta) é o caso de uso.
+const FRAGMENTOS_DE_EVENTO: { todos: string[]; motivoLocal: string }[] = [
+  { todos: ['nao', 'autorizad'], motivoLocal: 'NOTA_NAO_AUTORIZADA' },
+  { todos: ['certificado'], motivoLocal: 'EMITENTE_SEM_CERTIFICADO' },
+  { todos: ['cupom'], motivoLocal: 'CARTA_NAO_PERMITIDA_NO_CUPOM' },
+  { todos: ['784'], motivoLocal: 'CARTA_NAO_PERMITIDA_NO_CUPOM' },
+  { todos: ['20', 'carta'], motivoLocal: 'LIMITE_DE_CARTAS_ATINGIDO' },
+]
+
+// Um texto ou null (nunca outro tipo), para ler código e motivo da Sefaz com segurança.
+const textoOuNulo = (valor: unknown): string | null => (typeof valor === 'string' ? valor : null)
+
+// O 422 de um EVENTO. Diferente da emissão, a nota no corpo é dispensável (a nota não muda, D-5):
+// com camada "sefaz", o código e o motivo da Sefaz são lidos (premissa DV-42):
+// 1. do objeto "cancelamento" ou "carta_correcao" do corpo, se existir;
+// 2. senão, de "codigo_sefaz" e "motivo" do próprio corpo.
+function erroDo422DoEvento(resposta: RespostaDaNotabig, idDaRequisicao: string): ErroDoProvedor {
+  const corpo = ehObjeto(resposta.corpo) ? resposta.corpo : {}
+  const mensagem = mensagemDoCorpo(corpo)
+  const novo = (desfecho: DesfechoDoErro, campos: CampoRecusado[], extras: Record<string, unknown>) =>
+    new ErroDoProvedor(desfecho, mensagem, resposta.status, campos, extras, idDaRequisicao, resposta.segundosParaEsperar)
+
+  if (corpo.camada === 'sefaz') {
+    const doEvento = ehObjeto(corpo.cancelamento) ? corpo.cancelamento : ehObjeto(corpo.carta_correcao) ? corpo.carta_correcao : null
+    const origem = doEvento ?? corpo
+    return novo('RECUSADO_PELA_SEFAZ', [], { camada: 'sefaz', codigoSefaz: textoOuNulo(origem.codigo_sefaz), motivo: textoOuNulo(origem.motivo) })
+  }
+  // Sem camada (ou outra camada): recusa antes da Sefaz; o texto pode dar um motivo conhecido.
+  const texto = semAcento(mensagem)
+  const achado = FRAGMENTOS_DE_EVENTO.find(fragmento => fragmento.todos.every(pedaco => texto.includes(pedaco)))
+  return novo('RECUSADO_ANTES_DA_SEFAZ', camposDeErrors(corpo), { camada: null, ...(achado ? { motivoLocal: achado.motivoLocal } : {}) })
+}
+
+// O que muda na leitura do erro conforme a rota (padrão: nada, como na emissão).
+export interface OpcoesDoErro {
+  evento?: boolean // FIS-05: cancelamento e carta (422 sem nota obrigatória, fragmentos próprios e o 501)
+}
+
+// Monta o ErroDoProvedor de uma resposta 4xx (ou de um 5xx "devolvido"). O 422 é lido pela camada; o resto, pelo status.
+export function erroDaNotabig(resposta: RespostaDaNotabig, idDaRequisicao: string, opcoes: OpcoesDoErro = {}): ErroDoProvedor {
+  if (opcoes.evento && resposta.status === 501)
+    // "Fora do prazo → 501, repassado" (OpenAPI do cancelamento; DV-40): uma recusa DEFINITIVA da Sefaz.
+    return new ErroDoProvedor('RECUSADO_PELA_SEFAZ', mensagemDoCorpo(resposta.corpo), 501, [],
+      { camada: 'sefaz', codigoSefaz: '501', motivo: null, prazoEncerrado: true }, idDaRequisicao)
+  if (opcoes.evento && resposta.status === 422) return erroDo422DoEvento(resposta, idDaRequisicao)
   if (resposta.status === 422) return erroDo422(resposta, idDaRequisicao)
   return new ErroDoProvedor(
     desfechoPeloStatus(resposta.status),

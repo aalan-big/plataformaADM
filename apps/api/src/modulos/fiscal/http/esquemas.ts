@@ -13,6 +13,7 @@ import { createZodDto } from 'nestjs-zod'
 import { z } from 'zod'
 import { PADRAO_DO_CNPJ } from '../dominio/cnpj'
 import { MENSAGEM_DO_CNPJ } from '../dominio/erros'
+import { CORRECAO, JUSTIFICATIVA } from '../dominio/evento'
 import { TAMANHO_MAXIMO_DA_REF } from '../dominio/referencia'
 
 // GET /v2/fiscal/eu — de quem é o token da plataforma na NotaBig e quando vence.
@@ -178,8 +179,9 @@ const registroDaNota = z.object({
   criadaEm: z.string(), atualizadaEm: z.string(),
 })
 
-// Saída da emissão e da consulta, nos nossos nomes.
-export const respostaDaNota = z.object({
+// Os 9 campos da nota como a NotaBig descreve, nos nossos nomes. Recorte comum da emissão, da
+// consulta (FIS-04) e dos eventos (FIS-05); extrair não muda a resposta da emissão nem da consulta.
+const camposDaNota = z.object({
   ref: z.string(),
   situacao: situacao.exclude(['ENVIANDO', 'RECUSADA']).describe('Só as situações que a NotaBig devolve'),
   codigoSefaz: z.string().nullable(),
@@ -189,7 +191,60 @@ export const respostaDaNota = z.object({
   numero: z.number().int(),
   protocolo: z.string().nullable().describe('null enquanto PROCESSANDO'),
   modelo: z.number().int(),
+})
+
+// Saída da emissão e da consulta, nos nossos nomes.
+export const respostaDaNota = camposDaNota.extend({
   jaExistia: z.boolean().nullable().describe('Só a emissão traz; null na consulta'),
   orientacao: z.string().nullable().describe('Com PROCESSANDO: como consultar de novo; senão null'),
   registro: registroDaNota.nullable().describe('O nosso registro, com FISCAL_ANEXAR_REGISTRO=true; senão null'),
+})
+
+// ── Eventos da nota: cancelamento e carta de correção (fiscal FIS-05 §4 e §6.9) ──
+
+// Texto com limite contado DEPOIS de tirar os espaços das pontas ("trim"). O texto que segue
+// para o caso de uso já vem sem esses espaços.
+const textoEntre = (minimo: number, maximo: number, nome: string) => {
+  const mensagem = `${nome} deve ter de ${minimo} a ${maximo} caracteres.`
+  return z.string({ error: mensagem }).trim().min(minimo, mensagem).max(maximo, mensagem)
+}
+
+// POST /v2/fiscal/nfe/{ref}/cancelamento — o cnpj é obrigatório na nossa rota (D-1).
+export class PedidoDeCancelamentoDto extends createZodDto(z.object({
+  cnpj: cnpjDoCertificado,
+  justificativa: textoEntre(JUSTIFICATIVA.minimo, JUSTIFICATIVA.maximo, 'A justificativa'),
+})) {}
+
+// POST /v2/fiscal/nfe/{ref}/carta-correcao — só NF-e; a carta mais recente substitui as anteriores.
+export class PedidoDeCartaDto extends createZodDto(z.object({
+  cnpj: cnpjDoCertificado,
+  correcao: textoEntre(CORRECAO.minimo, CORRECAO.maximo, 'A correção'),
+})) {}
+
+// Código, motivo e protocolo DO EVENTO (diferentes dos da autorização, que ficam fora).
+const dadosDoEvento = z.object({ codigoSefaz: z.string().nullable(), motivo: z.string().nullable(), protocolo: z.string().nullable() })
+
+// O nosso registro do evento (só com FISCAL_ANEXAR_REGISTRO=true). O hashDoTexto NÃO sai (não serve ao admin).
+export const registroDoEvento = z.object({
+  id: z.string(), notaId: z.string().nullable(), cnpjEmitente: z.string(), ref: z.string(),
+  tipo: z.enum(['CANCELAMENTO', 'CARTA_DE_CORRECAO']), ordem: z.number().int(), sequencia: z.number().int().nullable(),
+  situacao: z.enum(['ENVIANDO', 'REGISTRADO', 'RECUSADO']), codigoSefaz: z.string().nullable(), motivo: z.string().nullable(),
+  protocolo: z.string().nullable(), idDaRequisicao: z.string().nullable(), criadoEm: z.string(), atualizadoEm: z.string(),
+})
+
+// Saída do cancelamento: a nota (campos DA AUTORIZAÇÃO) + o cancelamento + os registros. Fechada (api-contract §8).
+export const respostaDoCancelamento = camposDaNota.extend({
+  jaEstavaCancelada: z.boolean().describe('true quando a nota já estava cancelada antes deste pedido'),
+  cancelamento: dadosDoEvento.describe('Código, motivo e protocolo DO CANCELAMENTO (os de fora são da autorização)'),
+  registro: registroDaNota.nullable().describe('O nosso registro da nota, com FISCAL_ANEXAR_REGISTRO=true; senão null'),
+  evento: registroDoEvento.nullable().describe('O nosso registro do evento, com FISCAL_ANEXAR_REGISTRO=true; senão null'),
+})
+
+// Saída da carta: a nota + a carta (com a sequência, quando a NotaBig informa: DV-41).
+export const respostaDaCarta = camposDaNota.extend({
+  cartaDeCorrecao: dadosDoEvento.extend({
+    sequencia: z.number().int().nullable().describe('Sequência da carta na Sefaz (1 a 20); null quando a NotaBig não informa'),
+  }),
+  registro: registroDaNota.nullable().describe('O nosso registro da nota, com FISCAL_ANEXAR_REGISTRO=true; senão null'),
+  evento: registroDoEvento.nullable().describe('O nosso registro do evento, com FISCAL_ANEXAR_REGISTRO=true; senão null'),
 })

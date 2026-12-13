@@ -5,7 +5,7 @@
 | Status       | Backlog |
 | Lugar        | Sistema novo (`apps/api/src/modulos/fiscal/`). **Sem** tabela nova e **sem** migração |
 | Fase         | 3 · Fiscal, construção antecipada ([ADR-001 do fiscal](../../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), aceita em 2026-12-12) |
-| Dependências | **Parte A** (XML e DANFE da nota): só [FIS-01](./completed/SPEC-01-BASE-FISCAL.md) e [FIS-04](./completed/SPEC-04-EMISSAO-CONSULTA-FISCAL.md); pode ser implementada **antes** da FIS-05. **Parte B** (arquivos dos eventos): o código não depende da [FIS-05](./SPEC-05-EVENTOS-DA-NOTA-FISCAL.md), mas a verificação real precisa de uma nota cancelada e de uma carta registrada, que só a FIS-05 produz por esta plataforma. Premissa: ajustes A1 a A5 de 2026-12-13 na branch |
+| Dependências | **Parte A** (XML e DANFE da nota): só [FIS-01](./completed/SPEC-01-BASE-FISCAL.md) e [FIS-04](./completed/SPEC-04-EMISSAO-CONSULTA-FISCAL.md); pode ser implementada **antes** da FIS-05. **Parte B** (arquivos dos eventos): o código não depende da [FIS-05](./completed/SPEC-05-EVENTOS-DA-NOTA-FISCAL.md), mas a verificação real precisa de uma nota cancelada e de uma carta registrada, que só a FIS-05 produz por esta plataforma. Premissa: ajustes A1 a A5 de 2026-12-13 na branch |
 | Bloqueia     | Ponte com o ERP (FIS-09, planejada): o ERP hoje recebe URLs da Focus; com a NotaBig a plataforma é quem serve o arquivo (`09` §6, "alta prioridade da ponte") |
 | Referência   | OpenAPI da NotaBig (cópia de referência em `docs/fiscal-v2/notabig-openapi-referencia.yml` da `feat/plataforma`): `GET /nfe/{ref}/xml`, `/danfe`, `/nfe/{ref}/cancelamento/xml`, `/nfe/{ref}/carta-correcao/{sequencia}/xml` e `/pdf`, cabeçalho `Accept`; plano [`09`](../../../docs/fiscal-v2/09-plano-primeira-entrega-notabig.md) §6; [`10`](../../../docs/fiscal-v2/10-pendencias-e-divergencias-notabig.md) §1.2 (P12); regras [`api-contract`](../../rules/api-contract.md) e [`backend-architecture`](../../rules/backend-architecture.md) |
 
@@ -44,7 +44,7 @@ Servir ao admin, pelo `/v2`, o **XML autorizado** da NF-e (procNFe), o **DANFE**
 | `modulos/fiscal/aplicacao/baixar-arquivo.ts` | criar | Caso de uso único, com a tradução de erros por tipo de arquivo (§6.4) | A (B acrescenta os tipos) |
 | `modulos/fiscal/dominio/arquivo.ts` | criar | Tipos de arquivo, limite de tamanho, nome de arquivo seguro e conferência do formato (§6.1) | A |
 | `modulos/fiscal/dominio/erros.ts` | alterar | Códigos da §4.3 | A e B |
-| `modulos/fiscal/infra/notabig/cliente-http.ts` | alterar | Método `baixar` e `statusDevolvidos` (§6.2). Se a [FIS-05](./SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) vier antes, o `statusDevolvidos` já existe | A |
+| `modulos/fiscal/infra/notabig/cliente-http.ts` | alterar | Método `baixar` e `statusDevolvidos` (§6.2). Se a [FIS-05](./completed/SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) vier antes, o `statusDevolvidos` já existe | A |
 | `modulos/fiscal/infra/notabig/arquivos-notabig.ts` | criar | Adaptador da porta (§6.5) | A (B acrescenta) |
 | `modulos/fiscal/infra/notabig/mapper-erros.ts` | alterar | Reconhece o 500 do sha256 pelo texto (§6.5) | A |
 | `modulos/fiscal/http/arquivos.controller.ts` | criar | As 5 rotas, respondendo com `@Res()` (§6.6) | A e B |
@@ -251,7 +251,7 @@ async function lerBytesComLimite(resposta: Response, limite: number): Promise<Bu
 7. `nomeSugerido`: lido do cabeçalho `Content-Disposition` da NotaBig (`filename="..."`); `null` se ausente.
 8. Linha de log: a mesma do `enviar`, mais `tamanhoBytes` e `tipoDeConteudo`. **Nunca** os bytes, nem um pedaço deles, nem o nome do arquivo (ele leva a chave de acesso, que identifica a nota).
 
-`statusDevolvidos` é o mesmo campo da [FIS-05](./SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) §6.6 (quem for implementada primeiro cria).
+`statusDevolvidos` é o mesmo campo da [FIS-05](./completed/SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) §6.6 (quem for implementada primeiro cria).
 
 ### 6.3. Porta `ArquivosFiscais` (`aplicacao/portas/arquivos-fiscais.ts`)
 
@@ -416,7 +416,7 @@ Arquivos fiscais são pequenos e o uso é administrativo: a vantagem do streamin
 ## 8. Ajustes em outras specs
 
 - **[FIS-01](./completed/SPEC-01-BASE-FISCAL.md)** — o cliente HTTP ganha o método `baixar` (§6.2). Nota de revisão na FIS-01 §6.4 ao implementar: "respostas binárias pelo `baixar`; o `enviar` continua só JSON".
-- **[FIS-05](./SPEC-05-EVENTOS-DA-NOTA-FISCAL.md)** — divide o `statusDevolvidos` (quem vier primeiro cria).
+- **[FIS-05](./completed/SPEC-05-EVENTOS-DA-NOTA-FISCAL.md)** — divide o `statusDevolvidos` (quem vier primeiro cria).
 - **`testes/apoio/notabig-falsa.ts`** — passa a aceitar `corpo` do tipo `Buffer` (enviado como está, sem `JSON.stringify`) e o `Content-Type` nos `cabecalhos` da resposta falsa. Os testes atuais continuam iguais (objeto vira JSON, texto vai como texto).
 
 ## 9. Critérios de aceite

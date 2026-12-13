@@ -11,7 +11,7 @@ import { z } from 'zod'
 import { ErroDoProvedor } from '../../dominio/erros'
 import type { IdentidadeDoToken } from '../../aplicacao/portas/consulta-do-token'
 import type { CertificadoAtivo } from '../../aplicacao/portas/cofre-de-certificados'
-import type { Conferencia, NotaDoProvedor } from '../../aplicacao/portas/emissor-fiscal'
+import type { Conferencia, EventoDoProvedor, NotaCancelada, NotaCorrigida, NotaDoProvedor } from '../../aplicacao/portas/emissor-fiscal'
 
 // O formato mínimo que esperamos do GET /eu, nos nomes DA NOTABIG.
 // "looseObject" aceita campos novos da NotaBig sem falhar; eles só não chegam à nossa resposta.
@@ -137,4 +137,47 @@ export function lerNota(status: number, corpo: unknown, id: string): NotaDoProve
     chave: n.chave ?? null, serie: n.serie, numero: n.numero, protocolo: n.protocolo ?? null, modelo: n.modelo,
     jaExistia: n.ja_existia ?? null,
   }
+}
+
+// ── Eventos da nota (fiscal FIS-05 §6.6) ─────────────────────────────────────────
+
+// O "Evento" da NotaBig. Todos os campos podem faltar (o OpenAPI não marca nenhum como obrigatório).
+const respostaDoEvento = z.looseObject({
+  // Premissa DV-41: o schema Evento NÃO lista a sequência; lemos "sequencia" se a NotaBig mandar.
+  // Se ela usar outro nome, muda SÓ esta linha (pergunta N12).
+  sequencia: z.number().int().min(1).max(20).optional(),
+  codigo_sefaz: z.string().nullable().optional(),
+  motivo: z.string().nullable().optional(),
+  protocolo: z.string().nullable().optional(),
+})
+
+// Ausente vira null (api-contract §4). A "justificativa" que a NotaBig devolve é ignorada de
+// propósito: o admin acabou de mandá-la e ela pode ter dados de pessoas.
+function lerEvento(evento: z.infer<typeof respostaDoEvento> | undefined): EventoDoProvedor {
+  return {
+    sequencia: evento?.sequencia ?? null,
+    codigoSefaz: evento?.codigo_sefaz ?? null,
+    motivo: evento?.motivo ?? null,
+    protocolo: evento?.protocolo ?? null,
+  }
+}
+
+// O que vem além da Nota em cada resposta de evento.
+const extrasDoCancelamento = z.looseObject({ ja_estava_cancelada: z.boolean().optional(), cancelamento: respostaDoEvento.optional() })
+const extrasDaCarta = z.looseObject({ carta_correcao: respostaDoEvento.optional() })
+
+// 200 do cancelamento: a Nota (campos DA AUTORIZAÇÃO) + ja_estava_cancelada + cancelamento.
+export function lerNotaCancelada(status: number, corpo: unknown, id: string): NotaCancelada {
+  const nota = lerNota(status, corpo, id) // reaproveita a leitura da FIS-04 (lança INCERTO se fora do formato)
+  const extra = extrasDoCancelamento.safeParse(corpo)
+  if (!extra.success) throw respostaForaDoFormato(extra.error, status, id)
+  return { nota, jaEstavaCancelada: extra.data.ja_estava_cancelada ?? false, cancelamento: lerEvento(extra.data.cancelamento) }
+}
+
+// 200 da carta: a Nota + carta_correcao.
+export function lerNotaCorrigida(status: number, corpo: unknown, id: string): NotaCorrigida {
+  const nota = lerNota(status, corpo, id)
+  const extra = extrasDaCarta.safeParse(corpo)
+  if (!extra.success) throw respostaForaDoFormato(extra.error, status, id)
+  return { nota, carta: lerEvento(extra.data.carta_correcao) }
 }

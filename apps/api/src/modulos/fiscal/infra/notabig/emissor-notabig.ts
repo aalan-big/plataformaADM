@@ -1,17 +1,20 @@
 // ============================================================================
 // A porta EmissorFiscal falando com a NotaBig de verdade (fiscal FIS-03 §6.4:
-// conferir; FIS-04 §6.7: emitir e consultar). Nenhum método repete o pedido.
+// conferir; FIS-04 §6.7: emitir e consultar; FIS-05 §6.6: cancelar e corrigir).
+// Nenhum método repete o pedido.
 //
 // O pedido vai INTEIRO (inclusive campos que a plataforma não conhece). No log
 // entram só o CNPJ (mascarado pelo cliente), a ref, o modelo e o ambiente:
 // nunca o corpo, o XML nem os dados do destinatário.
 // ============================================================================
 import type { Contexto } from '../../aplicacao/portas/consulta-do-token'
-import type { Conferencia, EmissorFiscal, NotaDoProvedor, PedidoDeNota } from '../../aplicacao/portas/emissor-fiscal'
+import type {
+  Conferencia, EmissorFiscal, NotaCancelada, NotaCorrigida, NotaDoProvedor, PedidoDeNota,
+} from '../../aplicacao/portas/emissor-fiscal'
 import { ErroDoProvedor } from '../../dominio/erros'
 import type { ClienteHttpNotabig } from './cliente-http'
 import { erroDaNotabig } from './mapper-erros'
-import { lerConferencia, lerNota } from './mapper-resposta'
+import { lerConferencia, lerNota, lerNotaCancelada, lerNotaCorrigida } from './mapper-resposta'
 
 // O que vai no log de toda chamada de nota (sem dado sensível).
 function extrasDaNota(pedido: PedidoDeNota) {
@@ -65,6 +68,51 @@ export class EmissorNotabig implements EmissorFiscal {
     if (resposta.status >= 300) throw erroDaNotabig(resposta, contexto.idDaRequisicao)
     return lerNota(resposta.status, resposta.corpo, contexto.idDaRequisicao)
   }
+
+  // Cancela a nota autorizada (FIS-05 §6.6). Pedir de novo devolve o mesmo cancelamento.
+  async cancelar({ cnpj, ref, justificativa, ...contexto }: Contexto & { cnpj: string; ref: string; justificativa: string }): Promise<NotaCancelada> {
+    const resposta = await this.cliente.enviar({
+      metodo: 'POST',
+      caminho: `/nfe/${encodeURIComponent(ref)}/cancelamento`,
+      rotaParaOLog: '/nfe/{ref}/cancelamento',
+      // O cnpj vai SEMPRE no corpo (D-1): evita o 409 "a ref existe em mais de um CNPJ".
+      // A justificativa vai só aqui, no corpo; nunca no log.
+      corpo: { justificativa, cnpj },
+      ...contexto,
+      extrasDoLog: { cnpj, ref },
+      extrasDaResposta: (status, corpo) => (status === 404 ? { possivelChaveDeTeste: true } : situacaoParaOLog(corpo)),
+      // "Fora do prazo → 501, repassado": uma resposta definitiva que o adaptador quer ler (D-7, D-8).
+      statusDevolvidos: [501],
+    })
+    if (resposta.status >= 300) throw erroDaNotabig(resposta, contexto.idDaRequisicao, { evento: true })
+    // Só o 200 é sucesso; outro 2xx é resposta inesperada.
+    if (resposta.status !== 200) throw new ErroDoProvedor('INCERTO', `status ${resposta.status} inesperado no cancelamento`, resposta.status, [], {}, contexto.idDaRequisicao)
+    return lerNotaCancelada(resposta.status, resposta.corpo, contexto.idDaRequisicao)
+  }
+
+  // Carta de correção (só NF-e). A NotaBig NÃO é idempotente aqui: cada pedido aceito gasta uma sequência.
+  async corrigir({ cnpj, ref, correcao, ...contexto }: Contexto & { cnpj: string; ref: string; correcao: string }): Promise<NotaCorrigida> {
+    const resposta = await this.cliente.enviar({
+      metodo: 'POST',
+      caminho: `/nfe/${encodeURIComponent(ref)}/carta-correcao`,
+      rotaParaOLog: '/nfe/{ref}/carta-correcao',
+      corpo: { correcao, cnpj }, // a correção vai só no corpo; nunca no log
+      ...contexto,
+      extrasDoLog: { cnpj, ref },
+      // No log: a situação e, se vier, a sequência da carta (número, sem texto).
+      extrasDaResposta: (status, corpo) => (status === 404 ? { possivelChaveDeTeste: true } : { ...situacaoParaOLog(corpo), ...sequenciaParaOLog(corpo) }),
+    })
+    if (resposta.status >= 300) throw erroDaNotabig(resposta, contexto.idDaRequisicao, { evento: true })
+    if (resposta.status !== 200) throw new ErroDoProvedor('INCERTO', `status ${resposta.status} inesperado na carta de correção`, resposta.status, [], {}, contexto.idDaRequisicao)
+    return lerNotaCorrigida(resposta.status, resposta.corpo, contexto.idDaRequisicao)
+  }
+}
+
+// Do corpo da carta, só a sequência vai para o log (quando é um número).
+function sequenciaParaOLog(corpo: unknown): Record<string, unknown> {
+  const carta = typeof corpo === 'object' && corpo !== null ? (corpo as Record<string, unknown>).carta_correcao : undefined
+  const sequencia = typeof carta === 'object' && carta !== null ? (carta as Record<string, unknown>).sequencia : undefined
+  return typeof sequencia === 'number' ? { sequencia } : {}
 }
 
 // Do corpo da resposta, só a situação vai para o log (nunca a nota).

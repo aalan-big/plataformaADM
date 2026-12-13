@@ -11,10 +11,11 @@ import { RegistroDeRequisicaoMiddleware } from '../../../plataforma/logs/registr
 import { conferirRotasNoBoot } from '../../../plataforma/seguranca/conferir-rotas-no-boot'
 import { SegurancaModule } from '../../../plataforma/seguranca/seguranca.module'
 import { SEGREDO_DO_ADMIN, configuracaoDeTeste, tokenDoAdmin, tokenDoErp } from '../../../plataforma/seguranca/testes/apoio'
-import { FiscalModule, REGISTRO_DE_NOTAS, RELOGIO } from '../fiscal.module'
+import { FiscalModule, REGISTRO_DE_EVENTOS, REGISTRO_DE_NOTAS, RELOGIO } from '../fiscal.module'
 import { logCapturado } from './apoio/log-capturado'
 import { subirNotabigFalsa, type NotabigFalsa } from './apoio/notabig-falsa'
 import { RelogioParado } from './em-memoria/portas-em-memoria'
+import { RegistroDeEventosEmMemoria } from './em-memoria/registro-de-eventos-em-memoria'
 import { RegistroDeNotasEmMemoria } from './em-memoria/registro-de-notas-em-memoria'
 
 // O registro das notas em memória (no lugar do banco), dividido por todos os apps de teste.
@@ -49,6 +50,8 @@ async function subirApp(configFiscal: Record<string, unknown>) {
     .overrideProvider(RELOGIO).useValue(new RelogioParado(new Date('2026-12-12T12:00:00Z')))
     // Sem banco: o registro das notas (fiscal.nota) fica em memória.
     .overrideProvider(REGISTRO_DE_NOTAS).useValue(registroDasRotas)
+    // FIS-05: o registro dos eventos também fica em memória (as rotas de eventos têm o próprio teste).
+    .overrideProvider(REGISTRO_DE_EVENTOS).useValue(new RegistroDeEventosEmMemoria())
     .compile()
   const app: INestApplication = modulo.createNestApplication({ logger: false })
   await app.init()

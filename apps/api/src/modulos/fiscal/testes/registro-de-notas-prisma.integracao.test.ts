@@ -21,7 +21,10 @@ beforeAll(() => {
 })
 afterAll(async () => { await prisma.onModuleDestroy() })
 // Cada teste começa com a tabela do módulo vazia (só fiscal.nota, nunca o public).
-beforeEach(async () => { await prisma.nota.deleteMany({}) })
+beforeEach(async () => {
+  await prisma.eventoDaNota.deleteMany({}) // FIS-05: os eventos apontam para a nota (RESTRICT): saem primeiro
+  await prisma.nota.deleteMany({})
+})
 
 const novo = (mudar: Record<string, unknown> = {}) => ({
   cnpjEmitente: '11222333000181', modelo: 55, ambiente: 2, ref: 'teste-0001', serie: 1, numero: 1, idDaRequisicao: ID, ...mudar,
@@ -68,10 +71,11 @@ describe('RegistroDeNotasPrisma', () => {
     expect(tabelas).toEqual([{ esquema: 'api_migracoes', tabela: '_prisma_migrations' }, { esquema: 'fiscal', tabela: 'nota' }])
     const valores = await prisma.$queryRaw<{ valor: string }[]>`
       SELECT e.enumlabel AS valor FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
-      JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'fiscal' ORDER BY e.enumsortorder`
+      JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'fiscal' AND t.typname = 'SituacaoDaNota' ORDER BY e.enumsortorder`
     expect(valores.map(v => v.valor)).toEqual(['ENVIANDO', 'PROCESSANDO', 'AUTORIZADA', 'REJEITADA', 'DENEGADA', 'CANCELADA', 'RECUSADA'])
     const indices = await prisma.$queryRaw<{ nome: string }[]>`SELECT indexname AS nome FROM pg_indexes WHERE schemaname = 'fiscal' ORDER BY 1`
-    expect(indices.map(i => i.nome)).toEqual(['nota_cnpj_ref_unica', 'nota_pkey'])
+    // Só os índices de fiscal.nota (a FIS-05 criou os de evento_da_nota no mesmo schema).
+    expect(indices.map(i => i.nome).filter(nome => nome.startsWith('nota_'))).toEqual(['nota_cnpj_ref_unica', 'nota_pkey'])
   })
 })
 

@@ -15,8 +15,9 @@ import { RegistroDeRequisicaoMiddleware } from '../../../../plataforma/logs/regi
 import { conferirRotasNoBoot } from '../../../../plataforma/seguranca/conferir-rotas-no-boot'
 import { SegurancaModule } from '../../../../plataforma/seguranca/seguranca.module'
 import { configuracaoDeTeste, tokenDoAdmin } from '../../../../plataforma/seguranca/testes/apoio'
-import { FiscalModule, REGISTRO_DE_NOTAS, RELOGIO } from '../../fiscal.module'
+import { FiscalModule, REGISTRO_DE_EVENTOS, REGISTRO_DE_NOTAS, RELOGIO } from '../../fiscal.module'
 import { RelogioParado } from '../em-memoria/portas-em-memoria'
+import { RegistroDeEventosEmMemoria } from '../em-memoria/registro-de-eventos-em-memoria'
 import { RegistroDeNotasEmMemoria } from '../em-memoria/registro-de-notas-em-memoria'
 import { logCapturado } from './log-capturado'
 
@@ -30,7 +31,7 @@ export type Troca = [symbol, unknown]
 // As portas que usam o banco ganham, por padrão, uma versão em memória (os testes de rota rodam
 // sem PostgreSQL). Uma troca pedida pelo teste para o MESMO token vence a padrão.
 function trocasPadrao(): Troca[] {
-  return [[REGISTRO_DE_NOTAS, new RegistroDeNotasEmMemoria()]]
+  return [[REGISTRO_DE_NOTAS, new RegistroDeNotasEmMemoria()], [REGISTRO_DE_EVENTOS, new RegistroDeEventosEmMemoria()]]
 }
 
 export async function subirAppDoFiscal(opcoes: { config?: Record<string, unknown>; trocas?: Troca[] } = {}) {

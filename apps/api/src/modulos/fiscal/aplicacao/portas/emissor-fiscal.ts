@@ -1,6 +1,7 @@
 // ============================================================================
 // Porta: o emissor fiscal (fiscal FIS-03 §6.2: conferir; FIS-04 §6.3: emitir e
-// consultar). É a ÚNICA porta de saída para a NotaBig na emissão.
+// consultar; FIS-05 §6.3: cancelar e corrigir). É a ÚNICA porta de saída para a
+// NotaBig na emissão e nos eventos da nota.
 // ============================================================================
 import type { Ambiente } from '../../dominio/ambiente'
 import type { Modelo } from '../../dominio/tipo-documento'
@@ -46,6 +47,21 @@ export type NotaDoProvedor = {
   jaExistia: boolean | null // só a emissão traz; é informação, não decide nada nosso
 }
 
+// ── Eventos da nota (FIS-05 §6.3) ──
+
+// O evento como a NotaBig descreve, nos NOSSOS nomes (a infra traduz).
+export type EventoDoProvedor = {
+  sequencia: number | null //   só na carta, e só se a NotaBig mandar (DV-41)
+  codigoSefaz: string | null
+  motivo: string | null
+  protocolo: string | null //   protocolo do EVENTO (não o da autorização)
+}
+
+// 200 do cancelamento: a nota (com codigoSefaz/motivo/protocolo DA AUTORIZAÇÃO) + o evento.
+export type NotaCancelada = { nota: NotaDoProvedor; jaEstavaCancelada: boolean; cancelamento: EventoDoProvedor }
+// 200 da carta: a nota + a carta.
+export type NotaCorrigida = { nota: NotaDoProvedor; carta: EventoDoProvedor }
+
 export interface EmissorFiscal {
   // Não grava, não reserva número, não vai à Sefaz. Lança ErroDoProvedor se a NotaBig recusar.
   conferir(pedido: Contexto & { pedido: PedidoDeNota }): Promise<Conferencia>
@@ -55,4 +71,8 @@ export interface EmissorFiscal {
   // Consulta como a nota está (a NotaBig não fala com a Sefaz aqui). O cnpj é obrigatório:
   // evita o 409 "a ref existe em mais de um CNPJ".
   consultar(pedido: Contexto & { cnpj: string; ref: string }): Promise<NotaDoProvedor>
+  // Os dois MANDAM SEMPRE o cnpj no corpo (FIS-05 D-1). Lançam ErroDoProvedor quando a NotaBig
+  // não devolve 200. O texto (justificativa ou correção) vai SÓ no corpo do pedido: nunca no log.
+  cancelar(pedido: Contexto & { cnpj: string; ref: string; justificativa: string }): Promise<NotaCancelada>
+  corrigir(pedido: Contexto & { cnpj: string; ref: string; correcao: string }): Promise<NotaCorrigida>
 }

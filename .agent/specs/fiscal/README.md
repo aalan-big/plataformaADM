@@ -20,8 +20,8 @@ Primeira entrega fiscal no sistema novo, pela **NotaBig**: certificado A1, confe
 | FIS-02 | [`SPEC-02-CERTIFICADO-FISCAL.md`](./completed/SPEC-02-CERTIFICADO-FISCAL.md) | Sistema novo | Concluída (2026-12-12) | Enviar e conferir o certificado A1 (Spec B) |
 | FIS-03 | [`SPEC-03-CONFERENCIA-FISCAL.md`](./completed/SPEC-03-CONFERENCIA-FISCAL.md) | Sistema novo | Concluída (2026-12-12) | Conferir a nota sem emitir; formato do pedido; porta `EmissorFiscal` (Spec C) |
 | FIS-04 | [`SPEC-04-EMISSAO-CONSULTA-FISCAL.md`](./completed/SPEC-04-EMISSAO-CONSULTA-FISCAL.md) | Sistema novo (+ migração) | Concluída (2026-12-12) | Emitir e consultar NF-e; tabela `fiscal.nota`; situações e `confirmar-nota` (Spec D) |
-| FIS-05 | [`SPEC-05-EVENTOS-DA-NOTA-FISCAL.md`](./SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) | Sistema novo (+ migração) | Backlog | Cancelamento e carta de correção; tabela `fiscal.evento_da_nota`; 501 da Sefaz traduzido para 409 próprio |
-| FIS-06 | [`SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md`](./SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) | Sistema novo (sem migração) | Backlog | XML e DANFE da nota (parte A, independente) e arquivos dos eventos (parte B); proxy autenticado com buffer limitado |
+| FIS-05 | [`SPEC-05-EVENTOS-DA-NOTA-FISCAL.md`](./completed/SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) | Sistema novo (+ migração) | Concluída (2026-12-13) | Cancelamento e carta de correção; tabela `fiscal.evento_da_nota`; 501 da Sefaz traduzido para 409 próprio |
+| FIS-06 | [`SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md`](./SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) | Sistema novo (sem migração) | Em andamento (parte A pronta em 2026-12-13) | XML e DANFE da nota (parte A, independente) e arquivos dos eventos (parte B); proxy autenticado com buffer limitado |
 | FIS-07 | [`SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md`](./SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md) | Sistema novo (+ migração, + 2 variáveis de ambiente) | Backlog | (a) contador atômico e `numero` opcional (**premissa U2 pendente**); (b) inutilização; (c) tarefa que reconcilia notas `ENVIANDO`/`PROCESSANDO` |
 
 ### 1.1. Planejadas, ainda não escritas
@@ -140,7 +140,7 @@ O `statusDevolvidos` do cliente HTTP é dividido entre a FIS-05 e a FIS-06: quem
 | `modulos/fiscal/http/esquemas.ts` | 01, 02, 03, 04 |
 | `modulos/fiscal/testes/` | a seção 10 de cada spec |
 | `apps/api/prisma/schema.prisma` e `migrations/` (segunda série) | 05 (`EventoDaNota`), 07 (`Numeracao`, `Inutilizacao`, índices de `Nota`) |
-| `modulos/fiscal/dominio/evento.ts` | 05 |
+| `modulos/fiscal/dominio/evento.ts`, `aplicacao/hash-do-texto.ts`, `aplicacao/resultado-do-evento.ts` | 05 |
 | `modulos/fiscal/dominio/arquivo.ts` | 06 |
 | `modulos/fiscal/dominio/numeracao.ts`, `inutilizacao.ts` | 07 |
 | `modulos/fiscal/aplicacao/cancelar-nota.ts`, `corrigir-nota.ts`, `portas/registro-de-eventos.ts` | 05 |
@@ -152,7 +152,7 @@ O `statusDevolvidos` do cliente HTTP é dividido entre a FIS-05 e a FIS-06: quem
 | `modulos/fiscal/infra/prisma/registro-de-eventos-prisma.ts` | 05 |
 | `modulos/fiscal/infra/prisma/numeracao-prisma.ts`, `registro-de-inutilizacoes-prisma.ts`, `infra/tarefas-agendadas.ts` | 07 |
 | `modulos/fiscal/http/eventos.controller.ts` | 05 |
-| `modulos/fiscal/http/arquivos.controller.ts`, `enviar-arquivo.ts` | 06 |
+| `modulos/fiscal/http/arquivos.controller.ts`, `enviar-arquivo.ts`, `respostas-de-erro.ts` | 06 (o `respostas-de-erro.ts` é usado também pelas rotas da 05 e da 07) |
 | `modulos/fiscal/http/numeracao.controller.ts`, `inutilizacao.controller.ts` | 07 |
 | `apps/api/src/plataforma/config/configuracao.ts` (`FISCAL_RECONCILIACAO_*`) | 07 |
 
@@ -166,9 +166,9 @@ O `statusDevolvidos` do cliente HTTP é dividido entre a FIS-05 e a FIS-06: quem
 | `POST /v2/fiscal/nfe/conferir` | Painel/teste · admin | `POST /nfe/conferir` (`nfe:emitir`) | 03 §4.1 |
 | `POST /v2/fiscal/nfe` | Painel/teste · admin | `POST /nfe` (`nfe:emitir`) | 04 §4.1 |
 | `GET /v2/fiscal/nfe/{ref}?cnpj=` | Painel/teste · admin | `GET /nfe/{ref}` (`nfe:consultar`) | 04 §4.2 |
-| `POST /v2/fiscal/nfe/{ref}/cancelamento` | Painel/teste · admin | `POST /nfe/{ref}/cancelamento` (`nfe:cancelar`) | 05 §4.1 (Backlog) |
-| `POST /v2/fiscal/nfe/{ref}/carta-correcao` | Painel/teste · admin | `POST /nfe/{ref}/carta-correcao` (`nfe:corrigir`) | 05 §4.2 (Backlog) |
-| `GET /v2/fiscal/nfe/{ref}/xml?cnpj=`, `/danfe?cnpj=` | Painel/teste · admin | `GET /nfe/{ref}/xml`, `/danfe` (`nfe:consultar`) | 06 §4.1, parte A (Backlog) |
+| `POST /v2/fiscal/nfe/{ref}/cancelamento` | Painel/teste · admin | `POST /nfe/{ref}/cancelamento` (`nfe:cancelar`) | 05 §4.1 |
+| `POST /v2/fiscal/nfe/{ref}/carta-correcao` | Painel/teste · admin | `POST /nfe/{ref}/carta-correcao` (`nfe:corrigir`) | 05 §4.2 |
+| `GET /v2/fiscal/nfe/{ref}/xml?cnpj=`, `/danfe?cnpj=` | Painel/teste · admin | `GET /nfe/{ref}/xml`, `/danfe` (`nfe:consultar`) | 06 §4.1, parte A |
 | `GET /v2/fiscal/nfe/{ref}/cancelamento/xml?cnpj=`, `/carta-correcao/{sequencia}/xml?cnpj=`, `/pdf?cnpj=` | Painel/teste · admin | as mesmas da NotaBig (`nfe:consultar`) | 06 §4.1, parte B (Backlog) |
 | `GET /v2/fiscal/numeracao/{cnpj}?ambiente=&modelo=&serie=`, `PUT /v2/fiscal/numeracao/{cnpj}` | Painel/teste · admin | nenhuma (local) | 07 §4.2–§4.3 (Backlog) |
 | `POST /v2/fiscal/nfe/inutilizacao` | Painel/teste · admin | `POST /nfe/inutilizacao` (`nfe:inutilizar`) | 07 §4.4 (Backlog) |

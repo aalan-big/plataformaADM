@@ -2,12 +2,34 @@
 
 > Acumulado, mais recente no topo. Uma entrada por spec concluída (ou por mudança de comportamento na trilha leve). Skill `doc` §7.2.
 
+## 2026-12-13 — FIS-05 Eventos da nota (cancelamento e carta de correção) e FIS-06 parte A (XML e DANFE)
+
+**Módulos afetados:** fiscal (e uma migração do `apps/api`; `apps/api/vitest.config.ts` só na configuração de teste)
+**Onde:** apps/api
+
+### Adicionado
+- `POST /v2/fiscal/nfe/{ref}/cancelamento` (só admin): cancela a NF-e autorizada pela NotaBig. **200** (ação sobre a nota que já existe, D-6) com a nota (campos **da autorização**), `jaEstavaCancelada` e `cancelamento` (código, motivo e protocolo **do evento**); `registro` e `evento` com `FISCAL_ANEXAR_REGISTRO=true`. A nota passa a `CANCELADA` no nosso registro.
+- `POST /v2/fiscal/nfe/{ref}/carta-correcao` (só admin): carta de correção (só NF-e). **200** com `cartaDeCorrecao` (`sequencia` quando a NotaBig informa, DV-41). Repetir com o **mesmo** texto uma carta que ficou sem resposta é reenvio; texto diferente nesse caso → 409 `CARTA_ANTERIOR_SEM_RESPOSTA` (D-4).
+- Tabela `fiscal.evento_da_nota` (migração `20261213181254_fiscal_evento_da_nota`): um cancelamento por nota e uma linha por carta, "registrar antes, confirmar depois". Guarda **só o sha256** da justificativa/correção, nunca o texto (D-3).
+- Códigos novos: `PRAZO_DE_CANCELAMENTO_ENCERRADO` (409; o 501 da Sefaz e o HTTP 501 da NotaBig — a plataforma nunca responde 501), `CANCELAMENTO_RECUSADO_PELA_SEFAZ` (422), `CARTA_RECUSADA_PELA_SEFAZ` (422), `CARTA_NAO_PERMITIDA_NO_CUPOM` (409), `LIMITE_DE_CARTAS_ATINGIDO` (409), `CARTA_ANTERIOR_SEM_RESPOSTA` (409), `NOTA_NAO_AUTORIZADA` (409), `EVENTO_RECUSADO_PELA_NOTABIG` (422), `EVENTO_EM_PROCESSAMENTO` (409). Tabela única `REJEICOES_DE_EVENTO` em `dominio/erros.ts` (501 e 784).
+- `GET /v2/fiscal/nfe/{ref}/xml?cnpj=` e `/danfe?cnpj=` (FIS-06 parte A, só admin): a plataforma pede o arquivo à NotaBig com o token dela e devolve **os bytes sem alteração**, sem envelope `{ data }` (`@Res()` no módulo, D-3), com `Content-Type` fixo por rota, `Content-Disposition` (nome seguro), `Cache-Control: no-store` e `nosniff`. Limite de 10 MB (D-4). Códigos novos: `NOTA_SEM_ARQUIVO_AUTORIZADO` (409), `NOTABIG_ARQUIVO_CORROMPIDO` (503, o 500 do sha256), e — para a parte B — `CANCELAMENTO_NAO_ENCONTRADO`, `CARTA_NAO_ENCONTRADA` (404) e `EVENTO_SEM_COMPROVANTE` (409).
+
+### Alterado
+- Cliente HTTP da NotaBig: `statusDevolvidos` (5xx que a rota sabe ler: `[501]` no cancelamento, `[500]` nos arquivos) e método `baixar` (bytes, limite, Accept por rota). Sem a lista, um 5xx continua `INCERTO` (nada mudou nas rotas antigas). Notas de revisão na FIS-01 (Revisão 5) e na FIS-04 (Revisão 4: `CANCELADA` nasce também do cancelamento).
+- OpenAPI: 4 rotas novas, com os erros documentados (401, 404, 409, 422, 429, 503 e o 403 do guard). As rotas antigas não mudaram (o `openapi.json` só ganhou linhas).
+- Testes de integração rodam **um arquivo por vez** (`fileParallelism: false` no projeto `integracao`): os arquivos do fiscal dividem o mesmo banco descartável.
+
+### Verificação (sem rede; NotaBig falsa e portas em memória)
+- Unidade, contrato e rotas: integridade binária por sha256 (300 KB com os 256 valores de byte), corte do envio acima de 10 MB (com e sem `Content-Length`), tempo esgotado no meio do arquivo, 501 nos dois formatos, varredura do log (sem justificativa, correção, bytes, nome de arquivo, token, chave de teste ou CNPJ inteiro).
+- Integração (PostgreSQL local descartável): repositório dos eventos, FK `RESTRICT`, corrida de dois cancelamentos simultâneos com barreira (uma linha, uma chamada).
+- **Não verificado:** teste real em homologação (do usuário). A parte A da FIS-06 já dá para testar (o token tem `nfe:consultar`); a FIS-05 depende da **N3** (`nfe:cancelar` e `nfe:corrigir`). Cancelamento e carta em homologação são **irreversíveis** para aquela nota.
+
 ## 2026-12-13 — Segunda série planejada (FIS-05 a FIS-07, só documentos)
 
 **Módulos afetados:** fiscal (só `.agent/`)
 **Onde:** docs
 
-- Escritas, em **Backlog**, a partir do OpenAPI oficial da NotaBig (cópia de referência com dados fictícios na `feat/plataforma`): [FIS-05](../../specs/fiscal/SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) (cancelamento e carta de correção, tabela `fiscal.evento_da_nota`), [FIS-06](../../specs/fiscal/SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) (XML e PDF por proxy autenticado, sem tabela) e [FIS-07](../../specs/fiscal/SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md) (contador de números, inutilização e tarefa de reconciliação).
+- Escritas, em **Backlog**, a partir do OpenAPI oficial da NotaBig (cópia de referência com dados fictícios na `feat/plataforma`): [FIS-05](../../specs/fiscal/completed/SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) (cancelamento e carta de correção, tabela `fiscal.evento_da_nota`), [FIS-06](../../specs/fiscal/SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) (XML e PDF por proxy autenticado, sem tabela) e [FIS-07](../../specs/fiscal/SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md) (contador de números, inutilização e tarefa de reconciliação).
 - **Nenhum código, migração ou teste** foi criado; nenhum comportamento mudou. As migrações estão só descritas.
 - A FIS-07 adota "a plataforma aloca o número" como **premissa pendente** da decisão U2 do usuário (DV-47).
 - Divergências novas DV-40 a DV-54 no [README das specs](../../specs/fiscal/README.md#7-divergências-e-lacunas-encontradas); perguntas novas à NotaBig N11 a N18 (§12 de cada spec). Nenhuma spec concluída foi editada: as contradições com a FIS-04 (U2, mensagem do A2, `ConfirmarNota`) estão listadas como notas de revisão a aplicar na implementação (FIS-07 §8, DV-48).

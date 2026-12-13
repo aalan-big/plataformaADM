@@ -152,7 +152,8 @@ describe('ArquivosNotabig (contrato com a NotaBig)', () => {
     const { arquivos } = montar()
     const casos: [number, string][] = [[404, 'NAO_ENCONTRADO'], [409, 'EM_ANDAMENTO'], [401, 'CREDENCIAL_RECUSADA'], [403, 'CREDENCIAL_RECUSADA'], [429, 'LIMITE_EXCEDIDO']]
     for (const [status, desfecho] of casos) {
-      falsa.responder = () => ({ status, corpo: { message: 'x' }, cabecalhos: status === 429 ? { 'Retry-After': '30' } : {} })
+      const cabecalhos: Record<string, string> = status === 429 ? { 'Retry-After': '30' } : {}
+      falsa.responder = () => ({ status, corpo: { message: 'x' }, cabecalhos })
       const erro = await erroDe(baixar(arquivos, { tipo: 'XML_DA_NOTA' }))
       expect([erro.desfecho, erro.statusHttp], String(status)).toEqual([desfecho, status])
       if (status === 429) expect(erro.segundosParaEsperar).toBe(30)

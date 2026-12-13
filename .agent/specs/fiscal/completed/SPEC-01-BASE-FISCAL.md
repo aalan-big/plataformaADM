@@ -17,6 +17,8 @@
 
 > **Revisão 4 (2026-12-13) — DV-35 resolvida (ajuste A3, decisão do usuário):** o guard de admin do `/v2` passou a exigir `role === 'ADMIN'` (o `role` do token é o `tipoUsuario` do usuário no login do legado). Token válido sem esse papel → **403 `SEM_PERMISSAO`** (formato padrão, `tipo` `PROIBIDO`); token ausente ou inválido continua **401 `NAO_AUTENTICADO`**. O **critério 14 passa a "verificado"** (`rotas-v2.test.ts` do fiscal e `guarda-de-rotas.test.ts`), e a nota da Revisão 3 sobre o 403 "não verificado" deixa de valer. A mudança está em `plataforma/seguranca/guarda-de-rotas.ts` (PLAT-04, que deixou `@Roles` de fora; ver a nota de revisão na PLAT-04) e vale para as 6 rotas do fiscal, as 3 do backup no `/v2` e as 3 rotas antigas do backup do `legado-erp` (lista no `CHANGELOG.md`). O OpenAPI ganhou a resposta 403.
 
+> **Revisão 5 (2026-12-13) — cliente HTTP da segunda série (FIS-05 §6.6 e FIS-06 §6.2):** o `PedidoParaANotabig` ganhou `statusDevolvidos` (lista de 5xx que a rota sabe ler, ex.: `[501]` no cancelamento e `[500]` nos arquivos): esses voltam ao adaptador como resposta comum (corpo JSON lido, log em `warn`, desfecho `RECUSADO`); os outros 5xx continuam `INCERTO`, e sem a lista nada muda (teste `cliente-http.test.ts` 9 e 10). Respostas **binárias** (XML e PDF) vêm pelo método novo `baixar` (Accept por rota, bytes com limite de tamanho, log com `tamanhoBytes` e sem bytes nem nome de arquivo); o `enviar` continua só JSON.
+
 > **Revisão 3 (2026-12-12) — ajustes da implementação (nenhum muda o escopo; registrados aqui em vez de edição silenciosa):**
 > - **Ordem:** implementada inteira de uma vez (passos 1 a 5 da §6.0), na ordem alternativa do roteiro (Revisão 1 do [ROTEIRO](../ROTEIRO-IMPLEMENTACAO.md)).
 > - **DV-35 — critério 14 (403 para quem não é admin):** o guard de admin do `/v2` só confere o token HS256 do painel; ele **não** confere papel (`role`): a PLAT-04 deixou `@Roles` fora do escopo. Qualquer token válido do painel passa nas rotas `@RotaDoAdmin()` (as do backup também). Mudar isso é alteração em `plataforma/seguranca`, fora desta spec: **não foi feita** e fica como decisão do usuário. O teste de rota confere os 401 (sem token, token de outro segredo, token do ERP); o 403 ficou **não verificado**.
@@ -371,6 +373,8 @@ export function traduzirErroDoProvedor(erro: ErroDoProvedor, como: ComoTraduzir)
 ```
 
 ### 6.4. Cliente HTTP (`infra/notabig/cliente-http.ts`)
+
+> _Revisão 5 (2026-12-13): 5xx listados em `statusDevolvidos` voltam ao adaptador (FIS-05); respostas binárias pelo `baixar`, o `enviar` continua só JSON (FIS-06)._
 
 Único lugar que monta pedidos HTTP para a NotaBig. Usa o `fetch` que já vem no Node 22 (**sem dependência nova**).
 

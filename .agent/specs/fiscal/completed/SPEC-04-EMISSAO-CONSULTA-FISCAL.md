@@ -29,6 +29,8 @@
 > - **Não admin 403:** DV-35 (FIS-01 Revisão 3); resolvida em 2026-12-13 (FIS-01 Revisão 4): 403 `SEM_PERMISSAO` verificado.
 > - **Fora da lista:** `dominio/cnpj.ts` e `infra/notabig/cliente-http.ts` (a mudança do `mascararCnpj`), `infra/notabig/cofre-notabig.ts` não mudou.
 
+> **Revisão 4 (2026-12-13) — cancelamento da FIS-05:** a situação `CANCELADA` passa a nascer também do cancelamento da [FIS-05](./SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) (`ConfirmarNota.aplicar` com a nota devolvida pela NotaBig; `AUTORIZADA → CANCELADA` já era permitido pela §6.1). O comentário do enum no `schema.prisma` passou a citar a FIS-05. A tabela `fiscal.nota` ganhou só o lado "muitos" da relação com `fiscal.evento_da_nota` (sem coluna nova). Nenhum comportamento da emissão nem da consulta mudou.
+
 ## 1. Objetivo
 
 Emitir a NF-e (modelo 55) pela NotaBig e consultá-la, guardando **o nosso registro** da nota (situação e identificadores) no schema `fiscal`. O coração é a decisão E2, **"registrar antes, confirmar depois"**: gravamos `ENVIANDO` **antes** de chamar a NotaBig; se a resposta se perder, o registro mostra que a nota pode existir lá e o reenvio com a **mesma `ref`** é seguro (a NotaBig é idempotente por `ref`).

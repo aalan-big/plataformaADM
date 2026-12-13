@@ -12,17 +12,21 @@ import type { Logger } from 'pino'
 import { CONFIGURACAO, type Configuracao } from '../../plataforma/config/configuracao'
 import { LOGGER } from '../../plataforma/logs/logger'
 import { BaixarArquivo } from './aplicacao/baixar-arquivo'
+import { CancelarNota } from './aplicacao/cancelar-nota'
 import { CadastrarCertificado } from './aplicacao/certificado/cadastrar-certificado'
 import { ConferirCertificado } from './aplicacao/certificado/conferir-certificado'
 import { ConferirNota } from './aplicacao/conferir-nota'
 import { ConfirmarNota } from './aplicacao/confirmar-nota'
 import { ConsultarNota } from './aplicacao/consultar-nota'
 import { ConsultarToken } from './aplicacao/consultar-token'
+import { CorrigirNota } from './aplicacao/corrigir-nota'
 import { EmitirNota } from './aplicacao/emitir-nota'
 import type { OpcoesDoFiscal } from './aplicacao/opcoes-do-fiscal'
+import { ResultadoDoEvento } from './aplicacao/resultado-do-evento'
 import { ArquivosController } from './http/arquivos.controller'
 import { CertificadosController } from './http/certificados.controller'
 import { EuController } from './http/eu.controller'
+import { EventosController } from './http/eventos.controller'
 import { NfeController } from './http/nfe.controller'
 import { DiarioPino } from './infra/diario-pino'
 import { ArquivosNotabig } from './infra/notabig/arquivos-notabig'
@@ -30,6 +34,7 @@ import { ClienteHttpNotabig } from './infra/notabig/cliente-http'
 import { CofreNotabig } from './infra/notabig/cofre-notabig'
 import { EmissorNotabig } from './infra/notabig/emissor-notabig'
 import { TokenNotabig } from './infra/notabig/token-notabig'
+import { RegistroDeEventosPrisma } from './infra/prisma/registro-de-eventos-prisma'
 import { RegistroDeNotasPrisma } from './infra/prisma/registro-de-notas-prisma'
 import { RelogioDoSistema } from './infra/relogio-do-sistema'
 
@@ -43,6 +48,7 @@ export const COFRE_DE_CERTIFICADOS = Symbol('CofreDeCertificados')
 export const REGISTRO_DE_NOTAS = Symbol('RegistroDeNotas')
 export const DIARIO = Symbol('DiarioDoFiscal')
 export const ARQUIVOS_FISCAIS = Symbol('ArquivosFiscais') // FIS-06: XML e PDF da nota
+export const REGISTRO_DE_EVENTOS = Symbol('RegistroDeEventos') // FIS-05: cancelamento e cartas
 
 // Atalho: "para criar <Classe>, chame new Classe(...) com estas dependências, nesta ordem".
 function casoDeUso<T>(Classe: new (...args: never[]) => T, dependencias: (symbol | Function)[]): Provider {
@@ -77,6 +83,8 @@ const portas: Provider[] = [
   // O nosso registro das notas, na tabela fiscal.nota (Prisma, pelo cliente da plataforma).
   // "useClass": o Nest cria o RegistroDeNotasPrisma e injeta nele o ClienteDoPrisma do BancoModule (global).
   { provide: REGISTRO_DE_NOTAS, useClass: RegistroDeNotasPrisma },
+  // O nosso registro dos eventos (cancelamento e cartas), na tabela fiscal.evento_da_nota (FIS-05).
+  { provide: REGISTRO_DE_EVENTOS, useClass: RegistroDeEventosPrisma },
   // O diário dos casos de uso escreve no log da API (pino).
   { provide: DIARIO, useFactory: (logger: Logger) => new DiarioPino(logger), inject: [LOGGER] },
 ]
@@ -91,10 +99,14 @@ const casosDeUso: Provider[] = [
   casoDeUso(EmitirNota, [EMISSOR_FISCAL, REGISTRO_DE_NOTAS, ConfirmarNota, OPCOES_DO_FISCAL]),
   casoDeUso(ConsultarNota, [EMISSOR_FISCAL, REGISTRO_DE_NOTAS, ConfirmarNota, OPCOES_DO_FISCAL]),
   casoDeUso(BaixarArquivo, [ARQUIVOS_FISCAIS, OPCOES_DO_FISCAL]),
+  // Eventos da nota (FIS-05): a peça comum que aplica o resultado ao registro do evento + os dois casos de uso.
+  casoDeUso(ResultadoDoEvento, [REGISTRO_DE_EVENTOS, DIARIO]),
+  casoDeUso(CancelarNota, [EMISSOR_FISCAL, REGISTRO_DE_NOTAS, REGISTRO_DE_EVENTOS, ConfirmarNota, ResultadoDoEvento, OPCOES_DO_FISCAL]),
+  casoDeUso(CorrigirNota, [EMISSOR_FISCAL, REGISTRO_DE_NOTAS, REGISTRO_DE_EVENTOS, ConfirmarNota, ResultadoDoEvento, OPCOES_DO_FISCAL]),
 ]
 
 @Module({
-  controllers: [EuController, CertificadosController, NfeController, ArquivosController],
+  controllers: [EuController, CertificadosController, NfeController, ArquivosController, EventosController],
   providers: [...portas, ...casosDeUso],
 })
 export class FiscalModule {}

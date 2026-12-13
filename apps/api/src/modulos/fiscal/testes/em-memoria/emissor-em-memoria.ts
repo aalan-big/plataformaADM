@@ -3,7 +3,9 @@
 // devolve o resultado (ou o erro) que o teste escolher. Sem rede.
 // ============================================================================
 import type { Contexto } from '../../aplicacao/portas/consulta-do-token'
-import type { Conferencia, EmissorFiscal, NotaDoProvedor, PedidoDeNota } from '../../aplicacao/portas/emissor-fiscal'
+import type {
+  Conferencia, EmissorFiscal, EventoDoProvedor, NotaCancelada, NotaCorrigida, NotaDoProvedor, PedidoDeNota,
+} from '../../aplicacao/portas/emissor-fiscal'
 
 // Uma conferência de exemplo, já nos nossos nomes (dados fictícios).
 export function umaConferencia(mudar: Partial<Conferencia> = {}): Conferencia {
@@ -51,4 +53,31 @@ export class EmissorEmMemoria implements EmissorFiscal {
     if (this.erroDaConsulta) throw this.erroDaConsulta
     return this.notaDaConsulta
   }
+
+  // ── Eventos da nota (FIS-05) ──
+  cancelamentos: (Contexto & { cnpj: string; ref: string; justificativa: string })[] = []
+  cartas: (Contexto & { cnpj: string; ref: string; correcao: string })[] = []
+  respostaDoCancelamento: NotaCancelada = {
+    nota: umaNota({ situacao: 'CANCELADA', jaExistia: null }), jaEstavaCancelada: false, cancelamento: umEvento(),
+  }
+  erroDoCancelamento: Error | null = null
+  respostaDaCarta: NotaCorrigida = { nota: umaNota({ jaExistia: null }), carta: umEvento({ sequencia: 1 }) }
+  erroDaCarta: Error | null = null
+
+  async cancelar(pedido: Contexto & { cnpj: string; ref: string; justificativa: string }): Promise<NotaCancelada> {
+    this.cancelamentos.push(pedido)
+    if (this.erroDoCancelamento) throw this.erroDoCancelamento
+    return this.respostaDoCancelamento
+  }
+
+  async corrigir(pedido: Contexto & { cnpj: string; ref: string; correcao: string }): Promise<NotaCorrigida> {
+    this.cartas.push(pedido)
+    if (this.erroDaCarta) throw this.erroDaCarta
+    return this.respostaDaCarta
+  }
+}
+
+// Um evento registrado de exemplo (dados fictícios), já nos nossos nomes.
+export function umEvento(mudar: Partial<EventoDoProvedor> = {}): EventoDoProvedor {
+  return { sequencia: null, codigoSefaz: '135', motivo: 'Evento registrado e vinculado a NF-e', protocolo: '135260000000099', ...mudar }
 }

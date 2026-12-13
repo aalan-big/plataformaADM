@@ -2,12 +2,26 @@
 
 | Campo        | Valor |
 |--------------|-------|
-| Status       | Backlog |
+| Status       | Concluída (2026-12-13) |
 | Lugar        | Sistema novo (`apps/api/prisma/`, `apps/api/src/modulos/fiscal/`) |
-| Fase         | 3 · Fiscal, construção antecipada ([ADR-001 do fiscal](../../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), aceita em 2026-12-12) |
-| Dependências | [FIS-01](./completed/SPEC-01-BASE-FISCAL.md) (cliente, erros comuns, base Prisma) e [FIS-04](./completed/SPEC-04-EMISSAO-CONSULTA-FISCAL.md) (tabela `fiscal.nota`, `ConfirmarNota`, transições). Premissa: os ajustes A1 a A5 de 2026-12-13 ([CHANGELOG](../../docs/fiscal/CHANGELOG.md)) já estão na branch. Para o teste real: **N3** (permissões `nfe:cancelar` e `nfe:corrigir` no token de teste) |
-| Bloqueia     | [FIS-06](./SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) **parte B** (arquivos de eventos), só na verificação real |
-| Referência   | OpenAPI da NotaBig (cópia de referência com dados fictícios em `docs/fiscal-v2/notabig-openapi-referencia.yml` da `feat/plataforma`): `POST /nfe/{ref}/cancelamento`, `POST /nfe/{ref}/carta-correcao`, schemas `PedidoCancelamento`, `NotaCancelada`, `PedidoCartaCorrecao`, `NotaCartaCorrecao`, `Evento`, `RecusaSefaz`; plano [`09`](../../../docs/fiscal-v2/09-plano-primeira-entrega-notabig.md) §6; [`10`](../../../docs/fiscal-v2/10-pendencias-e-divergencias-notabig.md) §1.2 (P10) e §4 (N1, N3); regra [`api-contract`](../../rules/api-contract.md); skill [`migration`](../../skills/migration/SKILL.md) |
+| Fase         | 3 · Fiscal, construção antecipada ([ADR-001 do fiscal](../../../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), aceita em 2026-12-12) |
+| Dependências | [FIS-01](./SPEC-01-BASE-FISCAL.md) (cliente, erros comuns, base Prisma) e [FIS-04](./SPEC-04-EMISSAO-CONSULTA-FISCAL.md) (tabela `fiscal.nota`, `ConfirmarNota`, transições). Premissa: os ajustes A1 a A5 de 2026-12-13 ([CHANGELOG](../../../docs/fiscal/CHANGELOG.md)) já estão na branch. Para o teste real: **N3** (permissões `nfe:cancelar` e `nfe:corrigir` no token de teste) |
+| Bloqueia     | [FIS-06](../SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) **parte B** (arquivos de eventos), só na verificação real |
+| Referência   | OpenAPI da NotaBig (cópia de referência com dados fictícios em `docs/fiscal-v2/notabig-openapi-referencia.yml` da `feat/plataforma`): `POST /nfe/{ref}/cancelamento`, `POST /nfe/{ref}/carta-correcao`, schemas `PedidoCancelamento`, `NotaCancelada`, `PedidoCartaCorrecao`, `NotaCartaCorrecao`, `Evento`, `RecusaSefaz`; plano [`09`](../../../../docs/fiscal-v2/09-plano-primeira-entrega-notabig.md) §6; [`10`](../../../../docs/fiscal-v2/10-pendencias-e-divergencias-notabig.md) §1.2 (P10) e §4 (N1, N3); regra [`api-contract`](../../../rules/api-contract.md); skill [`migration`](../../../skills/migration/SKILL.md) |
+
+> **Revisão 1 (2026-12-13) — implementação (decisões aprovadas pelo usuário; desvios registrados aqui em vez de edição silenciosa):**
+> - **Aprovadas** as decisões D-1 a D-10 (em especial **D-3**: guardar só o hash do texto; **D-6**: 200 em vez de 201).
+> - **Migração:** `apps/api/prisma/migrations/20261213181254_fiscal_evento_da_nota/` (gerada com `migrate dev --create-only` em banco descartável e revisada: só os dois `CREATE TYPE`, o `CREATE TABLE`, os dois índices e a FK `ON DELETE RESTRICT`; nada no `public`, nenhum `ALTER` em `fiscal.nota`). Comentário de cabeçalho acrescentado.
+> - **`hashDoTexto` em `aplicacao/hash-do-texto.ts`** (não em `dominio/evento.ts`): o dependency-cruiser **recusa** `node:crypto` no domínio (conferido com um arquivo de prova). É a alternativa que a própria §6.1 previa.
+> - **Arquivo novo fora da lista da §3:** `aplicacao/resultado-do-evento.ts` (classe `ResultadoDoEvento`), a parte comum que aplica o resultado ao registro do evento (coluna "Evento" da §4.3) para o cancelamento e a carta. Arquivo de apoio do próprio módulo.
+> - **`REJEICOES_DE_EVENTO`** guarda, por código, o tipo de evento e a **função** que monta o erro (em vez do nome do código), para a mensagem do 501 levar o motivo da Sefaz. Comportamento igual ao da §6.7.
+> - **HTTP 501 da NotaBig:** evento `RECUSADO` com `codigoSefaz: '501'` e `motivo: 'PRAZO_DE_CANCELAMENTO_ENCERRADO'` (a §4.3 só fixava o motivo).
+> - **409 "ref em mais de um CNPJ":** a §4.3 manda a linha sair em `error` e a §6.11 diz `aviso` no `Diario`. Escolhido o mais visível: `Diario.erro`.
+> - **`EVENTO_EM_PROCESSAMENTO`:** a spec não trazia o texto; mensagem: "Outro pedido deste evento para esta nota está sendo processado agora. Repita em alguns segundos."
+> - **OpenAPI:** as duas rotas documentam também os erros (401, 404, 409, 422, 429, 503; o 403 vem do guard) pelo atalho `http/respostas-de-erro.ts` (criado na FIS-06 parte A). O recorte `camposDaNota` em `esquemas.ts` não mudou nada da emissão nem da consulta (o `openapi.json` só ganhou linhas).
+> - **Testes:** o contrato com a NotaBig (adaptador, cliente e mappers dos eventos) ficou num arquivo próprio, `eventos-notabig.test.ts`, com os corpos de `apoio/exemplos-notabig.ts`; as rotas em `rotas-v2-eventos.test.ts`, sobre o apoio novo `apoio/app-do-fiscal.ts`. O `rotas-v2.test.ts` antigo passou a trocar o registro de eventos por um em memória, e o `registro-de-notas-prisma.integracao.test.ts` apaga os eventos antes das notas (FK) e filtra o enum e os índices da própria tabela.
+> - **Fora do módulo (só configuração de teste):** `apps/api/vitest.config.ts` passou a rodar os arquivos de **integração** um de cada vez (`fileParallelism: false`): dois arquivos limpando as mesmas tabelas do banco descartável ao mesmo tempo apagavam as linhas um do outro. Os testes de unidade continuam em paralelo.
+> - **Não verificado:** critério 22 (teste real em homologação), que depende da N3 (`nfe:cancelar`, `nfe:corrigir` no token de teste) e da janela até 2026-12-19; roteiro no [ROTEIRO](../ROTEIRO-IMPLEMENTACAO.md) §7.7.
 
 > **Como ler esta spec:** "evento" é o nome que a Sefaz dá a tudo o que acontece **depois** de a nota ser autorizada. Esta spec cobre dois eventos: o **cancelamento** (a nota deixa de valer) e a **carta de correção** (CC-e: corrige um texto da nota que não mexe em valor, imposto, pessoas nem datas). Os dois só existem para nota **autorizada**.
 
@@ -31,8 +45,8 @@ Deixar o admin **cancelar** uma NF-e autorizada e mandar **cartas de correção*
 
 | Item | Onde fica |
 |------|-----------|
-| Baixar o XML do cancelamento, o XML e o PDF da carta | [FIS-06](./SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) parte B |
-| Inutilização de números | [FIS-07](./SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md) parte (b) |
+| Baixar o XML do cancelamento, o XML e o PDF da carta | [FIS-06](../SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) parte B |
+| Inutilização de números | [FIS-07](../SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md) parte (b) |
 | Reconciliar eventos que ficaram `ENVIANDO` (tarefa agendada) | Não nesta série: a NotaBig não tem rota de consulta de evento; o admin repete o pedido (§6.4 e §6.5). A FIS-07 (c) reconcilia **notas**, não eventos |
 | Cancelar NFC-e (modelo 65), cancelamento por substituição, evento de "ator interessado", manifestação do destinatário | NFC-e é a FIS-08 (planejada); os outros eventos não existem no contrato da NotaBig |
 | Rotas do ERP (`/erp/fiscal/*`, `/v2/erp/fiscal/*`) | Ponte com o ERP (FIS-09, planejada). O legado continua atendendo o ERP pela Focus |
@@ -51,7 +65,7 @@ Deixar o admin **cancelar** uma NF-e autorizada e mandar **cartas de correção*
 | `modulos/fiscal/aplicacao/portas/emissor-fiscal.ts` | alterar | `cancelar`, `corrigir`, tipos `EventoDoProvedor`, `NotaCancelada`, `NotaCorrigida` (§6.3) |
 | `modulos/fiscal/aplicacao/cancelar-nota.ts` | criar | Caso de uso do cancelamento (§6.4) |
 | `modulos/fiscal/aplicacao/corrigir-nota.ts` | criar | Caso de uso da carta de correção (§6.5) |
-| `modulos/fiscal/infra/notabig/cliente-http.ts` | alterar | `statusDevolvidos` no `PedidoParaANotabig` (§6.6). Se a [FIS-06](./SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) for implementada antes, ela já terá criado o campo: aqui só se usa |
+| `modulos/fiscal/infra/notabig/cliente-http.ts` | alterar | `statusDevolvidos` no `PedidoParaANotabig` (§6.6). Se a [FIS-06](../SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) for implementada antes, ela já terá criado o campo: aqui só se usa |
 | `modulos/fiscal/infra/notabig/emissor-notabig.ts` | alterar | `cancelar` e `corrigir` (§6.6) |
 | `modulos/fiscal/infra/notabig/mapper-resposta.ts` | alterar | `lerNotaCancelada`, `lerNotaCorrigida`, `lerEvento` (§6.6) |
 | `modulos/fiscal/infra/notabig/mapper-erros.ts` | alterar | 422 de evento (camada `sefaz` sem nota obrigatória; fragmentos de texto) e o 501 (§6.7) |
@@ -147,9 +161,9 @@ Saída:
 }
 ```
 
-- `cartaDeCorrecao.sequencia` é `null` quando a NotaBig não a devolver (DV-41): o schema `Evento` do OpenAPI não lista esse campo. A sequência é o número que a [FIS-06](./SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) usa para baixar o XML e o PDF da carta.
+- `cartaDeCorrecao.sequencia` é `null` quando a NotaBig não a devolver (DV-41): o schema `Evento` do OpenAPI não lista esse campo. A sequência é o número que a [FIS-06](../SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) usa para baixar o XML e o PDF da carta.
 
-### 4.3. Erros (acrescentam à [tabela comum da FIS-01 §4.2](./completed/SPEC-01-BASE-FISCAL.md#42-tradução-comum-dos-erros-da-notabig-vale-para-todas-as-rotas-do-módulo))
+### 4.3. Erros (acrescentam à [tabela comum da FIS-01 §4.2](./SPEC-01-BASE-FISCAL.md#42-tradução-comum-dos-erros-da-notabig-vale-para-todas-as-rotas-do-módulo))
 
 Validações locais **antes** de gravar ou chamar:
 
@@ -657,42 +671,42 @@ export const respostaDaCarta = camposDaNota.extend({
 
 ## 8. Ajustes em outras specs
 
-- **[FIS-04](./completed/SPEC-04-EMISSAO-CONSULTA-FISCAL.md)** — sem mudança de comportamento. O comentário do enum `CANCELADA` no `schema.prisma` ("o cancelamento é de outro plano") passa a citar a FIS-05. Ao implementar, acrescentar na FIS-04 a nota de revisão: "a situação `CANCELADA` passa a nascer também do cancelamento da FIS-05 (`ConfirmarNota.aplicar` com a nota devolvida pela NotaBig)".
-- **[FIS-01](./completed/SPEC-01-BASE-FISCAL.md)** — o cliente HTTP ganha `statusDevolvidos` (§6.6). Nota de revisão na FIS-01 §6.4 ao implementar: "5xx listados em `statusDevolvidos` voltam ao adaptador".
-- **[FIS-06](./SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md)** — usa `statusDevolvidos` com o 500 do sha256. Quem for implementada primeiro cria o campo.
+- **[FIS-04](./SPEC-04-EMISSAO-CONSULTA-FISCAL.md)** — sem mudança de comportamento. O comentário do enum `CANCELADA` no `schema.prisma` ("o cancelamento é de outro plano") passa a citar a FIS-05. Ao implementar, acrescentar na FIS-04 a nota de revisão: "a situação `CANCELADA` passa a nascer também do cancelamento da FIS-05 (`ConfirmarNota.aplicar` com a nota devolvida pela NotaBig)".
+- **[FIS-01](./SPEC-01-BASE-FISCAL.md)** — o cliente HTTP ganha `statusDevolvidos` (§6.6). Nota de revisão na FIS-01 §6.4 ao implementar: "5xx listados em `statusDevolvidos` voltam ao adaptador".
+- **[FIS-06](../SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md)** — usa `statusDevolvidos` com o 500 do sha256. Quem for implementada primeiro cria o campo.
 
 ## 9. Critérios de aceite
 
 **Cancelamento**
 
-- [ ] 1. NotaBig 200: resposta **200** com `situacao: "CANCELADA"`, `jaEstavaCancelada: false`, `cancelamento` com o código, o motivo e o protocolo **do evento** e os campos de fora iguais aos **da autorização**; evento `REGISTRADO` (ordem 1); registro da nota `CANCELADA` com o protocolo da autorização preservado.
-- [ ] 2. Repetir o mesmo cancelamento: 200, `jaEstavaCancelada: true`, **a mesma** linha de evento (sem linha nova), que continua `REGISTRADO`.
-- [ ] 3. Nota que esta plataforma não emitiu: 200, evento com `notaId: null`, nenhum registro de nota criado.
-- [ ] 4. 422 `camada: "sefaz"` comum: 422 `CANCELAMENTO_RECUSADO_PELA_SEFAZ` com código e motivo na mensagem; evento `RECUSADO`; registro da nota **igual** ao de antes (inclusive `codigoSefaz` e `motivo`).
-- [ ] 5. HTTP 501 **e** 422 `sefaz` com código 501: os dois dão **409 `PRAZO_DE_CANCELAMENTO_ENCERRADO`**; nenhum dos dois responde 501.
-- [ ] 6. Reenvio depois de `RECUSADO`: o mesmo evento passa por `ENVIANDO` e termina `REGISTRADO`.
-- [ ] 7. Tempo esgotado e 503 da NotaBig: evento **continua `ENVIANDO`**, 503 `NOTABIG_SEM_RESPOSTA` com a orientação de repetir; `erro` no `Diario`; a repetição atualiza a mesma linha.
-- [ ] 8. Duas chamadas simultâneas na mesma nota sem evento: **uma** linha; uma chama a NotaBig e a outra recebe 409 `EVENTO_EM_PROCESSAMENTO` sem chamar (integração com banco descartável).
+- [x] 1. NotaBig 200: resposta **200** com `situacao: "CANCELADA"`, `jaEstavaCancelada: false`, `cancelamento` com o código, o motivo e o protocolo **do evento** e os campos de fora iguais aos **da autorização**; evento `REGISTRADO` (ordem 1); registro da nota `CANCELADA` com o protocolo da autorização preservado. _(verificado: `cancelar-nota.test.ts` 1 e `rotas-v2-eventos.test.ts` 1)_
+- [x] 2. Repetir o mesmo cancelamento: 200, `jaEstavaCancelada: true`, **a mesma** linha de evento (sem linha nova), que continua `REGISTRADO`. _(verificado: `cancelar-nota.test.ts` 2)_
+- [x] 3. Nota que esta plataforma não emitiu: 200, evento com `notaId: null`, nenhum registro de nota criado. _(verificado: `cancelar-nota.test.ts` 3)_
+- [x] 4. 422 `camada: "sefaz"` comum: 422 `CANCELAMENTO_RECUSADO_PELA_SEFAZ` com código e motivo na mensagem; evento `RECUSADO`; registro da nota **igual** ao de antes (inclusive `codigoSefaz` e `motivo`). _(verificado: `cancelar-nota.test.ts` 4/6)_
+- [x] 5. HTTP 501 **e** 422 `sefaz` com código 501: os dois dão **409 `PRAZO_DE_CANCELAMENTO_ENCERRADO`**; nenhum dos dois responde 501. _(verificado: `cancelar-nota.test.ts` 5, `eventos-notabig.test.ts` 5 e `rotas-v2-eventos.test.ts` 5/17)_
+- [x] 6. Reenvio depois de `RECUSADO`: o mesmo evento passa por `ENVIANDO` e termina `REGISTRADO`. _(verificado: `cancelar-nota.test.ts` 6)_
+- [x] 7. Tempo esgotado e 503 da NotaBig: evento **continua `ENVIANDO`**, 503 `NOTABIG_SEM_RESPOSTA` com a orientação de repetir; `erro` no `Diario`; a repetição atualiza a mesma linha. _(verificado: `cancelar-nota.test.ts` 7, `eventos-notabig.test.ts` 6 e 9)_
+- [x] 8. Duas chamadas simultâneas na mesma nota sem evento: **uma** linha; uma chama a NotaBig e a outra recebe 409 `EVENTO_EM_PROCESSAMENTO` sem chamar (integração com banco descartável). _(verificado: `registro-de-eventos-prisma.integracao.test.ts` 8, com barreira e banco descartável)_
 
 **Carta de correção**
 
-- [ ] 9. NotaBig 200: resposta 200 com `cartaDeCorrecao` (com `sequencia` quando a NotaBig mandar, `null` quando não); evento `REGISTRADO` com ordem 1; a nota continua `AUTORIZADA`.
-- [ ] 10. Segunda carta (texto diferente, anterior `REGISTRADO`): nova linha com ordem 2.
-- [ ] 11. Carta anterior `ENVIANDO`: com o **mesmo** texto → reenvio na mesma linha; com **outro** texto → 409 `CARTA_ANTERIOR_SEM_RESPOSTA` sem chamar.
-- [ ] 12. Registro local com `modelo: 65` → 409 `CARTA_NAO_PERMITIDA_NO_CUPOM` sem chamar; 422 `sefaz` 784 → o mesmo código.
-- [ ] 13. 20 cartas `REGISTRADO` com sequência conhecida → 409 `LIMITE_DE_CARTAS_ATINGIDO` sem chamar; o texto "20 cartas" da NotaBig dá o mesmo código.
-- [ ] 14. 422 `sefaz` comum na carta: 422 `CARTA_RECUSADA_PELA_SEFAZ`; evento `RECUSADO`; a próxima carta aproveita a próxima ordem (a sequência da Sefaz não foi gasta).
+- [x] 9. NotaBig 200: resposta 200 com `cartaDeCorrecao` (com `sequencia` quando a NotaBig mandar, `null` quando não); evento `REGISTRADO` com ordem 1; a nota continua `AUTORIZADA`. _(verificado: `corrigir-nota.test.ts` 9 e 6(§10.3), `rotas-v2-eventos.test.ts` 2)_
+- [x] 10. Segunda carta (texto diferente, anterior `REGISTRADO`): nova linha com ordem 2. _(verificado: `corrigir-nota.test.ts` 10)_
+- [x] 11. Carta anterior `ENVIANDO`: com o **mesmo** texto → reenvio na mesma linha; com **outro** texto → 409 `CARTA_ANTERIOR_SEM_RESPOSTA` sem chamar. _(verificado: `corrigir-nota.test.ts` 11)_
+- [x] 12. Registro local com `modelo: 65` → 409 `CARTA_NAO_PERMITIDA_NO_CUPOM` sem chamar; 422 `sefaz` 784 → o mesmo código. _(verificado: `corrigir-nota.test.ts` 12 e `rotas-v2-eventos.test.ts` 5/17)_
+- [x] 13. 20 cartas `REGISTRADO` com sequência conhecida → 409 `LIMITE_DE_CARTAS_ATINGIDO` sem chamar; o texto "20 cartas" da NotaBig dá o mesmo código. _(verificado: `corrigir-nota.test.ts` 13 e `eventos-notabig.test.ts` 8)_
+- [x] 14. 422 `sefaz` comum na carta: 422 `CARTA_RECUSADA_PELA_SEFAZ`; evento `RECUSADO`; a próxima carta aproveita a próxima ordem (a sequência da Sefaz não foi gasta). _(verificado: `corrigir-nota.test.ts` 14)_
 
 **Gerais**
 
-- [ ] 15. Validação: `justificativa` com 14 caracteres (ou 256), `correcao` com 14 (ou 1001), `cnpj` com 13 dígitos ou ausente, `ref` com 61 caracteres → 422 `ENTRADA_INVALIDA` com **todos** os campos, sem gravar nem chamar. Espaços nas pontas não contam.
-- [ ] 16. 403 da NotaBig → 503 `NOTABIG_SEM_PERMISSAO` com `nfe:cancelar` (ou `nfe:corrigir`) na mensagem; evento `RECUSADO` com esse `motivo`.
-- [ ] 17. 401, 404, 429, 409 ("mais de um CNPJ") e 2xx fora do formato: códigos, status e situação do evento da §4.3, com `detalhes: null`.
-- [ ] 18. Nenhum log contém a justificativa, a correção, o token, a chave de teste, o corpo da resposta ou o CNPJ inteiro (varredura do log); a tabela guarda só o hash.
-- [ ] 19. Sem token 401; token sem papel `ADMIN` 403 `SEM_PERMISSAO`, nas duas rotas.
-- [ ] 20. A migração aplica num banco descartável, cria só o que a §5.2 lista no schema `fiscal` e não toca o `public`; `prisma migrate status` em dia; `registro-de-eventos-prisma.integracao.test.ts` verde.
-- [ ] 21. `openapi.json` com as duas rotas (200, 401, 403, 404, 409, 422, 429, 503); `typecheck`, `fronteiras`, `openapi:conferir` e a suíte inteira verdes.
-- [ ] 22. **Teste real em homologação** (§11), com o usuário. **Não verificável** sem a N3.
+- [x] 15. Validação: `justificativa` com 14 caracteres (ou 256), `correcao` com 14 (ou 1001), `cnpj` com 13 dígitos ou ausente, `ref` com 61 caracteres → 422 `ENTRADA_INVALIDA` com **todos** os campos, sem gravar nem chamar. Espaços nas pontas não contam. _(verificado: `rotas-v2-eventos.test.ts` 15/3)_
+- [x] 16. 403 da NotaBig → 503 `NOTABIG_SEM_PERMISSAO` com `nfe:cancelar` (ou `nfe:corrigir`) na mensagem; evento `RECUSADO` com esse `motivo`. _(verificado: `cancelar-nota.test.ts` 16, `corrigir-nota.test.ts` 16 e `rotas-v2-eventos.test.ts` 5/17)_
+- [x] 17. 401, 404, 429, 409 ("mais de um CNPJ") e 2xx fora do formato: códigos, status e situação do evento da §4.3, com `detalhes: null`. _(verificado: `cancelar-nota.test.ts` 17 e `rotas-v2-eventos.test.ts` 5/17)_
+- [x] 18. Nenhum log contém a justificativa, a correção, o token, a chave de teste, o corpo da resposta ou o CNPJ inteiro (varredura do log); a tabela guarda só o hash. _(verificado: `eventos-notabig.test.ts` 18, `rotas-v2-eventos.test.ts` 18/6 e `cancelar-nota.test.ts` 1: a tabela só tem o hash)_
+- [x] 19. Sem token 401; token sem papel `ADMIN` 403 `SEM_PERMISSAO`, nas duas rotas. _(verificado: `rotas-v2-eventos.test.ts` 19/4)_
+- [x] 20. A migração aplica num banco descartável, cria só o que a §5.2 lista no schema `fiscal` e não toca o `public`; `prisma migrate status` em dia; `registro-de-eventos-prisma.integracao.test.ts` verde. _(verificado: migração aplicada em banco descartável com `prisma migrate status` em dia; `registro-de-eventos-prisma.integracao.test.ts` 6/20)_
+- [x] 21. `openapi.json` com as duas rotas (200, 401, 403, 404, 409, 422, 429, 503); `typecheck`, `fronteiras`, `openapi:conferir` e a suíte inteira verdes. _(verificado: `npm run openapi:conferir`, `typecheck`, `fronteiras` e a suíte inteira verdes — ver o CHANGELOG)_
+- [ ] 22. **Teste real em homologação** (§11), com o usuário. **Não verificável** sem a N3. _(**não verificado**: teste real é do usuário; depende da N3, do `.env` e da janela até 2026-12-19)_
 
 ## 10. Casos de teste
 
