@@ -2,6 +2,17 @@
 
 > Acumulado, mais recente no topo. Uma entrada por spec concluída (ou por mudança de comportamento na trilha leve). Skill `doc` §7.2.
 
+## 2026-12-13 — Segunda série planejada (FIS-05 a FIS-07, só documentos)
+
+**Módulos afetados:** fiscal (só `.agent/`)
+**Onde:** docs
+
+- Escritas, em **Backlog**, a partir do OpenAPI oficial da NotaBig (cópia de referência com dados fictícios na `feat/plataforma`): [FIS-05](../../specs/fiscal/SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) (cancelamento e carta de correção, tabela `fiscal.evento_da_nota`), [FIS-06](../../specs/fiscal/SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) (XML e PDF por proxy autenticado, sem tabela) e [FIS-07](../../specs/fiscal/SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md) (contador de números, inutilização e tarefa de reconciliação).
+- **Nenhum código, migração ou teste** foi criado; nenhum comportamento mudou. As migrações estão só descritas.
+- A FIS-07 adota "a plataforma aloca o número" como **premissa pendente** da decisão U2 do usuário (DV-47).
+- Divergências novas DV-40 a DV-54 no [README das specs](../../specs/fiscal/README.md#7-divergências-e-lacunas-encontradas); perguntas novas à NotaBig N11 a N18 (§12 de cada spec). Nenhuma spec concluída foi editada: as contradições com a FIS-04 (U2, mensagem do A2, `ConfirmarNota`) estão listadas como notas de revisão a aplicar na implementação (FIS-07 §8, DV-48).
+- README das specs (mapa, FIS-08 a FIS-12 planejadas, rotas, divergências) e [roteiro](../../specs/fiscal/ROTEIRO-IMPLEMENTACAO.md) §7 (ordem 06 A → 05 → 06 B → 07 c → 07 b → 07 a e verificação final) atualizados.
+
 ## 2026-12-13 — Ajustes pós-teste em homologação (A1 a A5)
 
 **Módulos afetados:** fiscal (e `package.json` da raiz, só no A1)
