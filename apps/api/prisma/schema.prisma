@@ -27,7 +27,7 @@ enum SituacaoDaNota {
   AUTORIZADA // NotaBig: a Sefaz autorizou
   REJEITADA // NotaBig: a Sefaz rejeitou; corrigir e reenviar com a mesma ref e o mesmo número
   DENEGADA // NotaBig: a Sefaz denegou (fim)
-  CANCELADA // NotaBig: cancelada (o cancelamento é de outro plano)
+  CANCELADA // NotaBig: cancelada (pelo cancelamento da FIS-05: POST /v2/fiscal/nfe/{ref}/cancelamento)
   RECUSADA // local: a NotaBig recusou antes da Sefaz, ou nem aceitou o pedido (credencial, limite)
 
   @@schema("fiscal")
@@ -51,10 +51,57 @@ model Nota {
   idDaRequisicao String?        @map("id_da_requisicao") @db.Uuid // X-Request-Id da ÚLTIMA chamada
   criadaEm       DateTime       @default(now()) @map("criada_em")
   atualizadaEm   DateTime       @updatedAt @map("atualizada_em")
+  eventos        EventoDaNota[] // FIS-05: os eventos pedidos para esta nota (lado "muitos" da relação; não cria coluna)
 
   // Mesma regra da NotaBig: a ref é única por CNPJ. É ela que resolve duas emissões simultâneas.
   // Sem unicidade de número nesta fase (decisão D-1 da FIS-04): rever junto da U2.
   @@unique([cnpjEmitente, ref], map: "nota_cnpj_ref_unica")
   @@map("nota")
+  @@schema("fiscal")
+}
+
+// ── Eventos da nota: cancelamento e carta de correção (fiscal FIS-05 §5.1) ───────
+
+/// Qual evento da nota foi pedido.
+enum TipoDeEvento {
+  CANCELAMENTO // a nota deixa de valer
+  CARTA_DE_CORRECAO // CC-e: corrige um texto (não valores, impostos, pessoas nem datas)
+
+  @@schema("fiscal")
+}
+
+/// Situação do NOSSO registro do evento.
+enum SituacaoDoEvento {
+  ENVIANDO // local: gravado ANTES de chamar a NotaBig; pode ter sido registrado lá
+  REGISTRADO // a Sefaz registrou o evento (fim)
+  RECUSADO // a NotaBig ou a Sefaz recusou; a nota não mudou; pode ser pedido de novo
+
+  @@schema("fiscal")
+}
+
+/// Um evento pedido para uma nota. SÓ identificadores e resultado:
+/// nunca o texto da justificativa ou da correção (decisão D-3 da FIS-05).
+model EventoDaNota {
+  id             String           @id @default(uuid()) @db.Uuid
+  notaId         String?          @map("nota_id") @db.Uuid // null: nota emitida fora desta plataforma (D-2)
+  nota           Nota?            @relation(fields: [notaId], references: [id], onDelete: Restrict)
+  cnpjEmitente   String           @map("cnpj_emitente") @db.VarChar(14)
+  ref            String           @db.VarChar(60)
+  tipo           TipoDeEvento
+  ordem          Int // local: 1 no cancelamento; 1, 2, 3... nas cartas, na ordem em que foram pedidas
+  sequencia      Int? // a da Sefaz (carta: 1 a 20), quando a NotaBig informa (DV-41)
+  situacao       SituacaoDoEvento
+  hashDoTexto    String           @map("hash_do_texto") @db.Char(64) // sha256 da justificativa/correção
+  codigoSefaz    String?          @map("codigo_sefaz") @db.VarChar(10)
+  motivo         String?          @db.VarChar(500) // texto da Sefaz/NotaBig ou o nosso código (cortado em 500)
+  protocolo      String?          @db.VarChar(60) // protocolo do EVENTO
+  idDaRequisicao String?          @map("id_da_requisicao") @db.Uuid // X-Request-Id da ÚLTIMA chamada
+  criadoEm       DateTime         @default(now()) @map("criado_em")
+  atualizadoEm   DateTime         @updatedAt @map("atualizado_em")
+
+  // Idempotência e corrida: um cancelamento por nota (ordem sempre 1) e uma linha por carta pedida.
+  @@unique([cnpjEmitente, ref, tipo, ordem], map: "evento_cnpj_ref_tipo_ordem_unico")
+  @@index([notaId], map: "evento_nota_idx")
+  @@map("evento_da_nota")
   @@schema("fiscal")
 }
