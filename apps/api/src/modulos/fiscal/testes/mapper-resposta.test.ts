@@ -1,7 +1,7 @@
 // Testes do mapper de respostas 2xx da NotaBig: parte do /eu e conversão de nomes (fiscal FIS-01 §10.6).
 import { describe, it, expect } from 'vitest'
 import { ErroDoProvedor } from '../dominio/erros'
-import { chavesEmCamelCase, lerIdentidadeDoToken, lerNota } from '../infra/notabig/mapper-resposta'
+import { chavesEmCamelCase, lerConferencia, lerIdentidadeDoToken, lerNota } from '../infra/notabig/mapper-resposta'
 
 const ID = '11111111-2222-4333-8444-555555555555'
 // Um corpo do GET /eu como a NotaBig manda (nomes dela, em snake_case), com dados fictícios.
@@ -62,4 +62,32 @@ describe('lerNota', () => {
     '6. %s → INCERTO (resposta inesperada)', (_caso, corpo) => {
       expect(() => lerNota(200, corpo, ID)).toThrow(expect.objectContaining({ desfecho: 'INCERTO', statusHttp: 200 }))
     })
+})
+
+// Uma conferência como a NotaBig manda (nomes dela, em snake_case), com dados fictícios.
+// "itens" muda de um teste para o outro: lista (como a resposta real já veio) ou inteiro (como o OpenAPI diz).
+const conferenciaDaNotabig = (itens: unknown) => ({
+  confere: true, modelo: 55, chave: '3'.repeat(44), xml: '<NFe/>', itens, totais: { valor_nota: '10.00' },
+})
+
+describe('lerConferencia (itens como lista OU como número, DV-37)', () => {
+  it('1. itens como LISTA → chaves em camelCase, como sempre', () => {
+    expect(lerConferencia(200, conferenciaDaNotabig([{ numero_item: 1, valor_total: '10.00' }]), ID)).toEqual({
+      confere: true, modelo: 55, chave: '3'.repeat(44), xml: '<NFe/>',
+      itens: [{ numeroItem: 1, valorTotal: '10.00' }], totais: { valorNota: '10.00' },
+    })
+  })
+
+  it('2. itens como NÚMERO (quantidade) → itens: [] e o resto da conferência intacto', () => {
+    expect(lerConferencia(200, conferenciaDaNotabig(2), ID)).toEqual({
+      confere: true, modelo: 55, chave: '3'.repeat(44), xml: '<NFe/>', itens: [], totais: { valorNota: '10.00' },
+    })
+  })
+
+  it('3. itens ausente → itens: []; itens de outro tipo (texto) ou número quebrado → resposta inesperada', () => {
+    const { itens: _semItens, ...semItens } = conferenciaDaNotabig(null)
+    expect(lerConferencia(200, semItens, ID).itens).toEqual([])
+    for (const estranho of ['dois itens', 1.5, null])
+      expect(() => lerConferencia(200, conferenciaDaNotabig(estranho), ID), String(estranho)).toThrow(ErroDoProvedor)
+  })
 })

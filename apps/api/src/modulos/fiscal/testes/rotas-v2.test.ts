@@ -229,6 +229,15 @@ describe('POST /v2/fiscal/nfe/conferir', () => {
     })
   })
 
+  it('1b. a NotaBig manda "itens" como NÚMERO (como diz o OpenAPI dela) → 200 e itens: [] (DV-37), sem NOTABIG_RESPOSTA_INESPERADA', async () => {
+    falsa.responder = () => ({ status: 200, corpo: { ...conferenciaDaNotabig, itens: 1 } })
+    const { status, corpo } = await chamar(comNotabig.url, CONFERIR, doAdmin(), umPedido())
+    expect(status).toBe(200)
+    expect(corpo).toEqual({
+      data: { confere: true, modelo: 55, chave: '3'.repeat(44), xml: XML, itens: [], totais: { valorProdutos: '10.00', valorNota: '10.00' } },
+    })
+  })
+
   it('5 (casos 10.5). campos extras no topo, no emitente e num item chegam à NotaBig sem alteração', async () => {
     await chamar(comNotabig.url, CONFERIR, doAdmin(), umPedido())
     expect(falsa.pedidos).toHaveLength(1)

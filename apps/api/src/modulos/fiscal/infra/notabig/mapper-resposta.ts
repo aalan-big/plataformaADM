@@ -60,7 +60,9 @@ const respostaDaConferencia = z.looseObject({
   modelo: z.number().int(),
   chave: z.string(),
   xml: z.string(),
-  itens: z.array(z.unknown()).default([]), //                 ausente vira lista vazia
+  // "itens": o OpenAPI oficial da NotaBig diz que é um INTEIRO (quantidade de itens), mas a resposta
+  // real já veio como LISTA. Aceitamos os dois formatos (DV-37); ausente vira lista vazia.
+  itens: z.union([z.array(z.unknown()), z.number().int()]).default([]),
   totais: z.record(z.string(), z.unknown()).default({}), //  ausente vira objeto vazio
 })
 
@@ -70,9 +72,11 @@ export function lerConferencia(status: number, corpo: unknown, id: string): Conf
   if (!lido.success) throw respostaForaDoFormato(lido.error, status, id)
   const c = lido.data
   // "itens" e "totais" não têm formato fechado: só as CHAVES viram camelCase (FIS-01 §6.6).
+  // Se a NotaBig mandou "itens" como número (só a quantidade), não há itens para repassar:
+  // a resposta da plataforma continua tendo "itens" como lista, então devolvemos lista vazia (DV-37).
   return {
     confere: c.confere, modelo: c.modelo, chave: c.chave, xml: c.xml,
-    itens: chavesEmCamelCase(c.itens) as unknown[],
+    itens: Array.isArray(c.itens) ? (chavesEmCamelCase(c.itens) as unknown[]) : [],
     totais: chavesEmCamelCase(c.totais) as Record<string, unknown>,
   }
 }

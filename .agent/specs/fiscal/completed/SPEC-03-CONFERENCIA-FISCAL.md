@@ -11,6 +11,8 @@
 
 > **Revisão 1 (2026-12-12) — formato da `api-contract` (usuário):** a resposta usa `camelCase` (inclusive dentro de `itens` e `totais`); a recusa da conferência deixou de ser um objeto em `detalhes` e virou **três códigos** (um por camada: conta, regras, sem camada) com a **lista de campos** em `detalhes`; `MODELO_NAO_LIBERADO` e `AMBIENTE_NAO_LIBERADO` passaram de 422 para **409** (regra de negócio, `api-contract` §5). Ver [FIS-01](./SPEC-01-BASE-FISCAL.md) D-11.
 
+> **Revisão 3 (2026-12-13) — `itens` como número ou lista (DV-37, ajuste A4):** o OpenAPI oficial da NotaBig diz que `Conferencia.itens` é um **inteiro** (a quantidade de itens), mas a implementação e os testes tratavam como **lista** (`z.array(z.unknown())`). Se a NotaBig mandasse o inteiro, a plataforma devolveria 503 `NOTABIG_RESPOSTA_INESPERADA` depois de uma conferência aprovada. Decisão: a leitura (`lerConferencia`, `infra/notabig/mapper-resposta.ts`) aceita **lista** (como antes, chaves em `camelCase`) **ou inteiro**; com inteiro, a resposta da plataforma traz `itens: []`, **sem mudar o contrato** (`itens` continua sendo lista). A quantidade que vinha no inteiro não é repassada (a lista vazia não a carrega); se for preciso, entra depois como campo novo e opcional. `itens` ausente continua virando `[]`; texto, `null` ou número quebrado continuam sendo resposta inesperada. `totais`, `chave`, `xml`, `confere` e `modelo` não mudaram. Testes: `mapper-resposta.test.ts` (`lerConferencia`) e `rotas-v2.test.ts` (1b).
+
 > **Revisão 2 (2026-12-12) — ajustes da implementação (nenhum muda o escopo):**
 > - **OpenAPI da NotaBig não consultado:** ele não está no repositório e esta sessão não fala com a NotaBig. As premissas DV-14 (`numero`/`serie` inteiros), DV-20 (prefixo de `ref`), DV-32 (200 com `confere: false` repassado) e DV-34 (formato de `divergencias`/`problemas`) continuam premissas, a conferir no teste real (critério 11).
 > - **Mensagens que a §6.5 não fixou** (escritas no mesmo estilo): "O CNPJ deve ter 14 dígitos.", "O CPF deve ser enviado entre aspas.", "A razão social deve ser um texto.", "A natureza da operação deve ser um texto.", "O número da nota deve ser um inteiro positivo.", "A série da nota deve ser um inteiro positivo.", "O endereço deve ser um objeto.", "O emitente deve ser um objeto.", "O destinatário deve ser um objeto.", "Os itens devem ser uma lista.", "As formas de pagamento devem ser uma lista.". Campo ausente ou `null` sempre recebe "Campo obrigatório.". O schema é uma função, `esquemaDoPedidoDeNota(refObrigatoria)`, para a FIS-04 reaproveitar com a `ref` obrigatória.
@@ -130,7 +132,7 @@ Saída (formato da `api-contract` §4):
 | `modelo` | `modelo` | |
 | `chave` | `chave` | Muda a cada chamada (`09` §5.1) |
 | `xml` | `xml` | Nota **sem assinatura**; vai na resposta ao admin, **nunca** no log |
-| `itens` | `itens` | Estrutura da NotaBig com as chaves convertidas para `camelCase` por `chavesEmCamelCase` (FIS-01 §6.6); os valores não mudam |
+| `itens` | `itens` | Estrutura da NotaBig com as chaves convertidas para `camelCase` por `chavesEmCamelCase` (FIS-01 §6.6); os valores não mudam. Se a NotaBig mandar um **número** (quantidade de itens), vira `[]` (Revisão 3, DV-37) |
 | `totais` | `totais` | Idem |
 
 Os nomes internos de `itens` e `totais` não estão fechados (o OpenAPI não está no repositório e a N8 pede a lista completa): a conversão mecânica garante o `camelCase` sem precisar conhecer cada campo.
@@ -318,7 +320,7 @@ const respostaDaConferencia = z.looseObject({
   modelo: z.number().int(),
   chave: z.string(),
   xml: z.string(),
-  itens: z.array(z.unknown()).default([]),
+  itens: z.union([z.array(z.unknown()), z.number().int()]).default([]), // lista OU inteiro (Revisão 3, DV-37)
   totais: z.record(z.string(), z.unknown()).default({}),
 })
 
@@ -328,7 +330,7 @@ export function lerConferencia(status: number, corpo: unknown, id: string): Conf
   const c = lido.data
   // itens e totais não têm formato fechado: só as CHAVES viram camelCase (FIS-01 §6.6).
   return { confere: c.confere, modelo: c.modelo, chave: c.chave, xml: c.xml,
-           itens: chavesEmCamelCase(c.itens) as unknown[], totais: chavesEmCamelCase(c.totais) as Record<string, unknown> }
+           itens: Array.isArray(c.itens) ? (chavesEmCamelCase(c.itens) as unknown[]) : [], totais: chavesEmCamelCase(c.totais) as Record<string, unknown> }
 }
 ```
 

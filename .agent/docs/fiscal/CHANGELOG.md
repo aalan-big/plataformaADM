@@ -29,6 +29,11 @@
 - Testes: tokens falsos do apoio (`tokenDoAdmin`) já traziam `role: 'ADMIN'` (os testes de backup e de contrato seguiram verdes sem mudança); `tokenDoAdmin` ganhou o parâmetro do papel. Novos: 403 nas 6 rotas do fiscal, nas 3 do backup, no formato antigo e no guard (papel `CLIENTE`, `admin` em minúsculas e token sem papel).
 - OpenAPI: resposta `403` nas 9 rotas `/v2`. FIS-01: critério 14 "verificado" (Revisão 4), FIS-02 critério 8 e FIS-03 critério 9 também. README: DV-35 Resolvido.
 
+### A4 — Conferência aceita `itens` como número ou lista (DV-37)
+- O OpenAPI oficial da NotaBig diz que `Conferencia.itens` é um inteiro; o código tratava como lista. Agora `lerConferencia` aceita os dois: lista (como antes) ou inteiro, que vira `itens: []` na resposta (o contrato da plataforma não muda). Sem isso, uma conferência aprovada com inteiro viraria 503 `NOTABIG_RESPOSTA_INESPERADA`.
+- A quantidade de itens do inteiro não é repassada. `totais`, `chave`, `xml`, `confere` e `modelo` não mudaram.
+- Testes dos dois formatos (`mapper-resposta.test.ts` e `rotas-v2.test.ts`). FIS-03 Revisão 3; README: DV-37.
+
 ## 2026-12-12 — FIS-04 Emissão, consulta e tabela `fiscal.nota`
 
 **Módulos afetados:** fiscal (e a primeira migração do `apps/api`)
