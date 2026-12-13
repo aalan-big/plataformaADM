@@ -18,7 +18,7 @@
 > - **422 com `camada: "sefaz"`** já é classificado aqui como `RECUSADO_PELA_SEFAZ` (`extras: { camada: 'sefaz' }`); a FIS-04 acrescenta a `nota`.
 > - **`respostaInesperadaDaNotabig()`** saiu de dentro do `traduzirErroDoProvedor` (FIS-01) para `dominio/erros.ts`, para os dois usarem a mesma mensagem.
 > - **Caso 10.5.5 (campos extras):** conferido na NotaBig falsa (ponta a ponta: o corpo que chega lá é igual ao enviado), em vez de na porta em memória.
-> - **Critério 9 (não admin 403):** mesma situação da DV-35 (FIS-01 Revisão 3): o guard não confere papel; não verificado.
+> - **Critério 9 (não admin 403):** DV-35 resolvida em 2026-12-13 (FIS-01 Revisão 4): o guard confere o papel `ADMIN` e o 403 `SEM_PERMISSAO` está verificado (a nota anterior, de "não verificado", deixou de valer).
 > - **Fora da lista:** nenhum arquivo além dos da §3 (os de apoio de teste da FIS-01 foram reaproveitados).
 
 ## 1. Objetivo
@@ -402,7 +402,7 @@ Reaproveitam e refinam os do `09` §5.1.
 - [x] 6. `modelo: 55` sem `destinatario` → 422 `ENTRADA_INVALIDA` (campo `destinatario`). _(verificado: `rotas-v2.test.ts` ("NF-e sem destinatário"))_
 - [x] 7. O `xml`, o corpo da nota e os dados do destinatário **não** aparecem no log capturado; o CNPJ aparece só mascarado. _(verificado: `rotas-v2.test.ts` (7) e `emissor-notabig.test.ts` (6): varredura do log capturado)_
 - [x] 8. Contra o servidor HTTP falso: 401, 403 (`nfe:emitir` na mensagem), 404 (configuração inválida), 429 e tempo esgotado → códigos da tabela comum com `detalhes: null`; **uma** chamada só por pedido (sem retentativa). _(verificado: `rotas-v2.test.ts` (8), `emissor-notabig.test.ts` (5) e `conferir-nota.test.ts` (6))_
-- [ ] 9. Sem token 401; não admin 403; NotaBig não configurada 503 `NOTABIG_NAO_CONFIGURADA`. _(**em parte**: 401 e 503 verificados em `rotas-v2.test.ts` (9); o 403 **não verificado**, DV-35)_
+- [x] 9. Sem token 401; não admin 403; NotaBig não configurada 503 `NOTABIG_NAO_CONFIGURADA`. _(verificado: 401 e 503 em `rotas-v2.test.ts` (9); 403 `SEM_PERMISSAO` em `rotas-v2.test.ts` ("papel de administrador nas rotas do fiscal"); DV-35 resolvida, FIS-01 Revisão 4)_
 - [x] 10. `openapi.json` com a rota; `typecheck`, `fronteiras` e testes verdes. _(verificado: `openapi.json` regerado com `POST /v2/fiscal/nfe/conferir`; `typecheck`, `fronteiras`, `openapi:conferir` e os 443 testes verdes)_
 - [ ] 11. **Teste real em homologação** (com o usuário, `ambiente: 2`, refs com o prefixo de teste): um corpo correto devolve `confere: true`; um corpo com total errado devolve `NOTA_RECUSADA_NA_CONTA`. Conferir aí o formato real de `divergencias` e `problemas` (DV-34). Marcado para a skill `verify`. _(**não verificado**: teste real em homologação é do usuário, depende do `.env`, da janela até 2026-12-19 e da confirmação na hora; fica para a skill `verify`)_
 

@@ -26,7 +26,7 @@
 > - **Repositório Prisma:** criado pelo Nest com `useClass` (`@Injectable()`, recebendo o `ClienteDoPrisma`), porque a regra `prisma-so-na-infra` (FIS-01) recusa o `fiscal.module.ts` importando o cliente do Prisma. A violação de unicidade é reconhecida pelo código `P2002` (a única unicidade da tabela, além da chave primária gerada, é a `nota_cnpj_ref_unica`).
 > - **`ResultadoDaNota` e `orientacaoDa`** ficam em `aplicacao/emitir-nota.ts` e a consulta reaproveita. Um 2xx diferente de 200/202 na emissão é `INCERTO`.
 > - **Testes:** as rotas usam o registro em memória no lugar do banco; o critério 11 (corrida) roda no teste de integração com o banco descartável, no nível do caso de uso, com uma "barreira" que faz as duas emissões disputarem a criação de verdade. O teste da FIS-03 do 422 `sefaz` sem nota passou a esperar `INCERTO`.
-> - **Não admin 403:** DV-35 (FIS-01 Revisão 3).
+> - **Não admin 403:** DV-35 (FIS-01 Revisão 3); resolvida em 2026-12-13 (FIS-01 Revisão 4): 403 `SEM_PERMISSAO` verificado.
 > - **Fora da lista:** `dominio/cnpj.ts` e `infra/notabig/cliente-http.ts` (a mudança do `mascararCnpj`), `infra/notabig/cofre-notabig.ts` não mudou.
 
 ## 1. Objetivo

@@ -17,7 +17,7 @@
 > - **Defesa do CNPJ no caso de uso (§6.3 passo 2):** CNPJ fora do formato vira 422 `ENTRADA_INVALIDA` com `[{ campo: "cnpj", mensagem }]`, o mesmo formato do pipe (`cnpjInvalido()` e `MENSAGEM_DO_CNPJ` em `dominio/erros.ts`, reaproveitada pelo schema).
 > - **Controller:** usa o `contextoDaRequisicao(req)` da FIS-01 (traz também o `requisicaoId`) em vez de montar o contexto à mão; o `GET` documenta a resposta com o nome `CertificadoAtivoConsultado` no OpenAPI (o `CertificadoAtivo` é o do `POST`, 201).
 > - **Testes de rota (§10.6):** rodam com o adaptador de verdade contra a NotaBig falsa (e não com a porta em memória): "zero chamadas" é conferido pela lista de pedidos da NotaBig falsa. A porta em memória é usada nos testes dos casos de uso.
-> - **Critério 8 (não admin 403):** DV-35 (FIS-01 Revisão 3): não verificado.
+> - **Critério 8 (não admin 403):** DV-35 resolvida em 2026-12-13 (FIS-01 Revisão 4): o guard confere o papel `ADMIN` e o 403 `SEM_PERMISSAO` está verificado (a nota anterior, de "não verificado", deixou de valer).
 > - **Fora da lista:** nenhum arquivo novo além dos da §3.
 
 ## 1. Objetivo
@@ -387,7 +387,7 @@ Reaproveitam e refinam os do `09` §3.5.
 - [x] 5. `GET` de CNPJ sem certificado: **404 `CERTIFICADO_NAO_ENCONTRADO`** com `detalhes: null`, e a linha de log com `possivelChaveDeTeste: true`. _(verificado: `rotas-v2.test.ts` (5) e `cofre-notabig.test.ts` (2))_
 - [x] 6. `venceEmDias` menor ou igual ao limite: `aviso` com o texto da §6.4; acima: `aviso: null`; 0 e negativo com os textos próprios. _(verificado: `aviso-de-vencimento.test.ts` (certificado, limites 30 e 0) e os testes dos casos de uso)_
 - [x] 7. Sem a NotaBig configurada: 503 `NOTABIG_NAO_CONFIGURADA` nas duas rotas. _(verificado: `rotas-v2.test.ts` (7/8) e os testes dos casos de uso (zero chamadas))_
-- [ ] 8. Sem token: 401; não admin: 403. _(**em parte**: 401 verificado em `rotas-v2.test.ts` (7/8); o 403 **não verificado**, DV-35)_
+- [x] 8. Sem token: 401; não admin: 403. _(verificado: 401 em `rotas-v2.test.ts` (7/8); 403 `SEM_PERMISSAO` em `rotas-v2.test.ts` ("papel de administrador nas rotas do fiscal"); DV-35 resolvida, FIS-01 Revisão 4)_
 - [x] 9. `openapi.json` tem as duas rotas com os schemas de entrada e saída; `typecheck`, `fronteiras` e testes verdes. _(verificado: `openapi.json` regerado com as duas rotas (entrada e saída); `typecheck`, `fronteiras`, `openapi:conferir` e os 491 testes verdes)_
 - [ ] 10. **Teste real em homologação** (com o usuário, depois de N3 e N10; nunca o CNPJ de teste da NotaBig para revogar): `GET` do CNPJ de teste devolve o certificado ativo; `POST` com o `.pfx` de teste novo devolve 201. Marcado para a skill `verify`. _(**não verificado**: teste real é do usuário e depende de N3, N10, do `.env` e da janela até 2026-12-19)_
 

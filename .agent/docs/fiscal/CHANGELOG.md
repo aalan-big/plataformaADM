@@ -22,6 +22,13 @@
 - **Ponto em aberto (não implementado):** o código **204** (duplicidade de NF-e com chave de acesso **idêntica**) pode precisar do mesmo tratamento. Falta saber como a NotaBig devolve esse caso (nota nova ou a mesma nota?) antes de decidir se vira `NUMERO_JA_USADO` ou "nota já existe".
 - Spec FIS-04: Revisão 3, tabelas §4.3 e §4.4 e critério 5.
 
+### A3 — DV-35: o guard de admin do `/v2` passa a conferir o papel
+- `@RotaDoAdmin()` exige `role === 'ADMIN'` (o `tipoUsuario` do login do legado). Token válido sem esse papel → **403 `SEM_PERMISSAO`** (novo código); token inválido ou ausente segue **401 `NAO_AUTENTICADO`**. Antes, qualquer token válido do painel passava. O código mora em `plataforma/seguranca` (a PLAT-04 tinha deixado `@Roles` de fora; nota de revisão na PLAT-04).
+- **Comportamento muda em TODAS as rotas que usam `@RotaDoAdmin()`** (12): as **6 do fiscal** (`GET /v2/fiscal/eu`, `POST` e `GET /v2/fiscal/certificados`, `POST /v2/fiscal/nfe/conferir`, `POST /v2/fiscal/nfe`, `GET /v2/fiscal/nfe/{ref}`), as **3 do backup no `/v2`** (`GET /v2/backups`, `.../{licencaId}/eventos`, `POST .../{licencaId}/downloads`) e as **3 rotas antigas do backup** no `legado-erp` (`GET /backups`, `.../eventos`, `POST .../url-download`). Nas antigas, o 403 sai no formato antigo, com a mesma mensagem do `RolesGuard` do legado, e o `codigo` a mais (acréscimo); o legado já exigia `ADMIN` nessas rotas, então o comportamento fica igual ao dele.
+- Impacto: o painel só tem usuários `ADMIN`, então ninguém perde acesso. O ERP não chama estas rotas (usam o token da licença).
+- Testes: tokens falsos do apoio (`tokenDoAdmin`) já traziam `role: 'ADMIN'` (os testes de backup e de contrato seguiram verdes sem mudança); `tokenDoAdmin` ganhou o parâmetro do papel. Novos: 403 nas 6 rotas do fiscal, nas 3 do backup, no formato antigo e no guard (papel `CLIENTE`, `admin` em minúsculas e token sem papel).
+- OpenAPI: resposta `403` nas 9 rotas `/v2`. FIS-01: critério 14 "verificado" (Revisão 4), FIS-02 critério 8 e FIS-03 critério 9 também. README: DV-35 Resolvido.
+
 ## 2026-12-12 — FIS-04 Emissão, consulta e tabela `fiscal.nota`
 
 **Módulos afetados:** fiscal (e a primeira migração do `apps/api`)

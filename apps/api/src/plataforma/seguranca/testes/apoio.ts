@@ -33,9 +33,10 @@ export function tokenDoErp(conteudo: object = { licencaId: 'lic-1', hwid: 'HWID-
   return jwt.sign(conteudo, chaves.privateKey, { algorithm: 'RS256', expiresIn: '1h', ...opcoes })
 }
 
-// Token do painel assinado com o segredo HS256.
-export function tokenDoAdmin(segredo = SEGREDO_DO_ADMIN) {
-  return jwt.sign({ userId: 'adm-1', email: 'admin@example.com', role: 'ADMIN' }, segredo, { algorithm: 'HS256', expiresIn: '1h' })
+// Token do painel assinado com o segredo HS256. O papel (role) é o do login do legado
+// (tipoUsuario); por padrão é 'ADMIN'. Passe outro papel, ou null para um token SEM papel.
+export function tokenDoAdmin(segredo = SEGREDO_DO_ADMIN, role: string | null = 'ADMIN') {
+  return jwt.sign({ userId: 'adm-1', email: 'admin@example.com', ...(role === null ? {} : { role }) }, segredo, { algorithm: 'HS256', expiresIn: '1h' })
 }
 
 @Controller()
@@ -50,6 +51,8 @@ export class RotasDeTeste {
 @FormatoLegado()
 export class RotasLegadasDeTeste {
   @Post('teste') @RotaDoErpLegada() erp(@Req() req: Request) { return req.erp }
+  // Rota do admin no formato antigo (como o backup do legado-erp que o painel chama).
+  @Get('admin-legado') @RotaDoAdmin() adminLegado(@Req() req: Request) { return req.admin }
 }
 
 // Carimbo na classe, sobreposto no método.

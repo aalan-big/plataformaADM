@@ -192,6 +192,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
           }
         },
         "tags": [
@@ -224,6 +227,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
           }
         },
         "tags": [
@@ -266,6 +272,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
           }
         },
         "tags": [
@@ -287,6 +296,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
           }
         },
         "tags": [
@@ -318,6 +330,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
           }
         },
         "tags": [
@@ -349,6 +364,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
           }
         },
         "tags": [
@@ -390,6 +408,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
           }
         },
         "tags": [
@@ -431,6 +452,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
           }
         },
         "tags": [
@@ -462,6 +486,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
           }
         },
         "tags": [

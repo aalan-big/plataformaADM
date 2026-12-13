@@ -11,7 +11,7 @@ import { HttpModule } from '../../../plataforma/http/http.module'
 import { LOGGER, criarLogger } from '../../../plataforma/logs/logger'
 import { SegurancaModule } from '../../../plataforma/seguranca/seguranca.module'
 import { conferirRotasNoBoot } from '../../../plataforma/seguranca/conferir-rotas-no-boot'
-import { configuracaoDeTeste, tokenDoAdmin, tokenDoErp } from '../../../plataforma/seguranca/testes/apoio'
+import { SEGREDO_DO_ADMIN, configuracaoDeTeste, tokenDoAdmin, tokenDoErp } from '../../../plataforma/seguranca/testes/apoio'
 import {
   ARMAZENAMENTO_NA_NUVEM, BACKUP_REPOSITORIO, BackupModule, LICENCAS_DO_BACKUP, REGISTRO_DE_AUDITORIA, RELOGIO,
 } from '../backup.module'
@@ -171,6 +171,14 @@ describe('rotas /v2 do backup', () => {
   it('6. rota do painel com token do ERP → 401', async () => {
     for (const [metodo, caminho] of ROTAS_DO_PAINEL)
       expect((await chamar(metodo, caminho, doErp(), metodo === 'POST' ? {} : undefined)).status, caminho).toBe(401)
+  })
+
+  it('6b. rota do painel com token válido que NÃO é de administrador → 403 SEM_PERMISSAO (DV-35), sem chegar ao caso de uso', async () => {
+    const deCliente = { Authorization: `Bearer ${tokenDoAdmin(SEGREDO_DO_ADMIN, 'CLIENTE')}` }
+    for (const [metodo, caminho] of ROTAS_DO_PAINEL) {
+      const { status, corpo } = await chamar(metodo, caminho, deCliente, metodo === 'POST' ? {} : undefined)
+      expect([status, corpo.erro.codigo], caminho).toEqual([403, 'SEM_PERMISSAO'])
+    }
   })
 
   it('7. downloads (e eventos) com licencaId que não é UUID → 422; confirmar com uploadId inválido → 422', async () => {

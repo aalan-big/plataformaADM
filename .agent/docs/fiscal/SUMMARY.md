@@ -41,6 +41,5 @@ Todas as rotas são **só do admin**, respondem no formato da `api-contract` (`c
 
 - **Verificação real em homologação** (roteiro §3; critérios "teste real" das 4 specs): é do usuário, com o `.env` preenchido, os pedidos N3 e N10 à NotaBig e a janela de teste até **2026-12-19**.
 - Premissas a conferir no teste real ou no OpenAPI da NotaBig: DV-14, 20, 23, 26, 30, 32, 34 e 36 ([specs](../../specs/fiscal/README.md#7-divergências-e-lacunas-encontradas)).
-- **DV-35:** o guard de admin do `/v2` não confere papel; o "403 para quem não é admin" das specs depende de decisão do usuário (mexe em `plataforma/seguranca`).
 - Fora desta série: ponte `legado-erp`, cota e franquia, tarefa `conferir-pendentes`, cancelamento, carta de correção, inutilização, XML/DANFE, NFC-e e produção; ADR de troca de provedor (Focus → NotaBig) antes de a ponte usar a NotaBig.
 - Limite conhecido: a `UnidadeDeTrabalho` (pg) e o Prisma não dividem transação; decidir quando a cota entrar.

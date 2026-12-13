@@ -1,5 +1,15 @@
 # Plataforma — Histórico de alterações
 
+## 2026-12-13 — Guard de admin do `/v2` confere o papel ADMIN (DV-35)
+
+**Módulos afetados:** plataforma (segurança); fiscal e backup (as rotas deles passam a exigir ADMIN)
+**Onde:** `apps/api/src/plataforma/seguranca/` (`guarda-de-rotas.ts`, `decorators.ts`), `apps/api/openapi.json`
+
+### Alterado
+- `@RotaDoAdmin()` passou a exigir `role === 'ADMIN'` no token do painel (o `role` é o `tipoUsuario` do login do legado). Token válido sem esse papel → **403 `SEM_PERMISSAO`**; sem token ou token inválido continua **401 `NAO_AUTENTICADO`**. A regra é a mesma do `RolesGuard` do legado (ADMIN por padrão). Antes, qualquer token válido do painel passava.
+- Rotas afetadas (as 12 que usam `@RotaDoAdmin()`): fiscal `GET /v2/fiscal/eu`, `POST` e `GET /v2/fiscal/certificados`, `POST /v2/fiscal/nfe/conferir`, `POST /v2/fiscal/nfe`, `GET /v2/fiscal/nfe/{ref}`; backup `GET /v2/backups`, `GET /v2/backups/{licencaId}/eventos`, `POST /v2/backups/{licencaId}/downloads`; e as 3 rotas antigas do `legado-erp` (`GET /backups`, `GET /backups/{licencaId}/eventos`, `POST /backups/{licencaId}/url-download`), que respondem 403 no formato antigo (`statusCode`, `path`, `message`, mais o `codigo`). O painel só tem usuários `ADMIN` hoje, então ninguém é barrado na prática; a mudança fecha a porta para um token de outro papel.
+- OpenAPI: resposta `403` documentada nas 9 rotas `/v2`.
+
 ## 2026-12-12 — Seed só do ADMIN na build do Render
 
 **Módulos afetados:** plataforma (infra)

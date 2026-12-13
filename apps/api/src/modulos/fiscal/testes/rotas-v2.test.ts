@@ -10,7 +10,7 @@ import { LOGGER } from '../../../plataforma/logs/logger'
 import { RegistroDeRequisicaoMiddleware } from '../../../plataforma/logs/registro-de-requisicao.middleware'
 import { conferirRotasNoBoot } from '../../../plataforma/seguranca/conferir-rotas-no-boot'
 import { SegurancaModule } from '../../../plataforma/seguranca/seguranca.module'
-import { configuracaoDeTeste, tokenDoAdmin, tokenDoErp } from '../../../plataforma/seguranca/testes/apoio'
+import { SEGREDO_DO_ADMIN, configuracaoDeTeste, tokenDoAdmin, tokenDoErp } from '../../../plataforma/seguranca/testes/apoio'
 import { FiscalModule, REGISTRO_DE_NOTAS, RELOGIO } from '../fiscal.module'
 import { logCapturado } from './apoio/log-capturado'
 import { subirNotabigFalsa, type NotabigFalsa } from './apoio/notabig-falsa'
@@ -90,13 +90,39 @@ async function chamar(base: string, caminho: string, cabecalhos: Record<string, 
   return { status: resposta.status, corpo: await resposta.json() }
 }
 
+describe('papel de administrador nas rotas do fiscal (DV-35)', () => {
+  it('as 6 rotas respondem 403 SEM_PERMISSAO para um token válido sem papel ADMIN, sem chamar a NotaBig nem gravar nada', async () => {
+    const deCliente = { Authorization: `Bearer ${tokenDoAdmin(SEGREDO_DO_ADMIN, 'CLIENTE')}` }
+    const chamadas: [string, string, unknown?][] = [
+      ['GET', '/v2/fiscal/eu'],
+      ['POST', '/v2/fiscal/certificados', {}],
+      ['GET', '/v2/fiscal/certificados/11222333000181'],
+      ['POST', '/v2/fiscal/nfe/conferir', {}],
+      ['POST', '/v2/fiscal/nfe', {}],
+      ['GET', '/v2/fiscal/nfe/teste-0001?cnpj=11222333000181'],
+    ]
+    for (const [metodo, caminho, corpo] of chamadas) {
+      const resposta = await fetch(comNotabig.url + caminho, {
+        method: metodo, headers: { 'Content-Type': 'application/json', ...deCliente }, body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      })
+      const json = await resposta.json()
+      expect([resposta.status, json.erro.codigo], `${metodo} ${caminho}`).toEqual([403, 'SEM_PERMISSAO'])
+    }
+    expect([falsa.pedidos.length, registroDasRotas.linhas.length]).toEqual([0, 0])
+  })
+})
+
 describe('GET /v2/fiscal/eu', () => {
   it('14. sem token → 401; token que não é do painel (outro segredo ou token do ERP) → 401', async () => {
     expect((await chamar(comNotabig.url, '/v2/fiscal/eu')).status).toBe(401)
     expect((await chamar(comNotabig.url, '/v2/fiscal/eu', { Authorization: `Bearer ${tokenDoAdmin('outro-segredo-qualquer')}` })).status).toBe(401)
     expect((await chamar(comNotabig.url, '/v2/fiscal/eu', { Authorization: `Bearer ${tokenDoErp()}` })).status).toBe(401)
-    // O "403 para quem não é admin" do critério 14 NÃO é testado: o guard de admin do /v2 não confere
-    // papel (a PLAT-04 deixou @Roles de fora). Divergência DV-35, registrada na FIS-01 (Revisão 3).
+    // Token válido do painel, mas de quem NÃO é administrador (papel CLIENTE ou token sem papel) → 403.
+    // O guard confere o papel desde o ajuste A3 (DV-35 resolvida); antes qualquer token válido passava.
+    for (const role of ['CLIENTE', null]) {
+      const { status, corpo } = await chamar(comNotabig.url, '/v2/fiscal/eu', { Authorization: `Bearer ${tokenDoAdmin(SEGREDO_DO_ADMIN, role)}` })
+      expect([status, corpo.erro.codigo, corpo.erro.detalhes], String(role)).toEqual([403, 'SEM_PERMISSAO', null])
+    }
     expect(falsa.pedidos).toHaveLength(0) // a NotaBig nem foi chamada
   })
 
