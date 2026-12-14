@@ -1,6 +1,6 @@
 # Backup — Resumo da implementação
 
-_Última atualização: 2026-12-02 (BKP-01 a BKP-06)_
+_Última atualização: 2026-12-03 (BKP-01 a BKP-06 e BKP-10; PR #6 mergeado; ADR-003)_
 
 ## Onde o módulo está
 
@@ -45,7 +45,7 @@ _Última atualização: 2026-12-02 (BKP-01 a BKP-06)_
 
 **Próximas specs (todas bloqueadas):**
 
-1. **BKP-07** — virada no nginx. Espera o Portão A (ERP enviando `X-ERP-Versao`, PLAT-10, PLAT-11, PLAT-12), a LIC-05 em produção e os contratos verdes no CI. O agente prepara o diff e o roteiro; quem vira é o usuário.
+1. **BKP-07** — virada no nginx. **Parada até haver acesso à VPS** e o ERP enviar `X-ERP-Versao` (Portão A; PLAT-12 também). A LIC-05 deixou de ser condição ([ADR-003](./adr/ADR-003-REPOSITORIO-E-UM-FORK-VIRADA-DEPOIS.md): o repositório é um fork). O agente prepara o diff e o roteiro; quem vira é o usuário.
 2. **BKP-08** — remover o backup do legado, depois de 7 dias estáveis.
 3. **BKP-09** — schema próprio, depois da fase 2 (e-mail de retenção).
 
@@ -57,10 +57,11 @@ _Última atualização: 2026-12-02 (BKP-01 a BKP-06)_
 
 ## Pendências conhecidas
 
-- **Logs da restauração:** o legado escreve "corrente com buraco" e "download emitido" no `url-download`; o sistema novo não (a aplicação só tem porta de log nas tarefas). Decidir antes da virada se uma spec curta traz de volta.
+- ~~Logs da restauração~~ — resolvido na BKP-10 (2026-12-03): a restauração registra os dois eventos no diário (no legado eram log do Nest, não a tabela `logs`).
 - **`docs/legado-erp/README.md`:** proposta ao usuário de marcar as rotas do backup como "atendidas pelo adaptador (BKP-05)".
 - **Schemas copiados:** se o legado mudar um schema do backup, o teste `legado-erp/testes/esquemas-do-legado.test.ts` quebra; a cópia é atualizada junto.
 - **Verificação ponta a ponta** (skill `verify`) com o nginx de teste fica para a BKP-07 (depende da PLAT-11).
 - **`README.md` do módulo:** cita `features/backup` e `common/storage` como "hoje no legado"; continua certo até a BKP-08.
 - Portão A (`X-ERP-Versao` no ERP desktop, PLAT-10, PLAT-11, PLAT-12) antes da virada (BKP-07).
-- Limite de 5 GB por envio (acordo D-11), fora desta série.
+- Limite de 5 GB por envio (acordo D-11), fora desta série. **Teste de recusa acima do limite feito** (`rotas-v2.test.ts`, casos 4b e 4c).
+- **LIC-05 substituída pelo novo sistema** (decisão do usuário, 2026-12-08): as regras que o backup copiou da LIC-05 (trial da LIC-05, servidor atual) não somem com ela. Vão para o módulo `licenca` (fase 5). Até lá, `licencas-do-backup-sql.ts` continua sendo o único ponto que lê as tabelas da licença; a troca dele é o que a fase 5 precisa cobrir.

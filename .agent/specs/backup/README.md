@@ -16,6 +16,7 @@ Migração do backup em nuvem (ERP → Cloudflare R2) do legado (`features/erp/e
 | BKP-06 | [`SPEC-06-CHAVE-TAREFAS-LEGADO-BACKUP.md`](./completed/SPEC-06-CHAVE-TAREFAS-LEGADO-BACKUP.md) | Legado | Concluída | `BACKUP_TAREFAS_NO_LEGADO` |
 | BKP-07 | [`SPEC-07-VIRADA-BACKUP.md`](./SPEC-07-VIRADA-BACKUP.md) | Infra (usuário) | Backlog | Virada no nginx, volta e semana de observação |
 | BKP-08 | [`SPEC-08-REMOCAO-LEGADO-BACKUP.md`](./SPEC-08-REMOCAO-LEGADO-BACKUP.md) | Legado | Backlog | Backup apagado do legado (menos o e-mail de retenção) |
+| BKP-10 | [`SPEC-10-LOGS-DA-RESTAURACAO-BACKUP.md`](./completed/SPEC-10-LOGS-DA-RESTAURACAO-BACKUP.md) | Sistema novo | Concluída | Restauração registra "corrente com buraco" e "download emitido" no diário |
 | BKP-09 | [`SPEC-09-SCHEMA-PROPRIO-BACKUP.md`](./SPEC-09-SCHEMA-PROPRIO-BACKUP.md) | Sistema novo | Backlog | Tabela em `backup.backups` com Prisma |
 
 ## 2. Dependências
@@ -24,7 +25,7 @@ Migração do backup em nuvem (ERP → Cloudflare R2) do legado (`features/erp/e
 graph TD
     PLAT1[Plataforma bloco 1 · PLAT-01..07] --> S02
     PLAT1 --> S01
-    LIC05([LIC-05 no main]) --> S01
+    LIC05([LIC-05 na develop]) --> S01
     S01[01 · Gravações de contrato] --> S05
     S02[02 · Domínio e casos de uso] --> S03[03 · Infra e /v2]
     S03 --> S04[04 · Tarefas]
@@ -38,7 +39,7 @@ graph TD
     FASE2([Fase 2 · e-mail de retenção]) --> S09
 ```
 
-As specs 02 a 04 andam sem a LIC-05 no `main` (já escritas com a regra dela). A 01 e a 05 precisam dela. A 06 independe de tudo.
+As specs 02 a 04 andam sem a LIC-05 (já escritas com a regra dela). A 01 e a 05 precisam dela **na `develop`**. A 06 independe de tudo. A LIC-05 **não** é condição da virada ([ADR-003](../../docs/backup/adr/ADR-003-REPOSITORIO-E-UM-FORK-VIRADA-DEPOIS.md)); a BKP-07 espera o Portão A e a VPS.
 
 ## 3. Roteamento por tarefa
 

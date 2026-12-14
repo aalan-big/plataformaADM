@@ -12,6 +12,7 @@ import { backupNaoDisponivel, correnteSemFull, naoConfigurado, nenhumBackupNoCic
 import { carregarLicencaDoServidor } from './licenca-do-servidor'
 import type { ArmazenamentoNaNuvem } from './portas/armazenamento-na-nuvem'
 import type { BackupRepositorio } from './portas/backup-repositorio'
+import type { Diario } from './portas/diario'
 import type { LicencasDoBackup } from './portas/licencas-do-backup'
 import type { Relogio } from './portas/relogio'
 
@@ -21,6 +22,8 @@ export class SolicitarRestauracao {
     private readonly repositorio: BackupRepositorio,
     private readonly armazenamento: ArmazenamentoNaNuvem,
     private readonly relogio: Relogio,
+    // O diário (log): o legado registrava o que a restauração entregou, e o suporte usa isso.
+    private readonly diario: Diario,
   ) {}
 
   async executar(entrada: { licencaId: string; hwidDoToken: string | null; hwidDoCorpo?: string; ciclo?: string }) {
@@ -64,6 +67,13 @@ export class SolicitarRestauracao {
     const arquivos = assinados.map(a => a.arquivo)
     // A URL que vence primeiro manda: o ERP precisa de UM prazo para pedir a lista de novo.
     const expiraEm = new Date(Math.min(...assinados.map(a => a.expiraEm.getTime())))
+
+    // Rastro para o suporte (igual ao legado, que escrevia no log e NÃO na tabela "logs").
+    // Se a corrente veio com buraco, é um AVISO: a loja vai restaurar até uma data antiga.
+    if (indisponiveis.length > 0)
+      this.diario.aviso(`[backup] corrente com buraco — licenca=${licenca.id} ciclo=${ciclo} elos ausentes na nuvem: ${indisponiveis.join(', ')}`)
+    // Sempre registra que os links foram emitidos (quem, qual ciclo, quantos arquivos).
+    this.diario.info(`[backup] download emitido — licenca=${licenca.id} ciclo=${ciclo} arquivos=${arquivos.length} hwid=${entrada.hwidDoCorpo ?? entrada.hwidDoToken ?? ''}`)
 
     return {
       ciclo,

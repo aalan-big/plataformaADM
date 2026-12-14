@@ -35,7 +35,7 @@ export function cenario(dados: {
     consultarStatus: new ConsultarStatus(licencas, repositorio, relogio, opcoes),
     solicitarEnvio: new SolicitarEnvio(licencas, repositorio, armazenamento, relogio, opcoes),
     confirmarEnvio: new ConfirmarEnvio(repositorio, armazenamento, relogio),
-    solicitarRestauracao: new SolicitarRestauracao(licencas, repositorio, armazenamento, relogio),
+    solicitarRestauracao: new SolicitarRestauracao(licencas, repositorio, armazenamento, relogio, diario),
     montarPainel: new MontarPainel(licencas, repositorio, relogio),
     listarEventos: new ListarEventos(licencas, repositorio),
     baixarPeloSuporte: new BaixarPeloSuporte(licencas, repositorio, armazenamento, auditoria, relogio),

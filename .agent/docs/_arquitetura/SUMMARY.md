@@ -14,7 +14,7 @@ _Última atualização: 2026-12-09 (fase 0: PLAT-01 a PLAT-12 implementadas)_
 |------|-----------|----------|------------------------|------------|
 | 0 | `plataforma` | Série completa (PLAT-01 a PLAT-12); falta aplicar os roteiros na VPS (usuário) e o ERP mandar `X-ERP-Versao` | — | Pré-requisitos: `X-ERP-Versao`, testes de contrato, versão mínima, migrações no legado |
 | Portão A | — | Fechado | — | |
-| 1 | `backup` | Construção completa em `apps/api` (antes do Portão A, [ADR-001](../backup/adr/ADR-001-CONSTRUIR-ANTES-DO-PORTAO-A.md)): domínio, infra, 7 rotas `/v2`, tarefas (desligadas), chave no legado e as 7 rotas antigas no `legado-erp` com 50 contratos verdes. Faltam BKP-07 (virada), 08 e 09 | 0 | Módulo modelo. Virada exige Portão A, LIC-05 em produção e contratos verdes no CI |
+| 1 | `backup` | Construção completa em `apps/api` (antes do Portão A, [ADR-001](../backup/adr/ADR-001-CONSTRUIR-ANTES-DO-PORTAO-A.md)): domínio, infra, 7 rotas `/v2`, tarefas (desligadas), chave no legado e as 7 rotas antigas no `legado-erp` com 50 contratos verdes. Faltam BKP-07 (virada), 08 e 09 | 0 | Módulo modelo. Virada exige Portão A, acesso à VPS e contratos verdes no CI (LIC-05 dispensada, [ADR-003](../backup/adr/ADR-003-REPOSITORIO-E-UM-FORK-VIRADA-DEPOIS.md)). BKP-10 (logs da restauração) concluída |
 | 2 | `comunicacao` | Não iniciada | 0 | |
 | 3 | `fiscal` | Não iniciada | 0 | |
 | 4 | `identidade`, `catalogo` | Não iniciada | 0 | |
@@ -36,7 +36,7 @@ _Última atualização: 2026-12-09 (fase 0: PLAT-01 a PLAT-12 implementadas)_
 
 ## Trabalho em andamento fora da migração
 
-- Branch `fix/licenca-seguranca` (LIC-05; e `homologacao-render`): correções de segurança da licença no **legado** (revogação no guard, vagas, heartbeat autenticado, confirmação de cadastro). Integrada na `develop` (PR #3); falta chegar a produção.
+- Branch `fix/licenca-seguranca` (LIC-05; e `homologacao-render`): correções de segurança da licença no **legado** (revogação no guard, vagas, heartbeat autenticado, confirmação de cadastro). Integrada na `develop` (PR #3). Este repositório é um fork: ela **não** vai a produção daqui e não bloqueia a virada do backup ([ADR-003](../backup/adr/ADR-003-REPOSITORIO-E-UM-FORK-VIRADA-DEPOIS.md)).
 - Branch `claude/wonderful-gates-97el7n`: reorganização de pastas do legado, sem mudar rotas. Não é a arquitetura-alvo (plano §2).
 
 ## Pendências conhecidas
@@ -45,4 +45,5 @@ _Última atualização: 2026-12-09 (fase 0: PLAT-01 a PLAT-12 implementadas)_
 - P-01 e P-02 respondidos (2026-12-01) e aplicados na PLAT-11: nginx; `SERVER_URL` do painel = domínio público (o `deploy.sh` confere).
 - Docker: adiado para a fase 7 ([ADR-005](./adr/ADR-005-DOCKER-DEPOIS-DO-LEGADO.md), Proposta).
 - ERP desktop mandando `X-ERP-Versao`: checklist para o time do ERP em `docs/erp-cabecalho-versao.md` (entra na próxima versão do ERP).
-- O plano diz para registrar as decisões em `docs/decisoes/`; hoje elas estão em `@/docs/_arquitetura/adr/`. Decidir com o time se ficam aqui ou se são copiadas na fase 0.
+- PLAT-12 (vulnerabilidades, legado e novo): lembrete agendado para 2026-12-09.
+- ~~Registro das decisões em `docs/decisoes/`~~ — feito em 2026-12-03: [`docs/decisoes/README.md`](../../../docs/decisoes/README.md) é o índice; os textos continuam em `adr/` (sem cópia).

@@ -40,6 +40,20 @@ describe('SolicitarRestauracao', () => {
     expect(resposta).toMatchObject({ indisponiveis: [2], cadeiaCompleta: false, restauraAte: new Date('2026-12-01T10:00:00Z'), totalBytes: 1100 })
   })
 
+  it('diário: sempre registra o download emitido; com buraco, registra também o aviso', async () => {
+    // Corrente completa: só a linha "download emitido" (nível info).
+    const elos = corrente(2)
+    const completa = cenario({ registros: elos, objetos: noBucket(elos) })
+    await completa.solicitarRestauracao.executar(pedido)
+    expect(completa.diario.linhas.map(l => l.nivel)).toEqual(['info'])
+    expect(completa.diario.texto).toContain('download emitido — licenca=lic-1 ciclo=2026-11-30 arquivos=3 hwid=HWID-1')
+    // Elo 2 ausente: o aviso do buraco vem antes e lista o elo que sumiu.
+    const furada = cenario({ registros: corrente(3), objetos: noBucket(corrente(3), [2]) })
+    await furada.solicitarRestauracao.executar(pedido)
+    expect(furada.diario.linhas.map(l => l.nivel)).toEqual(['aviso', 'info'])
+    expect(furada.diario.texto).toContain('corrente com buraco — licenca=lic-1 ciclo=2026-11-30 elos ausentes na nuvem: 2')
+  })
+
   it('3. expiraEm é o MENOR prazo entre as URLs', async () => {
     const elos = corrente(2)
     const resposta = await cenario({ registros: elos, objetos: noBucket(elos) }).solicitarRestauracao.executar(pedido)

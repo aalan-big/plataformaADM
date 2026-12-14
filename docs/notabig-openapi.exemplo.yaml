@@ -1,0 +1,831 @@
+# ============================================================================
+# EXEMPLO de contrato da NotaBig (OpenAPI 3.1). NÃO é o contrato oficial.
+#
+# Para que serve: ponto de partida para desenhar a NotaBig como substituta
+# integral da Focus NFe. Os caminhos seguem o mesmo formato que o legado usa
+# hoje (ver docs/focus-rotas-mapeamento.md), para que a migração troque só a
+# URL base e o cliente HTTP, e não a regra de negócio.
+#
+# Tudo que for placeholder (domínios, nomes de campo marcados com "exemplo")
+# precisa ser confirmado com quem desenha a NotaBig antes de virar contrato.
+# ============================================================================
+openapi: 3.1.0
+info:
+  title: NotaBig API (exemplo)
+  version: 0.1.0-exemplo
+  summary: Emissão, consulta e cancelamento de documentos fiscais.
+  description: |
+    Contrato de exemplo para a NotaBig substituir a Focus NFe.
+
+    Regras que valem para todo o contrato:
+    - Toda operação de emissão recebe uma referência (`ref`) criada por quem chama
+      (o ERP). Enviar a mesma `ref` duas vezes não gera duas notas: a segunda
+      chamada devolve a nota que já existe (idempotência).
+    - Emissão é assíncrona: a resposta inicial vem com `status` `processando_autorizacao`,
+      e o resultado final é lido depois por `GET` na mesma referência.
+    - Erros sempre têm o formato `ErroPadrao`, com `codigo` estável para o código decidir.
+servers:
+  - url: https://api.notabig.exemplo
+    description: Produção (placeholder)
+  - url: https://homologacao.notabig.exemplo
+    description: Homologação (placeholder)
+security:
+  - tokenDaConta: []
+
+tags:
+  - name: NFe
+  - name: NFCe
+  - name: NFSe
+  - name: Municipios
+  - name: Empresas
+
+paths:
+  # ── NF-e ───────────────────────────────────────────────────────────────
+  /v1/nfe:
+    post:
+      tags: [NFe]
+      operationId: emitirNfe
+      summary: Envia uma NF-e para autorização
+      parameters:
+        - $ref: '#/components/parameters/Referencia'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotaFiscalEntrada'
+      responses:
+        '202':
+          description: Recebida. A autorização ainda está em andamento.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaFiscalResposta'
+        '200':
+          description: A referência já existia. Devolve a nota que foi criada antes (idempotência).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaFiscalResposta'
+        '422':
+          description: Dados fiscais inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+
+  /v1/nfe/{ref}:
+    get:
+      tags: [NFe]
+      operationId: consultarNfe
+      summary: Consulta o status de uma NF-e pela referência
+      parameters:
+        - $ref: '#/components/parameters/RefNoCaminho'
+        - name: completa
+          in: query
+          required: false
+          description: Quando `true`, devolve também os links de XML e PDF e a mensagem completa da SEFAZ.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Estado atual da nota.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaFiscalResposta'
+        '404':
+          $ref: '#/components/responses/NaoEncontrado'
+
+  /v1/nfe/{ref}/cancelamento:
+    post:
+      tags: [NFe]
+      operationId: cancelarNfe
+      summary: Cancela uma NF-e autorizada
+      parameters:
+        - $ref: '#/components/parameters/RefNoCaminho'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Cancelamento'
+      responses:
+        '200':
+          description: Cancelamento registrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaFiscalResposta'
+        '422':
+          description: A nota não pode ser cancelada (por exemplo, prazo vencido).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErroPadrao'
+
+  /v1/nfe/{ref}/carta-correcao:
+    post:
+      tags: [NFe]
+      operationId: cartaDeCorrecaoNfe
+      summary: Envia carta de correção (só NF-e)
+      parameters:
+        - $ref: '#/components/parameters/RefNoCaminho'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CartaDeCorrecao'
+      responses:
+        '202':
+          description: Carta recebida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaFiscalResposta'
+
+  /v1/nfe/inutilizacao:
+    post:
+      tags: [NFe]
+      operationId: inutilizarNfe
+      summary: Inutiliza uma faixa de numeração
+      description: |
+        Não usa `ref`, porque o evento é identificado pela própria faixa
+        (CNPJ, série, número inicial e final). Por isso a idempotência vem
+        do cabeçalho `Idempotency-Key`, enviado por quem chama.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Inutilizacao'
+      responses:
+        '200':
+          description: Faixa inutilizada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inutilizacao'
+
+  # ── NFC-e (mesma forma da NF-e, sem carta de correção) ─────────────────
+  /v1/nfce:
+    post:
+      tags: [NFCe]
+      operationId: emitirNfce
+      summary: Envia uma NFC-e para autorização
+      parameters:
+        - $ref: '#/components/parameters/Referencia'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotaFiscalEntrada'
+      responses:
+        '202':
+          description: Recebida. A autorização ainda está em andamento.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaFiscalResposta'
+        '200':
+          description: A referência já existia (idempotência).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaFiscalResposta'
+
+  /v1/nfce/{ref}:
+    get:
+      tags: [NFCe]
+      operationId: consultarNfce
+      summary: Consulta o status de uma NFC-e pela referência
+      parameters:
+        - $ref: '#/components/parameters/RefNoCaminho'
+        - name: completa
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Estado atual da nota.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaFiscalResposta'
+        '404':
+          $ref: '#/components/responses/NaoEncontrado'
+
+  /v1/nfce/{ref}/cancelamento:
+    post:
+      tags: [NFCe]
+      operationId: cancelarNfce
+      summary: Cancela uma NFC-e autorizada
+      parameters:
+        - $ref: '#/components/parameters/RefNoCaminho'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Cancelamento'
+      responses:
+        '200':
+          description: Cancelamento registrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaFiscalResposta'
+
+  /v1/nfce/inutilizacao:
+    post:
+      tags: [NFCe]
+      operationId: inutilizarNfce
+      summary: Inutiliza uma faixa de numeração de NFC-e
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Inutilizacao'
+      responses:
+        '200':
+          description: Faixa inutilizada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inutilizacao'
+
+  # ── NFS-e (nacional e municipal) ───────────────────────────────────────
+  /v1/nfse/nacional:
+    post:
+      tags: [NFSe]
+      operationId: emitirNfseNacional
+      summary: Emite NFS-e pelo padrão nacional
+      parameters:
+        - $ref: '#/components/parameters/Referencia'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NfseEntrada'
+      responses:
+        '202':
+          description: Recebida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaFiscalResposta'
+
+  /v1/nfse/nacional/{ref}:
+    get:
+      tags: [NFSe]
+      operationId: consultarNfseNacional
+      summary: Consulta uma NFS-e nacional pela referência
+      parameters:
+        - $ref: '#/components/parameters/RefNoCaminho'
+      responses:
+        '200':
+          description: Estado atual.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaFiscalResposta'
+        '404':
+          $ref: '#/components/responses/NaoEncontrado'
+    delete:
+      tags: [NFSe]
+      operationId: cancelarNfseNacional
+      summary: Cancela uma NFS-e nacional
+      parameters:
+        - $ref: '#/components/parameters/RefNoCaminho'
+      responses:
+        '200':
+          description: Cancelamento registrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaFiscalResposta'
+
+  /v1/nfse/municipal:
+    post:
+      tags: [NFSe]
+      operationId: emitirNfseMunicipal
+      summary: Emite NFS-e pelo padrão da prefeitura (rota municipal)
+      parameters:
+        - $ref: '#/components/parameters/Referencia'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NfseEntrada'
+      responses:
+        '202':
+          description: Recebida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaFiscalResposta'
+
+  /v1/nfse/municipal/{ref}:
+    get:
+      tags: [NFSe]
+      operationId: consultarNfseMunicipal
+      summary: Consulta uma NFS-e municipal pela referência
+      parameters:
+        - $ref: '#/components/parameters/RefNoCaminho'
+      responses:
+        '200':
+          description: Estado atual.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaFiscalResposta'
+    delete:
+      tags: [NFSe]
+      operationId: cancelarNfseMunicipal
+      summary: Cancela uma NFS-e municipal
+      parameters:
+        - $ref: '#/components/parameters/RefNoCaminho'
+      responses:
+        '200':
+          description: Cancelamento registrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaFiscalResposta'
+
+  # ── Municípios ─────────────────────────────────────────────────────────
+  /v1/municipios:
+    get:
+      tags: [Municipios]
+      operationId: buscarMunicipio
+      summary: Procura município por UF e nome
+      parameters:
+        - name: sigla_uf
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Z]{2}$'
+        - name: nome_municipio
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista de municípios encontrados.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Municipio'
+
+  /v1/municipios/{codigo_ibge}:
+    get:
+      tags: [Municipios]
+      operationId: consultarMunicipio
+      summary: Consulta um município pelo código IBGE (com exigências e rota de NFS-e)
+      parameters:
+        - name: codigo_ibge
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9]{7}$'
+      responses:
+        '200':
+          description: Município com a rota de NFS-e e as exigências.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Municipio'
+        '404':
+          $ref: '#/components/responses/NaoEncontrado'
+
+  # ── Empresas (cadastro do emitente na NotaBig) ─────────────────────────
+  /v1/empresas:
+    get:
+      tags: [Empresas]
+      operationId: buscarEmpresaPorCnpj
+      summary: Procura a empresa pelo CNPJ
+      security:
+        - tokenParceiro: []
+      parameters:
+        - name: cnpj
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9]{14}$'
+      responses:
+        '200':
+          description: Empresa encontrada (lista com zero ou um item).
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Empresa'
+    post:
+      tags: [Empresas]
+      operationId: criarEmpresa
+      summary: Cadastra a empresa emitente
+      security:
+        - tokenParceiro: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Empresa'
+      responses:
+        '201':
+          description: Empresa criada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Empresa'
+        '422':
+          $ref: '#/components/responses/DadosInvalidos'
+
+  /v1/empresas/{id}:
+    get:
+      tags: [Empresas]
+      operationId: consultarEmpresa
+      summary: Consulta a empresa pelo id da NotaBig
+      parameters:
+        - $ref: '#/components/parameters/IdEmpresa'
+      responses:
+        '200':
+          description: Empresa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Empresa'
+        '404':
+          $ref: '#/components/responses/NaoEncontrado'
+    put:
+      tags: [Empresas]
+      operationId: atualizarEmpresa
+      summary: Atualiza dados da empresa, certificado, CSC e rota de NFS-e
+      parameters:
+        - $ref: '#/components/parameters/IdEmpresa'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Empresa'
+      responses:
+        '200':
+          description: Empresa atualizada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Empresa'
+        '422':
+          $ref: '#/components/responses/DadosInvalidos'
+
+components:
+  securitySchemes:
+    tokenDaConta:
+      type: http
+      scheme: bearer
+      description: "Token da conta da loja. Exemplo: a Focus usa Basic Auth com o token no usuário. Confirmar o esquema da NotaBig."
+    tokenParceiro:
+      type: http
+      scheme: bearer
+      description: Token do parceiro (plataforma), usado só para cadastrar e consultar empresas.
+
+  parameters:
+    Referencia:
+      name: ref
+      in: query
+      required: true
+      description: Identificador criado por quem chama. A mesma referência nunca gera duas notas.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 60
+    RefNoCaminho:
+      name: ref
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 60
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Chave criada por quem chama, para garantir que a mesma faixa não seja inutilizada duas vezes.
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 100
+    IdEmpresa:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+
+  responses:
+    NaoAutenticado:
+      description: Token ausente ou inválido.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErroPadrao'
+    NaoEncontrado:
+      description: Não encontrado.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErroPadrao'
+    DadosInvalidos:
+      description: Dados inválidos. O campo `detalhes` diz qual campo e por quê.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErroPadrao'
+
+  schemas:
+    StatusNota:
+      type: string
+      description: Estados que a nota pode ter. Os quatro primeiros são os que o legado trata hoje.
+      enum:
+        - processando_autorizacao
+        - autorizado
+        - erro_autorizacao
+        - cancelado
+        - inutilizado
+
+    ErroPadrao:
+      type: object
+      required: [codigo, mensagem]
+      properties:
+        codigo:
+          type: string
+          description: Código estável, usado pelo cliente para decidir. Nunca depender do texto de `mensagem`.
+          examples: [CAMPO_OBRIGATORIO, NOTA_NAO_ENCONTRADA, PRAZO_CANCELAMENTO_VENCIDO]
+        mensagem:
+          type: string
+          description: Texto em português, para mostrar a quem opera.
+        detalhes:
+          type: array
+          items:
+            type: object
+            required: [campo, mensagem]
+            properties:
+              campo:
+                type: string
+              mensagem:
+                type: string
+
+    NotaFiscalEntrada:
+      type: object
+      description: |
+        Corpo da emissão. Exemplo com os campos principais. A lista completa
+        (itens, impostos, pagamentos, transporte) precisa ser fechada com o time
+        da NotaBig e com o mapeamento atual em
+        apps/server/src/common/focus-nfe/focus-payload.mapper.ts.
+      required: [natureza_operacao, data_emissao, itens]
+      properties:
+        natureza_operacao:
+          type: string
+          examples: ['Venda de mercadoria']
+        data_emissao:
+          type: string
+          format: date-time
+        emitente:
+          type: object
+          description: Opcional. Se a empresa já está cadastrada, a NotaBig usa os dados dela.
+          properties:
+            cnpj:
+              type: string
+              pattern: '^[0-9]{14}$'
+        destinatario:
+          type: object
+          properties:
+            cnpj:
+              type: string
+              pattern: '^[0-9]{14}$'
+            cpf:
+              type: string
+              pattern: '^[0-9]{11}$'
+            nome:
+              type: string
+        itens:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [descricao, quantidade, valor_unitario]
+            properties:
+              descricao:
+                type: string
+              quantidade:
+                type: number
+                exclusiveMinimum: 0
+              valor_unitario:
+                type: number
+                minimum: 0
+        pagamentos:
+          type: array
+          items:
+            type: object
+            properties:
+              forma:
+                type: string
+                examples: ['01']
+              valor:
+                type: number
+                minimum: 0
+
+    NfseEntrada:
+      type: object
+      description: Exemplo. Os campos do serviço (código de tributação, alíquota, tomador) dependem do padrão e do município.
+      required: [ref_servico, tomador, servico]
+      properties:
+        ref_servico:
+          type: string
+          description: Descrição do serviço prestado no sentido do ERP. Campo de exemplo.
+        tomador:
+          type: object
+          properties:
+            cnpj:
+              type: string
+              pattern: '^[0-9]{14}$'
+            cpf:
+              type: string
+              pattern: '^[0-9]{11}$'
+            nome:
+              type: string
+        servico:
+          type: object
+          required: [valor]
+          properties:
+            valor:
+              type: number
+              minimum: 0
+            codigo_municipio:
+              type: string
+              pattern: '^[0-9]{7}$'
+
+    NotaFiscalResposta:
+      type: object
+      required: [ref, status]
+      properties:
+        ref:
+          type: string
+        status:
+          $ref: '#/components/schemas/StatusNota'
+        status_sefaz:
+          type: [string, 'null']
+          description: "Código devolvido pela SEFAZ, quando houver (ex.: 100 = autorizado)."
+        mensagem_sefaz:
+          type: [string, 'null']
+        chave_nfe:
+          type: [string, 'null']
+          pattern: '^[0-9]{44}$'
+        numero:
+          type: [integer, 'null']
+        serie:
+          type: [integer, 'null']
+        caminho_xml:
+          type: [string, 'null']
+          description: Só vem com `completa=true`. Link para baixar o XML.
+        caminho_pdf:
+          type: [string, 'null']
+          description: Só vem com `completa=true`. Link para baixar o DANFE ou o PDF.
+
+    Cancelamento:
+      type: object
+      required: [justificativa]
+      properties:
+        justificativa:
+          type: string
+          minLength: 15
+          maxLength: 255
+
+    CartaDeCorrecao:
+      type: object
+      required: [correcao]
+      properties:
+        correcao:
+          type: string
+          minLength: 15
+          maxLength: 1000
+
+    Inutilizacao:
+      type: object
+      required: [cnpj, serie, numero_inicial, numero_final, justificativa]
+      properties:
+        cnpj:
+          type: string
+          pattern: '^[0-9]{14}$'
+        serie:
+          type: integer
+          minimum: 0
+        numero_inicial:
+          type: integer
+          minimum: 1
+        numero_final:
+          type: integer
+          minimum: 1
+        justificativa:
+          type: string
+          minLength: 15
+          maxLength: 255
+        protocolo:
+          type: [string, 'null']
+          description: Preenchido na resposta, quando a SEFAZ confirma a inutilização.
+
+    Municipio:
+      type: object
+      required: [codigo_ibge, nome, uf]
+      properties:
+        codigo_ibge:
+          type: string
+          pattern: '^[0-9]{7}$'
+        nome:
+          type: string
+        uf:
+          type: string
+          pattern: '^[A-Z]{2}$'
+        rota_nfse:
+          type: [string, 'null']
+          enum: [nacional, municipal, null]
+          description: Como a prefeitura recebe a NFS-e. Null quando a cidade não tem rota conhecida.
+
+    Empresa:
+      type: object
+      required: [cnpj, razao_social, inscricao_estadual, codigo_regime_tributario, ambiente]
+      properties:
+        id:
+          type: string
+          readOnly: true
+        cnpj:
+          type: string
+          pattern: '^[0-9]{14}$'
+        razao_social:
+          type: string
+        nome_fantasia:
+          type: string
+        inscricao_estadual:
+          type: string
+        inscricao_municipal:
+          type: string
+        codigo_regime_tributario:
+          type: integer
+          enum: [1, 2, 3]
+          description: 1 = Simples Nacional, 2 = Simples Nacional excesso de sublimite, 3 = Regime normal. Confirmar.
+        ambiente:
+          type: integer
+          enum: [1, 2]
+          description: 1 = produção, 2 = homologação. Confirmar, porque o legado trata qualquer valor diferente de 1 como homologação.
+        endereco:
+          type: object
+          properties:
+            logradouro: {type: string}
+            numero: {type: string}
+            bairro: {type: string}
+            municipio: {type: string}
+            codigo_municipio: {type: string, pattern: '^[0-9]{7}$'}
+            uf: {type: string, pattern: '^[A-Z]{2}$'}
+            cep: {type: string, pattern: '^[0-9]{8}$'}
+        certificado:
+          type: object
+          writeOnly: true
+          description: Certificado A1. Enviado só na escrita, nunca devolvido.
+          required: [arquivo_base64, senha]
+          properties:
+            arquivo_base64: {type: string}
+            senha: {type: string, format: password}
+        csc:
+          type: object
+          writeOnly: true
+          description: Código de segurança do contribuinte, para NFC-e.
+          required: [id, codigo]
+          properties:
+            id: {type: string}
+            codigo: {type: string, format: password}
+        rota_nfse:
+          type: [string, 'null']
+          enum: [nacional, municipal, null]

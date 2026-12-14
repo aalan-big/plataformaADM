@@ -5,10 +5,12 @@
 | Status       | Backlog |
 | Lugar        | Infra (VPS; executada pelo usuário) + `infra/nginx/rotas.conf` |
 | Fase         | 1 · Backup |
-| Dependências | SPEC-04, SPEC-05, SPEC-06; PLAT-06, PLAT-08, PLAT-11; **Portão A** e **LIC-05 em produção** ([ADR-001](../../docs/backup/adr/ADR-001-CONSTRUIR-ANTES-DO-PORTAO-A.md)) |
+| Dependências | SPEC-04, SPEC-05, SPEC-06; PLAT-06, PLAT-08, PLAT-11; **Portão A** e acesso à VPS ([ADR-003](../../docs/backup/adr/ADR-003-REPOSITORIO-E-UM-FORK-VIRADA-DEPOIS.md); a LIC-05 deixou de ser condição) ([ADR-001](../../docs/backup/adr/ADR-001-CONSTRUIR-ANTES-DO-PORTAO-A.md)) |
 | Bloqueia     | SPEC-08 |
 | Referência   | [acordo](../../docs/backup/ACORDO.md) D-18, D-21; [acordo da plataforma](../../docs/plataforma/ACORDO.md) P-01, P-02; skill `strangler` §5 e §6; regra `strangler-migration` §5 |
 
+> **Revisão 3 (2026-12-03) — ADR-003:** a LIC-05 sai das dependências e do checklist (o repositório é um fork); entra o acesso à VPS. O `X-ERP-Versao` segue como condição da virada. A spec continua em Backlog, pronta para quando houver VPS.
+>
 > **Revisão 2 (2026-12-01) — P-02 respondido:** o `SERVER_URL` do painel já aponta para o domínio público desde a PLAT-11, então o passo 3 da §6.3 e o passo 3 da §6.4 **não se aplicam** (o painel passa pelo nginx). O item do checklist sobre P-01/P-02 fica cumprido com a PLAT-11 aplicada.
 >
 > **Revisão 1 (2026-12-01) — plataforma PLAT-06:** o checklist da virada ganhou o `npm audit` verde (PLAT-12), decisão do usuário.
@@ -46,7 +48,8 @@ Nenhuma migração. Os dois sistemas gravam na mesma `public.backups` (acordo D-
 
 - [ ] `npm audit` do CI verde e bloqueante (plataforma PLAT-12 concluída)
 - [ ] Portão A: ERP enviando `X-ERP-Versao` (PLAT-08 mostra versões nas chamadas), versão mínima pronta (PLAT-09), banco do legado com migrações (PLAT-10)
-- [ ] LIC-05 em produção (a branch `fix/licenca-seguranca` no `main` e publicada)
+- [ ] ~~LIC-05 em produção~~ (dispensado, ADR-003: o repositório é um fork e a LIC-05 fica na `develop`)
+- [ ] Acesso à VPS (sem ele, esta spec fica pronta e parada)
 - [ ] CI verde no commit publicado, com as 50 gravações de contrato passando contra o adaptador (SPEC-05)
 - [ ] Relatório da semana anterior guardado: `node infra/relatorios/chamadas-por-rota.mjs <log> --desde <data> --prefixo /erp/backup` e `--prefixo /backups` (5xx e p95 por rota)
 - [ ] Backup do banco (`pg_dump`) feito no dia

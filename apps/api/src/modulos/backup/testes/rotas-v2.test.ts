@@ -147,6 +147,21 @@ describe('rotas /v2 do backup', () => {
     expect(corpo.erro.detalhes[0]).toEqual({ campo: 'tamanhoBytes', mensagem: 'Arquivo pequeno demais para ser um backup válido.' })
   })
 
+  // 4b. Limite de 5 GiB por envio (acordo D-11): 1 byte acima do máximo tem que ser recusado com 422.
+  it('4b. tamanhoBytes acima de 5 GiB → 422 com a mensagem de limite (D-11)', async () => {
+    const acimaDoLimite = 5 * 1024 * 1024 * 1024 + 1 // o máximo aceito é exatamente 5 GiB
+    const { status, corpo } = await chamar('POST', '/v2/erp/backups/envios', doErp(), { ...envioValido, tamanhoBytes: acimaDoLimite })
+    expect(status).toBe(422)
+    expect(corpo.erro.codigo).toBe('ENTRADA_INVALIDA')
+    expect(corpo.erro.detalhes[0]).toEqual({ campo: 'tamanhoBytes', mensagem: 'Arquivo acima do limite por envio.' })
+  })
+
+  it('4c. tamanhoBytes exatamente 5 GiB passa do schema (fronteira aceita)', async () => {
+    const noLimite = 5 * 1024 * 1024 * 1024
+    const { status } = await chamar('POST', '/v2/erp/backups/envios', doErp(), { ...envioValido, tamanhoBytes: noLimite })
+    expect(status).not.toBe(422) // pode ser 201 ou outra regra de negócio, mas não a validação de tamanho
+  })
+
   it('5. hwid no corpo é ignorado: vale só o do token', async () => {
     const { status } = await chamar('POST', '/v2/erp/backups/envios', doErp(), { ...envioValido, hwid: 'OUTRA-MAQUINA' })
     expect(status).toBe(201) // sem BACKUP_HWID_DIVERGENTE no /v2 (acordo D-13)

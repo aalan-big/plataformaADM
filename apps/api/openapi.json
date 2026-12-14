@@ -22,6 +22,27 @@
         ]
       }
     },
+    "/v2/saude/versao": {
+      "get": {
+        "operationId": "SaudeVersaoController_verificarVersao",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaDaVersao"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "SaudeVersao"
+        ]
+      }
+    },
     "/v2/erp/backups/status": {
       "get": {
         "operationId": "ErpBackupsController_status",
@@ -285,6 +306,32 @@
             "required": [
               "status",
               "banco"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "RespostaDaVersao": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "versao": {
+                "type": "string"
+              },
+              "servidor": {
+                "type": "string",
+                "enum": [
+                  "api-nova"
+                ]
+              }
+            },
+            "required": [
+              "versao",
+              "servidor"
             ]
           }
         },
