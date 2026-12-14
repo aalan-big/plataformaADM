@@ -22,7 +22,7 @@ Fatos que importam:
 
 ## 2. Decisão
 
-1. O `fiscal` pode ter rotas `/v2/erp/fiscal/*` com `@RotaDoErp()` (token RS256 da licença + `X-ERP-Versao`), **construídas e testadas**, nos limites da spec [FIS-09](../../../specs/active/SPEC-09-INTERFACE-ERP-FISCAL.md):
+1. O `fiscal` pode ter rotas `/v2/erp/fiscal/*` com `@RotaDoErp()` (token RS256 da licença + `X-ERP-Versao`), **construídas e testadas**, nos limites da spec [FIS-09](../../../specs/fiscal/completed/SPEC-09-INTERFACE-ERP-FISCAL.md):
    - só **NF-e** (modelo 55), pela **NotaBig**, só em **homologação** (`FISCAL_AMBIENTES_LIBERADOS=2`, o padrão): as mesmas travas da ADR-001;
    - o **CNPJ vem da licença**, nunca da URL; o corpo só é conferido contra ele;
    - a licença é conferida **a cada chamada** (status, vencimento, módulo `NFE`), com adaptador de leitura em **um** arquivo de `infra/legado/` (como o backup);

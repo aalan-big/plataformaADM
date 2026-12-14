@@ -2,16 +2,26 @@
 
 | Campo        | Valor |
 |--------------|-------|
-| Status       | Em andamento (desde 2026-12-14) — aprovada em 2026-12-14 com as recomendações das perguntas Q-1 a Q-5 |
+| Status       | Concluída (2026-12-14), com a verificação real em homologação **não verificada** (do usuário) |
 | Lugar        | Sistema novo (`apps/api/src/modulos/fiscal/`, `apps/api/src/plataforma/seguranca/`, `apps/api/src/modulos/backup/http/`); docs em `docs/` |
-| Fase         | 3 · Fiscal, construção antecipada ([ADR-001](../../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md)), **ampliada pela [ADR-002 do fiscal](../../docs/fiscal/adr/ADR-002-ROTAS-V2-DO-ERP-ANTES-DA-ORDEM.md) (aceita em 2026-12-14)** |
+| Fase         | 3 · Fiscal, construção antecipada ([ADR-001](../../../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md)), **ampliada pela [ADR-002 do fiscal](../../../docs/fiscal/adr/ADR-002-ROTAS-V2-DO-ERP-ANTES-DA-ORDEM.md) (aceita em 2026-12-14)** |
 | Dependências | FIS-01 a FIS-07 (concluídas), PLAT-04 (guard do ERP), backup BKP-03 (a interface que serve de modelo). Para o teste real: janela da NotaBig até 2026-12-19 e `.env` do usuário |
 | Bloqueia     | Ponte `legado-erp` do fiscal (agora **FIS-13**, ver Revisão 6 do índice), FIS-10 (franquia/cota: precisa da licença resolvida aqui) |
-| Referência   | [`api-contract`](../../rules/api-contract.md) §1 a §6 e §10; [`docs/erp-cabecalho-versao.md`](../../../docs/erp-cabecalho-versao.md); [`docs/fiscal-v2/10`](../../../docs/fiscal-v2/10-pendencias-e-divergencias-notabig.md) U1; [`docs/fiscal-v2/02`](../../../docs/fiscal-v2/02-planejamento-nfe-mvp.md) §2.5 (porta de direitos com adaptador em `infra/legado/`); controller de referência `apps/api/src/modulos/backup/http/erp-backups.controller.ts` |
+| Referência   | [`api-contract`](../../../rules/api-contract.md) §1 a §6 e §10; [`docs/erp-cabecalho-versao.md`](../../../../docs/erp-cabecalho-versao.md); [`docs/fiscal-v2/10`](../../../../docs/fiscal-v2/10-pendencias-e-divergencias-notabig.md) U1; [`docs/fiscal-v2/02`](../../../../docs/fiscal-v2/02-planejamento-nfe-mvp.md) §2.5 (porta de direitos com adaptador em `infra/legado/`); controller de referência `apps/api/src/modulos/backup/http/erp-backups.controller.ts` |
 
 > **Revisão 1 (2026-12-14) — o teste de conformidade muda de pasta (decisão do usuário):** a spec mandava criar `plataforma/seguranca/testes/rotas-do-erp-padrao.test.ts` subindo os módulos `backup` e `fiscal`. Isso é **impossível**: a regra `plataforma-nao-conhece-modulos` do dependency-cruiser proíbe qualquer arquivo de `src/plataforma/` (testes inclusive) de importar `src/modulos/` (confirmado com um arquivo de prova: `npm run fronteiras` falha com 1 violação). O teste passa a ficar em **`apps/api/testes/rotas-do-erp-padrao.test.ts`**, fora do `src/` (onde já moram `testes/contrato`, `testes/fronteiras` e `testes/mutacao`) e dentro do projeto `integracao` do Vitest (`testes/**/*.test.ts`), que precisa de PostgreSQL. Os casos P4 e P5 não mudam. A listagem das rotas (`DiscoveryService`) fica dentro do próprio teste (nenhum arquivo novo de produção). O teste do decorator (P1 a P3) continua em `plataforma/seguranca/testes/`, porque não importa módulo nenhum. Nada em `vitest.config.ts` nem em `.dependency-cruiser.cjs` mudou.
 >
 > **Revisão 2 (2026-12-14) — o decorator devolve `hwid`, o backup chama de `hwidDoToken`:** §6.A.2 dizia que `licencaDoToken(req)` "vira `licenca`". Mas os casos de uso do backup recebem o campo `hwidDoToken`, e o decorator devolve `hwid` (§6.A.1). O controller do backup ganhou uma conversão de uma linha (`entradaDa(licenca)`), só de nome. Nenhuma resposta, guard ou esquema mudou.
+
+> **Revisão 3 (2026-12-14) — decisões e desvios da implementação:**
+> - **Módulos-base (decisão do usuário):** o legado soma três origens de módulos (base `incluidoPorPadrao` + plano + extras vigentes); a §5 só cita plano + extras. Decidido **seguir a spec**: o `LicencasDoFiscalSql` não conta os módulos-base. Diferença conhecida: se o NFE virar módulo-base, o legado libera e o `/v2` recusa.
+> - **Guard dentro do caso de uso:** a conferência de "máquina revogada" (§6.B.4, passo 1) ficou dentro do `ResolverEmitente` (recebe o `hwid`), sem um caso de uso separado. Mesmo comportamento: 401 antes do pipe e antes de ler a licença. O `ResolverEmitente` devolve também a `licenca` inteira, para a `config` não ler a base de novo.
+> - **`numero` ignorado:** na emissão, um `numero` no corpo do ERP é descartado (D-7: a plataforma aloca). Na **conferência** o `numero` continua exigido (DV-54).
+> - **Cancelamento e carta sem `cnpj` no corpo:** dois DTOs novos em `esquemas.ts` (`PedidoDeCancelamentoDoErpDto`, `PedidoDeCartaDoErpDto`); a inutilização mantém o `cnpj` no corpo, só conferido contra a ficha.
+> - **`LICENCA_NAO_ATIVA` na config:** pelo HTTP é inalcançável (o guard recusa licença não ativa com 403 até na config, §6.B.1); a pendência existe no caso de uso. Certificado `AUSENTE` não gera pendência (a §4.2 só lista `CERTIFICADO_VENCIDO`).
+> - **Isolamento entre lojas:** quem garante o 404 da nota de outra loja é a pergunta à NotaBig pelo CNPJ **da licença** (o cancelamento consulta a NotaBig mesmo sem registro local, D-2 da FIS-05).
+> - **Fora da lista (arquivos de apoio):** `testes/apoio/app-do-fiscal.ts` e `rotas-v2.test.ts` (troca padrão da porta `LICENCAS_DO_FISCAL` por uma em memória, porque o `FiscalModule` passou a pedir o banco); `testes/apoio/licencas-sql.ts` e `testes/em-memoria/licencas-do-fiscal-em-memoria.ts` (semeadura e porta em memória); `LICENCAS_DO_FISCAL` exportado do `fiscal.module.ts`.
+> - **Pendências levadas à FIS-13/FIS-10:** a `orientacao` de nota PROCESSANDO e algumas mensagens ainda citam a URL do painel (`GET /v2/fiscal/nfe/...`); cancelar uma `ref` inexistente grava uma linha de evento antes do 404.
 
 ## 1. Objetivo
 
@@ -269,17 +279,17 @@ async emitir(
 
 ## 9. Critérios de aceite
 
-- [ ] `@LicencaDoErp()` existe, falha alto sem `@RotaDoErp()`, e o backup o usa; os testes do backup e as 50 gravações de contrato (`legado-erp`) continuam verdes, e o `openapi.json` do backup não muda
-- [ ] O teste de conformidade (`apps/api/testes/rotas-do-erp-padrao.test.ts`) falha de propósito se uma rota `/v2/erp/*` perder o `@RotaDoErp()` (prova com um controller de teste)
-- [ ] `docs/erp-v2-padrao.md` existe e as rotas do backup e do fiscal estão listadas
-- [ ] As 12 rotas `/v2/erp/fiscal/*` respondem como a §4, com `{ data }`/`{ erro }` e os códigos da §4.3
-- [ ] Sem `X-ERP-Versao` → 400 `ERP_VERSAO_AUSENTE`; sem token → 401; máquina revogada → 401 `LICENCA_HWID_REVOGADO` (mesmo com o corpo errado)
-- [ ] Licença não ativa, vencida, sem módulo `NFE` ou sem ficha: o erro certo (§4.3); a `config` responde mesmo sem o módulo, com `pendencias`
-- [ ] Corpo com CNPJ ou ambiente diferente da ficha: recusado **antes** de qualquer chamada à NotaBig
-- [ ] Uma licença não alcança a nota de outra (404)
-- [ ] Nenhum segredo (certificado, senha, token da NotaBig) em resposta ou log; o CNPJ da ficha **não** aparece na mensagem de `CNPJ_DIFERENTE_DA_LICENCA`
-- [ ] Nenhuma migração, nenhuma tabela nova, nenhuma escrita no `public`; só um arquivo do fiscal lê tabelas da licença
-- [ ] `npm run typecheck`, `fronteiras`, `openapi:conferir` e `npm run test:api` verdes, rodados uma vez ao fim
+- [x] `@LicencaDoErp()` existe, falha alto sem `@RotaDoErp()`, e o backup o usa; os testes do backup e as 50 gravações de contrato (`legado-erp`) continuam verdes, e o `openapi.json` do backup não muda
+- [x] O teste de conformidade (`apps/api/testes/rotas-do-erp-padrao.test.ts`) falha de propósito se uma rota `/v2/erp/*` perder o `@RotaDoErp()` (prova com um controller de teste)
+- [x] `docs/erp-v2-padrao.md` existe e as rotas do backup e do fiscal estão listadas
+- [x] As 12 rotas `/v2/erp/fiscal/*` respondem como a §4, com `{ data }`/`{ erro }` e os códigos da §4.3
+- [x] Sem `X-ERP-Versao` → 400 `ERP_VERSAO_AUSENTE`; sem token → 401; máquina revogada → 401 `LICENCA_HWID_REVOGADO` (mesmo com o corpo errado)
+- [x] Licença não ativa, vencida, sem módulo `NFE` ou sem ficha: o erro certo (§4.3); a `config` responde mesmo sem o módulo, com `pendencias`
+- [x] Corpo com CNPJ ou ambiente diferente da ficha: recusado **antes** de qualquer chamada à NotaBig
+- [x] Uma licença não alcança a nota de outra (404)
+- [x] Nenhum segredo (certificado, senha, token da NotaBig) em resposta ou log; o CNPJ da ficha **não** aparece na mensagem de `CNPJ_DIFERENTE_DA_LICENCA`
+- [x] Nenhuma migração, nenhuma tabela nova, nenhuma escrita no `public`; só um arquivo do fiscal lê tabelas da licença
+- [x] `npm run typecheck`, `fronteiras`, `openapi:conferir` e `npm run test:api` verdes, rodados uma vez ao fim
 - [ ] **Verificação real (usuário):** `GET /v2/erp/fiscal/config` e uma emissão em homologação com um token RS256 de uma licença de teste, dentro da janela até 2026-12-19. Marcado como **não verificado** até lá
 
 ## 10. Casos de teste

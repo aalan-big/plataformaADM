@@ -2,6 +2,31 @@
 
 > Acumulado, mais recente no topo. Uma entrada por spec concluída (ou por mudança de comportamento na trilha leve). Skill `doc` §7.2.
 
+## 2026-12-14 — FIS-09 Interface do ERP no `/v2` (`/v2/erp/fiscal/*`) e padrão comum com o backup
+
+**Módulos afetados:** fiscal; `plataforma/seguranca` (decorator novo); backup (só refatoração, nenhuma resposta muda)
+**Onde:** apps/api, docs/
+
+### Adicionado
+- **Parte A, padrão único:** decorator `@LicencaDoErp()` (`{ licencaId, hwid }`, falha alto sem `@RotaDoErp()`); página `docs/erp-v2-padrao.md`; teste de conformidade `apps/api/testes/rotas-do-erp-padrao.test.ts` que quebra o CI se uma rota `/v2/erp/*` não for `@RotaDoErp()` (ou o contrário).
+- **Parte B, 12 rotas `/v2/erp/fiscal/*`** (só NF-e, NotaBig, homologação): `GET config`; `POST nfe/conferir`; `POST nfe` (201/200); `GET nfe/{ref}`; `POST nfe/{ref}/cancelamento` e `/carta-correcao`; `POST nfe/inutilizacao`; `GET nfe/{ref}/xml`, `/danfe`, `/cancelamento/xml`, `/carta-correcao/{sequencia}/xml` e `/pdf`. O CNPJ vem da ficha da licença, nunca da URL; o corpo só é conferido (`CNPJ_DIFERENTE_DA_LICENCA` 403, `AMBIENTE_DIFERENTE_DA_FICHA` 409) antes de qualquer chamada à NotaBig.
+- Domínio `direito-fiscal` (status, vencimento, módulo `NFE`, ficha), porta `LicencasDoFiscal` e o adaptador `infra/legado/licencas-do-fiscal-sql.ts` (**só leitura**, o único arquivo do fiscal que lê tabelas da licença), `ResolverEmitente`, `ConsultarConfigFiscal` (sem chamar a NotaBig) e `ErpFiscalGuard` (máquina revogada → 401 `LICENCA_HWID_REVOGADO`, antes do pipe).
+- Códigos novos: `LICENCA_<STATUS>`, `FISCAL_LICENCA_NAO_ENCONTRADA`, `MODULO_FISCAL_NAO_CONTRATADO`, `EMPRESA_FISCAL_NAO_CONFIGURADA`, `CNPJ_DIFERENTE_DA_LICENCA`, `AMBIENTE_DIFERENTE_DA_FICHA`.
+- `openapi.json` regenerado (só acrescenta 12 rotas e 11 schemas).
+
+### Alterado
+- `erp-backups.controller.ts` usa `@LicencaDoErp()` no lugar da função `licencaDoToken` (uma conversão de nome `hwid` → `hwidDoToken`). Os 12 testes de rota do backup e as 50 gravações de contrato continuam verdes; o `openapi.json` do backup não mudou.
+- Comentário de `Contexto.quem`: id do admin **ou** da licença.
+
+### Decisões
+- **Teste de conformidade fora do `src/`** (`apps/api/testes/`): a regra `plataforma-nao-conhece-modulos` barra qualquer arquivo de `src/plataforma/` de importar módulos (decisão do usuário; Revisão 1 da spec).
+- **Módulos-base não contam** (decisão do usuário, spec ao pé da letra): diferença conhecida em relação ao legado (Revisão 3 da spec).
+- O `numero` mandado pelo ERP na emissão é ignorado (a plataforma aloca).
+
+### Verificação (2026-12-14)
+- `typecheck`, `fronteiras` (320 módulos, 0 violações) e `openapi:conferir` limpos; `npm run test:api` com PostgreSQL local descartável: **95 arquivos, 902 testes, todos verdes**.
+- **Não verificado:** `GET /v2/erp/fiscal/config` e uma emissão em homologação com token RS256 real (do usuário, janela até 2026-12-19).
+
 ## 2026-12-14 — Diagnóstico da resposta 2xx fora do formato (trilha leve)
 
 **Módulos afetados:** fiscal
