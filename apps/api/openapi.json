@@ -2323,8 +2323,8 @@
                 "description": "Vencimento do token, ISO 8601"
               },
               "aviso": {
-                "type": "string",
                 "description": "Texto quando o token vence em FISCAL_AVISO_VENCIMENTO_DIAS dias ou menos; senão null",
+                "type": "string",
                 "nullable": true
               }
             },
@@ -2399,8 +2399,8 @@
                 "description": "Calculado pela NotaBig"
               },
               "aviso": {
-                "type": "string",
                 "description": "Texto quando faltam FISCAL_AVISO_VENCIMENTO_DIAS dias ou menos; senão null",
+                "type": "string",
                 "nullable": true
               }
             },
@@ -2454,8 +2454,8 @@
                 "description": "Calculado pela NotaBig"
               },
               "aviso": {
-                "type": "string",
                 "description": "Texto quando faltam FISCAL_AVISO_VENCIMENTO_DIAS dias ou menos; senão null",
+                "type": "string",
                 "nullable": true
               }
             },
@@ -2647,8 +2647,8 @@
                 "maximum": 9007199254740991
               },
               "protocolo": {
-                "type": "string",
                 "description": "null enquanto PROCESSANDO",
+                "type": "string",
                 "nullable": true
               },
               "modelo": {
@@ -2657,13 +2657,13 @@
                 "maximum": 9007199254740991
               },
               "jaExistia": {
-                "type": "boolean",
                 "description": "Só a emissão traz; null na consulta",
+                "type": "boolean",
                 "nullable": true
               },
               "orientacao": {
-                "type": "string",
                 "description": "Com PROCESSANDO: como consultar de novo; senão null",
+                "type": "string",
                 "nullable": true
               },
               "registro": {
@@ -2821,8 +2821,8 @@
                 "maximum": 9007199254740991
               },
               "protocolo": {
-                "type": "string",
                 "description": "null enquanto PROCESSANDO",
+                "type": "string",
                 "nullable": true
               },
               "modelo": {
@@ -2831,13 +2831,13 @@
                 "maximum": 9007199254740991
               },
               "jaExistia": {
-                "type": "boolean",
                 "description": "Só a emissão traz; null na consulta",
+                "type": "boolean",
                 "nullable": true
               },
               "orientacao": {
-                "type": "string",
                 "description": "Com PROCESSANDO: como consultar de novo; senão null",
+                "type": "string",
                 "nullable": true
               },
               "registro": {
@@ -2995,8 +2995,8 @@
                 "maximum": 9007199254740991
               },
               "protocolo": {
-                "type": "string",
                 "description": "null enquanto PROCESSANDO",
+                "type": "string",
                 "nullable": true
               },
               "modelo": {
@@ -3005,13 +3005,13 @@
                 "maximum": 9007199254740991
               },
               "jaExistia": {
-                "type": "boolean",
                 "description": "Só a emissão traz; null na consulta",
+                "type": "boolean",
                 "nullable": true
               },
               "orientacao": {
-                "type": "string",
                 "description": "Com PROCESSANDO: como consultar de novo; senão null",
+                "type": "string",
                 "nullable": true
               },
               "registro": {
@@ -3363,8 +3363,8 @@
                 "maximum": 9007199254740991
               },
               "protocolo": {
-                "type": "string",
                 "description": "null enquanto PROCESSANDO",
+                "type": "string",
                 "nullable": true
               },
               "modelo": {
@@ -3657,8 +3657,8 @@
                 "maximum": 9007199254740991
               },
               "protocolo": {
-                "type": "string",
                 "description": "null enquanto PROCESSANDO",
+                "type": "string",
                 "nullable": true
               },
               "modelo": {
@@ -4034,8 +4034,8 @@
                 "nullable": true
               },
               "protocolo": {
-                "type": "string",
                 "description": "null quando a Sefaz disse que a faixa já estava inutilizada (563/206)",
+                "type": "string",
                 "nullable": true
               },
               "registro": {
@@ -4205,8 +4205,8 @@
                 "nullable": true
               },
               "protocolo": {
-                "type": "string",
                 "description": "null quando a Sefaz disse que a faixa já estava inutilizada (563/206)",
+                "type": "string",
                 "nullable": true
               },
               "registro": {
