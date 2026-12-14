@@ -14,7 +14,7 @@ export type PedidoDeNota = {
   ref?: string //  obrigatória na emissão, opcional na conferência
   ambiente: Ambiente
   modelo: Modelo
-  numero: number
+  numero?: number // FIS-07: opcional na EMISSÃO (sem ele, a plataforma aloca); obrigatório na conferência
   serie: number
   emitente: { cnpj: string; [campo: string]: unknown }
   [campo: string]: unknown
@@ -62,6 +62,36 @@ export type NotaCancelada = { nota: NotaDoProvedor; jaEstavaCancelada: boolean; 
 // 200 da carta: a nota + a carta.
 export type NotaCorrigida = { nota: NotaDoProvedor; carta: EventoDoProvedor }
 
+// ── Inutilização (FIS-07 §6.2.3) ──
+
+// O pedido de inutilização nos NOSSOS nomes (a infra traduz para os da NotaBig: numero_inicial...).
+export type PedidoDeInutilizacao = {
+  cnpj: string
+  uf: string
+  ambiente: Ambiente
+  modelo: Modelo
+  serie: number
+  numeroInicial: number
+  numeroFinal: number
+  ano: number //             sempre enviado (o caso de uso preenche o ano atual de São Paulo)
+  justificativa: string //   vai só no corpo do pedido; nunca no log
+}
+
+// A inutilização como a NotaBig descreve, nos NOSSOS nomes.
+export type InutilizacaoDoProvedor = {
+  cnpj: string
+  ambiente: number
+  modelo: number
+  serie: number
+  ano: number
+  numeroInicial: number
+  numeroFinal: number
+  jaEstavaInutilizada: boolean
+  codigoSefaz: string | null
+  motivo: string | null
+  protocolo: string | null
+}
+
 export interface EmissorFiscal {
   // Não grava, não reserva número, não vai à Sefaz. Lança ErroDoProvedor se a NotaBig recusar.
   conferir(pedido: Contexto & { pedido: PedidoDeNota }): Promise<Conferencia>
@@ -75,4 +105,6 @@ export interface EmissorFiscal {
   // não devolve 200. O texto (justificativa ou correção) vai SÓ no corpo do pedido: nunca no log.
   cancelar(pedido: Contexto & { cnpj: string; ref: string; justificativa: string }): Promise<NotaCancelada>
   corrigir(pedido: Contexto & { cnpj: string; ref: string; correcao: string }): Promise<NotaCorrigida>
+  // FIS-07: inutiliza uma faixa. Lança ErroDoProvedor quando a NotaBig não devolve 200.
+  inutilizar(pedido: Contexto & { pedido: PedidoDeInutilizacao }): Promise<InutilizacaoDoProvedor>
 }

@@ -9,11 +9,17 @@
 // 3. Chama a NotaBig (sem retentativa) e aplica o resultado pelo ConfirmarNota.
 // Se a resposta se perder, o registro mostra ENVIANDO: a nota PODE existir lá,
 // e reenviar com a MESMA ref é seguro (a NotaBig devolve a mesma nota).
+//
+// FIS-07 parte a (premissa U2 aprovada: a PLATAFORMA aloca o número): o campo
+// "numero" passou a opcional. Sem ele, o número sai do contador da série, na
+// MESMA transação que cria o registro (o número nunca vira buraco à toa).
 // ============================================================================
 import { exigirAmbienteLiberado } from '../dominio/ambiente'
+import { mascararCnpj } from '../dominio/cnpj'
 import {
-  ambienteNaoLiberadoPelaNotabig, emitenteSemCertificado, ErroDoProvedor, notaDenegadaPelaSefaz, notaRecusadaNaConferencia,
-  numeroJaUsado, refEmProcessamento, refJaUsadaComOutroNumero, respostaInesperadaDaNotabig, traduzirErroDoProvedor, traduzirRejeicaoDaSefaz,
+  ambienteNaoLiberadoPelaNotabig, CODIGOS_QUE_QUEIMAM_O_NUMERO, emitenteSemCertificado, ErroDoProvedor, notaDenegadaPelaSefaz, notaRecusadaNaConferencia,
+  numeracaoEsgotada, numeracaoNaoIniciada, numeroJaUsado, numeroOcupado, refEmProcessamento, refJaUsadaComOutroNumero, respostaInesperadaDaNotabig,
+  traduzirErroDoProvedor, traduzirRejeicaoDaSefaz,
 } from '../dominio/erros'
 import { situacaoAntesDeEnviar } from '../dominio/nota'
 import { exigirModeloLiberado } from '../dominio/tipo-documento'
@@ -21,6 +27,7 @@ import type { ErroDeNegocio } from '../../../plataforma/erros/erro-de-negocio'
 import type { ConfirmarNota } from './confirmar-nota'
 import { exigirNotabigConfigurada, type OpcoesDoFiscal } from './opcoes-do-fiscal'
 import type { Contexto } from './portas/consulta-do-token'
+import type { Diario } from './portas/diario'
 import type { EmissorFiscal, NotaDoProvedor, PedidoDeNota } from './portas/emissor-fiscal'
 import type { RegistroDaNota, RegistroDeNotas } from './portas/registro-de-notas'
 
@@ -47,6 +54,7 @@ export class EmitirNota {
     private readonly registros: RegistroDeNotas,
     private readonly confirmar: ConfirmarNota,
     private readonly opcoes: OpcoesDoFiscal,
+    private readonly diario: Diario, // FIS-07: avisos de números pulados e de contador atrás da Sefaz
   ) {}
 
   async executar(entrada: Contexto & { pedido: PedidoDeNota }): Promise<ResultadoDaNota & { criadoAgora: boolean }> {
@@ -61,32 +69,55 @@ export class EmitirNota {
     exigirAmbienteLiberado(pedido.ambiente, this.opcoes.ambientesLiberados)
 
     // 2. A ref é a identidade da nota: com outros valores, é outra nota → recusa (D-8 inclui o ambiente).
+    //    Sem "numero" no pedido, vale o número do registro (repetição ou reenvio da mesma nota).
     let registro = await this.registros.buscar({ cnpj, ref })
-    if (registro && (registro.numero !== pedido.numero || registro.serie !== pedido.serie
+    if (registro && ((pedido.numero !== undefined && registro.numero !== pedido.numero) || registro.serie !== pedido.serie
       || registro.modelo !== pedido.modelo || registro.ambiente !== pedido.ambiente))
       throw refJaUsadaComOutroNumero(registro)
 
     // 3. Grava ANTES de chamar.
     let criadoAgora = false
     if (registro === null) {
-      registro = await this.registros.criarEnviando({
-        cnpjEmitente: cnpj, modelo: pedido.modelo, ambiente: pedido.ambiente, ref, serie: pedido.serie, numero: pedido.numero, idDaRequisicao,
+      // FIS-07 §6.1.3: decide o número (informado ou o próximo do contador) e cria o registro numa transação só.
+      const reserva = await this.registros.reservarNumeroECriar({
+        cnpjEmitente: cnpj, modelo: pedido.modelo, ambiente: pedido.ambiente, ref, serie: pedido.serie, idDaRequisicao,
+        numeroInformado: pedido.numero ?? null,
       })
-      // null = outra chamada criou a mesma (cnpj, ref) neste instante: ela é quem emite (D-3).
-      if (registro === null) throw refEmProcessamento()
+      const serie = { cnpj, ambiente: pedido.ambiente, modelo: pedido.modelo, serie: pedido.serie }
+      switch (reserva.tipo) {
+        case 'REF_EM_USO': throw refEmProcessamento() // outra chamada criou a mesma (cnpj, ref) neste instante: ela é quem emite (D-3)
+        case 'NUMERACAO_NAO_INICIADA': throw numeracaoNaoIniciada(serie, 'CONFLITO')
+        case 'NUMERACAO_ESGOTADA': throw numeracaoEsgotada(pedido.serie)
+        case 'NUMERO_OCUPADO': throw numeroOcupado(reserva.numero, pedido.serie, reserva.refQueUsa)
+      }
+      registro = reserva.registro
       criadoAgora = true
+      // Números pulados viram buraco: a lei manda inutilizar (ou reaproveitar). Avisa o suporte.
+      if (reserva.pulados > 0)
+        this.diario.aviso('fiscal: números pulados na série; inutilize ou reaproveite', {
+          cnpj: mascararCnpj(cnpj), serie: pedido.serie, primeiroPulado: registro.numero - reserva.pulados, ultimoPulado: registro.numero - 1,
+        })
     } else if (situacaoAntesDeEnviar(registro.situacao) === 'ENVIANDO') {
       // Reenvio de verdade (depois de falha, recusa ou rejeição corrigida).
       registro = await this.registros.atualizar(registro.id, { situacao: 'ENVIANDO', idDaRequisicao })
     } // AUTORIZADA, PROCESSANDO, DENEGADA, CANCELADA: não rebaixa (a NotaBig devolve a mesma nota).
 
     // 4. Chama a NotaBig e aplica o resultado.
+    // O pedido vai à NotaBig com o número DO REGISTRO (o informado ou o alocado agora).
+    const paraANotabig = { ...entrada, pedido: { ...pedido, numero: registro.numero } }
     let nota: NotaDoProvedor
     try {
-      nota = await this.emissor.emitir(entrada)
+      nota = await this.emissor.emitir(paraANotabig)
     } catch (erro) {
       if (!(erro instanceof ErroDoProvedor)) throw erro
       const traduzido = this.traduzir(erro, ref, cnpj)
+      // FIS-07 §6.1.6: 539/206 num número que a PLATAFORMA alocou = o contador está atrás da realidade
+      // (o número foi usado fora daqui). O contador NÃO avança sozinho (D-5): só avisa.
+      const rejeitada = erro.extras.nota as NotaDoProvedor | undefined
+      if (pedido.numero === undefined && rejeitada?.situacao === 'REJEITADA' && CODIGOS_QUE_QUEIMAM_O_NUMERO.includes((rejeitada.codigoSefaz ?? '').trim()))
+        this.diario.aviso('fiscal: contador da série atrás da Sefaz: confira a semente com GET/PUT /v2/fiscal/numeracao', {
+          cnpj: mascararCnpj(cnpj), serie: pedido.serie, numero: registro.numero, codigoSefaz: rejeitada.codigoSefaz,
+        })
       // No registro RECUSADA, o motivo é o texto da NotaBig (recusa da nota) ou o nosso código.
       const motivo = erro.desfecho === 'RECUSADO_ANTES_DA_SEFAZ' ? erro.message : traduzido.codigo
       await this.confirmar.aplicarErro(registro, erro, motivo, idDaRequisicao)

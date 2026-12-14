@@ -165,6 +165,9 @@ const REJEICOES_COM_NUMERO_QUEIMADO: Record<string, { codigo: 'NUMERO_JA_USADO' 
   // pedir o mesmo tratamento. Não incluído de propósito: falta ver como a NotaBig o devolve.
 }
 
+// Os códigos da tabela acima (FIS-07 §6.1.5: um número rejeitado com eles está queimado, não é buraco).
+export const CODIGOS_QUE_QUEIMAM_O_NUMERO: readonly string[] = Object.keys(REJEICOES_COM_NUMERO_QUEIMADO)
+
 // 409: a Sefaz rejeitou o NÚMERO da nota. A mensagem manda usar OUTRO número e uma ref NOVA
 // (a plataforma recusa a mesma ref com outro número: REF_JA_USADA_COM_OUTRO_NUMERO) e avisa
 // que a nota anterior ficou registrada como rejeitada (o registro continua REJEITADA).
@@ -174,7 +177,9 @@ function numeroQueimadoPelaSefaz(
 ): ErroDeNegocio {
   return new ErroDeNegocio(regra.codigo,
     `A Sefaz rejeitou o número desta nota (${daSefaz(nota)}): ${regra.explicacao}. `
-    + 'Envie a nota com OUTRO número e uma ref nova (a plataforma recusa a mesma ref com outro número: REF_JA_USADA_COM_OUTRO_NUMERO). '
+    // FIS-07 §8: com a numeração da plataforma, a nota também pode ir SEM o campo numero.
+    + 'Envie a nota com uma ref nova e OUTRO número (ou sem o campo numero, para a plataforma escolher o próximo); '
+    + 'a plataforma recusa a mesma ref com outro número: REF_JA_USADA_COM_OUTRO_NUMERO. '
     + 'A nota anterior ficou registrada como rejeitada.', 'CONFLITO')
 }
 
@@ -342,4 +347,101 @@ export function traduzirRecusaDoEvento(tipo: TipoDoEvento, sefaz: RespostaDaSefa
   const regra = Object.hasOwn(REJEICOES_DE_EVENTO, codigo) ? REJEICOES_DE_EVENTO[codigo] : undefined
   if (regra && regra.tipo === tipo) return regra.traduzir(sefaz)
   return tipo === 'CANCELAMENTO' ? cancelamentoRecusadoPelaSefaz(sefaz) : cartaRecusadaPelaSefaz(sefaz)
+}
+
+// ── Inutilização de números (fiscal FIS-07 §4.5, parte b) ─────────────────────────
+
+// Uma lista de números para a mensagem: até 20, e "e mais N" no fim.
+function listaDeNumeros(numeros: readonly number[]): string {
+  const primeiros = numeros.slice(0, 20).join(', ')
+  return numeros.length > 20 ? `${primeiros} e mais ${numeros.length - 20}` : primeiros
+}
+
+// 409: números da faixa que já viraram nota (ou podem ter virado). A lista vai na MENSAGEM (e não
+// em "detalhes", que é só para campos: api-contract §5, DV-52).
+export function faixaComNotaEmitida(numeros: readonly number[]): ErroDeNegocio {
+  return new ErroDeNegocio('FAIXA_COM_NOTA_EMITIDA',
+    `Os números ${listaDeNumeros(numeros)} desta faixa já viraram nota (ou podem ter virado) e não podem ser inutilizados. `
+    + 'Peça a inutilização sem esses números.', 'CONFLITO')
+}
+
+// 409: há um pedido nosso desta série que cruza a faixa e ainda não terminou (ou uma corrida).
+export function inutilizacaoEmProcessamento(): ErroDeNegocio {
+  return new ErroDeNegocio('INUTILIZACAO_EM_PROCESSAMENTO',
+    'Há um pedido de inutilização desta série que cruza esta faixa e ainda não terminou. Repita aquele pedido (mesma faixa) antes.', 'CONFLITO')
+}
+
+// 409: parte da faixa já foi inutilizada. Local (com os números) ou dito pela Sefaz (código 256).
+export function faixaJaInutilizadaEmParte(origem: { inicio: number; fim: number } | RespostaDaSefaz): ErroDeNegocio {
+  const mensagem = 'inicio' in origem
+    ? `Os números ${origem.inicio} a ${origem.fim} desta série já foram inutilizados. Peça só os números que faltam.`
+    : `A Sefaz diz que uma parte desta faixa já está inutilizada (código 256: ${origem.motivo ?? 'sem motivo informado'}). Peça só os números que faltam.`
+  return new ErroDeNegocio('FAIXA_JA_INUTILIZADA_EM_PARTE', mensagem, 'CONFLITO')
+}
+
+// 422: a Sefaz recusou a inutilização por outro motivo.
+export function inutilizacaoRecusadaPelaSefaz(sefaz: RespostaDaSefaz): ErroDeNegocio {
+  return new ErroDeNegocio('INUTILIZACAO_RECUSADA_PELA_SEFAZ', `A Sefaz recusou a inutilização (${daSefaz(sefaz)}).`, 'ENTRADA_INVALIDA')
+}
+
+// 422: a NotaBig recusou por um motivo que a plataforma não reconhece pelo texto ("errors" em detalhes).
+export function inutilizacaoRecusadaPelaNotabig(erro: ErroDoProvedor): ErroDeNegocio {
+  const detalhes = erro.camposRecusados.length > 0 ? erro.camposRecusados : null
+  return new ErroDeNegocio('INUTILIZACAO_RECUSADA_PELA_NOTABIG', `A NotaBig recusou a inutilização: ${erro.message}`, 'ENTRADA_INVALIDA', detalhes)
+}
+
+// 422 no formato do pipe para o "ano" acima do atual (o caso de uso confere com o relógio).
+export function anoInvalido(mensagem: string): ErroDeNegocio {
+  return new ErroDeNegocio('ENTRADA_INVALIDA', 'Alguns campos estão inválidos.', 'ENTRADA_INVALIDA', [{ campo: 'ano', mensagem }])
+}
+
+// Códigos da Sefaz que, na INUTILIZAÇÃO, têm tradução própria (premissa DV-53, D-10). Para tratar
+// um código novo, acrescente uma linha e o teste dela.
+//   JA_INUTILIZADA → a faixa está inutilizada de fato: é SUCESSO (200, jaEstavaInutilizada: true)
+//   EM_PARTE       → uma parte já estava: 409 FAIXA_JA_INUTILIZADA_EM_PARTE
+const REJEICOES_DA_INUTILIZACAO: Record<string, 'JA_INUTILIZADA' | 'EM_PARTE'> = {
+  '563': 'JA_INUTILIZADA', // já existe pedido de inutilização com a mesma faixa
+  '206': 'JA_INUTILIZADA', // NF-e já está inutilizada na base da Sefaz
+  '256': 'EM_PARTE', //       uma parte da faixa já está inutilizada
+}
+
+// O que fazer com a recusa da Sefaz numa inutilização: "JA_INUTILIZADA" (sucesso) ou o erro a lançar.
+export function traduzirRecusaDaInutilizacao(sefaz: RespostaDaSefaz): 'JA_INUTILIZADA' | ErroDeNegocio {
+  const codigo = (sefaz.codigoSefaz ?? '').trim()
+  const regra = Object.hasOwn(REJEICOES_DA_INUTILIZACAO, codigo) ? REJEICOES_DA_INUTILIZACAO[codigo] : undefined
+  if (regra === 'JA_INUTILIZADA') return 'JA_INUTILIZADA'
+  if (regra === 'EM_PARTE') return faixaJaInutilizadaEmParte(sefaz)
+  return inutilizacaoRecusadaPelaSefaz(sefaz)
+}
+
+// ── Numeração (fiscal FIS-07 §4.5, parte a) ───────────────────────────────────────
+
+// A série que a mensagem descreve.
+type SerieDoErro = { cnpj: string; ambiente: number; modelo: number; serie: number }
+
+// 409 na emissão (sem número e sem contador) e 404 no GET da numeração: o contador não foi semeado.
+export function numeracaoNaoIniciada(s: SerieDoErro, tipo: 'CONFLITO' | 'NAO_ENCONTRADO'): ErroDeNegocio {
+  return new ErroDeNegocio('NUMERACAO_NAO_INICIADA',
+    `A numeração da série ${s.serie} (modelo ${s.modelo}, ambiente ${s.ambiente}) deste CNPJ ainda não foi iniciada. `
+    + `Defina o próximo número com PUT /v2/fiscal/numeracao/${s.cnpj} ou informe o campo numero.`, tipo)
+}
+
+// 409: o número informado (abaixo do próximo) já foi dado a outra nota ou está numa faixa inutilizada.
+// O código já existia (a rejeição 539 da Sefaz); esta mensagem é a da conferência LOCAL.
+export function numeroOcupado(numero: number, serie: number, refQueUsa: string | null): ErroDeNegocio {
+  const quem = refQueUsa === null ? 'já foi dado a outra nota ou está numa faixa inutilizada' : `já foi dado a outra nota (ref ${refQueUsa}) ou está numa faixa inutilizada`
+  return new ErroDeNegocio('NUMERO_JA_USADO',
+    `O número ${numero} da série ${serie} ${quem}. Envie sem o campo numero para usar o próximo.`, 'CONFLITO')
+}
+
+// 409: o contador passou do último número que a Sefaz aceita.
+export function numeracaoEsgotada(serie: number): ErroDeNegocio {
+  return new ErroDeNegocio('NUMERACAO_ESGOTADA', `A série ${serie} chegou ao último número permitido. Use outra série.`, 'CONFLITO')
+}
+
+// 409: o PUT tentou voltar o contador.
+export function numeracaoNaoVolta(atual: number): ErroDeNegocio {
+  return new ErroDeNegocio('NUMERACAO_NAO_VOLTA',
+    `O próximo número desta série já é ${atual}. A numeração não volta para trás: números já dados podem ter virado nota. `
+    + 'Para usar um número sem nota, informe-o no campo numero da emissão.', 'CONFLITO')
 }

@@ -1,6 +1,7 @@
 // Testes do registro das notas contra um PostgreSQL de verdade (fiscal FIS-04 §10.6; critérios 11, 18 e 19).
 // O banco é o descartável do testes/apoio/banco-descartavel.ts, com as migrações do apps/api aplicadas.
 import { describe, it, expect, beforeAll, afterAll, beforeEach, inject } from 'vitest'
+import { criarEnviando } from './apoio/criar-nota'
 import { ClienteDoPrisma } from '../../../plataforma/banco/prisma'
 import { ConfirmarNota } from '../aplicacao/confirmar-nota'
 import { EmitirNota } from '../aplicacao/emitir-nota'
@@ -32,26 +33,26 @@ const novo = (mudar: Record<string, unknown> = {}) => ({
 
 describe('RegistroDeNotasPrisma', () => {
   it('1. criarEnviando e buscar por (cnpj, ref)', async () => {
-    const criado = await registro.criarEnviando(novo())
+    const criado = await criarEnviando(registro, novo())
     expect(criado).toMatchObject({ situacao: 'ENVIANDO', ref: 'teste-0001', cnpjEmitente: '11222333000181', idDaRequisicao: ID, chave: null })
     expect(await registro.buscar({ cnpj: '11222333000181', ref: 'teste-0001' })).toEqual(criado)
     expect(await registro.buscar({ cnpj: '11222333000181', ref: 'outra' })).toBeNull()
   })
 
   it('2. segunda criação da mesma (cnpj, ref) → null; a mesma ref com outro CNPJ → cria', async () => {
-    await registro.criarEnviando(novo())
-    expect(await registro.criarEnviando(novo())).toBeNull()
-    expect(await registro.criarEnviando(novo({ cnpjEmitente: '99888777000166' }))).not.toBeNull()
+    await criarEnviando(registro, novo())
+    expect(await criarEnviando(registro, novo())).toBeNull()
+    expect(await criarEnviando(registro, novo({ cnpjEmitente: '99888777000166' }))).not.toBeNull()
   })
 
   it('3. duas criações simultâneas → uma devolve o registro, a outra null; uma linha na tabela', async () => {
-    const [a, b] = await Promise.all([registro.criarEnviando(novo()), registro.criarEnviando(novo())])
+    const [a, b] = await Promise.all([criarEnviando(registro, novo()), criarEnviando(registro, novo())])
     expect([a, b].filter(r => r === null)).toHaveLength(1)
     expect(await prisma.nota.count()).toBe(1)
   })
 
   it('4. atualizar muda os campos e o atualizadaEm; motivo de 600 caracteres → 500 gravados', async () => {
-    const criado = (await registro.criarEnviando(novo()))!
+    const criado = (await criarEnviando(registro, novo()))!
     await new Promise(pronto => setTimeout(pronto, 5)) // garante um instante diferente para o atualizadaEm
     const atualizado = await registro.atualizar(criado.id, { situacao: 'REJEITADA', codigoSefaz: '539', motivo: 'x'.repeat(600) })
     expect(atualizado).toMatchObject({ situacao: 'REJEITADA', codigoSefaz: '539' })
@@ -60,7 +61,7 @@ describe('RegistroDeNotasPrisma', () => {
   })
 
   it('5. CNPJ 01234567000189 volta com o zero à esquerda', async () => {
-    await registro.criarEnviando(novo({ cnpjEmitente: '01234567000189' }))
+    await criarEnviando(registro, novo({ cnpjEmitente: '01234567000189' }))
     expect((await registro.buscar({ cnpj: '01234567000189', ref: 'teste-0001' }))?.cnpjEmitente).toBe('01234567000189')
   })
 
@@ -88,16 +89,13 @@ describe('EmitirNota com o registro no banco (corrida da mesma ref)', () => {
     let liberar!: () => void
     const asDuas = new Promise<void>(pronto => { liberar = pronto })
     let buscas = 0
-    const comBarreira: RegistroDeNotas = {
-      buscar: async chave => { if (++buscas === 2) liberar(); await asDuas; return registro.buscar(chave) },
-      criarEnviando: novoRegistro => registro.criarEnviando(novoRegistro),
-      atualizar: (id, mudancas) => registro.atualizar(id, mudancas),
-      buscarPorId: id => registro.buscarPorId(id),
-      listarPendentes: filtro => registro.listarPendentes(filtro),
-      atualizarSeNaoMudou: (id, lidoEm, mudancas) => registro.atualizarSeNaoMudou(id, lidoEm, mudancas),
-    }
+    // Os outros métodos vêm do registro de verdade: "Object.create(registro)" cria um objeto que
+    // herda todos eles; só a busca é trocada pela versão com barreira.
+    const comBarreira: RegistroDeNotas = Object.assign(Object.create(registro) as RegistroDeNotasPrisma, {
+      buscar: async (chave: { cnpj: string; ref: string }) => { if (++buscas === 2) liberar(); await asDuas; return registro.buscar(chave) },
+    })
     const emissor = new EmissorEmMemoria()
-    const emitir = new EmitirNota(emissor, comBarreira, new ConfirmarNota(registro, new DiarioEmMemoria()), opcoesDeTeste())
+    const emitir = new EmitirNota(emissor, comBarreira, new ConfirmarNota(registro, new DiarioEmMemoria()), opcoesDeTeste(), new DiarioEmMemoria())
     const pedido: PedidoDeNota = { ref: 'teste-0001', ambiente: 2, modelo: 55, numero: 1, serie: 1, emitente: { cnpj: '11222333000181' } }
     const contexto = { idDaRequisicao: ID, requisicaoId: null, quem: 'adm-1' }
 

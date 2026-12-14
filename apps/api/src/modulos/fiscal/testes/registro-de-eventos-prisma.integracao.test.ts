@@ -1,6 +1,7 @@
 // Testes do registro dos eventos contra um PostgreSQL de verdade (fiscal FIS-05 §10.5; critérios 8 e 20).
 // O banco é o descartável do testes/apoio/banco-descartavel.ts, com as migrações do apps/api aplicadas.
 import { describe, it, expect, beforeAll, afterAll, beforeEach, inject } from 'vitest'
+import { criarEnviando } from './apoio/criar-nota'
 import { ClienteDoPrisma } from '../../../plataforma/banco/prisma'
 import { CancelarNota } from '../aplicacao/cancelar-nota'
 import { ConfirmarNota } from '../aplicacao/confirmar-nota'
@@ -68,7 +69,7 @@ describe('RegistroDeEventosPrisma', () => {
   })
 
   it('5. relação: evento com notaId de uma nota existente; apagar a nota com evento falha (RESTRICT); notaId null aceito', async () => {
-    const nota = (await notas.criarEnviando({ cnpjEmitente: CNPJ, modelo: 55, ambiente: 2, ref: 'teste-0001', serie: 1, numero: 1, idDaRequisicao: ID }))!
+    const nota = (await criarEnviando(notas, { cnpjEmitente: CNPJ, modelo: 55, ambiente: 2, ref: 'teste-0001', serie: 1, numero: 1, idDaRequisicao: ID }))!
     const comNota = await eventos.criarEnviando(novo({ notaId: nota.id }))
     expect(comNota?.notaId).toBe(nota.id)
     await expect(prisma.nota.delete({ where: { id: nota.id } })).rejects.toThrow()

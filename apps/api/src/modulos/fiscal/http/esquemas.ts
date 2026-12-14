@@ -14,6 +14,9 @@ import { z } from 'zod'
 import { PADRAO_DO_CNPJ } from '../dominio/cnpj'
 import { MENSAGEM_DO_CNPJ } from '../dominio/erros'
 import { CORRECAO, JUSTIFICATIVA } from '../dominio/evento'
+import {
+  anoAtualEmSaoPaulo, MAXIMO_DE_NUMEROS_POR_FAIXA, NUMERO_MAXIMO_DA_FAIXA, PRIMEIRO_ANO, SERIE_MAXIMA, UFS,
+} from '../dominio/inutilizacao'
 import { TAMANHO_MAXIMO_DA_REF } from '../dominio/referencia'
 
 // GET /v2/fiscal/eu — de quem é o token da plataforma na NotaBig e quando vence.
@@ -74,14 +77,17 @@ const inteiroPositivo = (mensagem: string) => z.number({ error: seAusente(mensag
 const mensagemDaRef = `A ref deve ter de 1 a ${TAMANHO_MAXIMO_DA_REF} caracteres.`
 
 // O schema do pedido. "refObrigatoria": false na conferência (esta spec), true na emissão (FIS-04).
-export function esquemaDoPedidoDeNota(refObrigatoria: boolean) {
+// "numeroObrigatorio" (FIS-07): true na conferência (ela não aloca número, DV-54); false na emissão,
+// onde, sem o número, a plataforma usa o próximo do contador da série.
+export function esquemaDoPedidoDeNota(refObrigatoria: boolean, numeroObrigatorio = true) {
+  const numero = inteiroPositivo('O número da nota deve ser um inteiro positivo.')
   const ref = z.string({ error: seAusente(mensagemDaRef) }).min(1, mensagemDaRef).max(TAMANHO_MAXIMO_DA_REF, mensagemDaRef)
   return z
     .looseObject({
       ref: refObrigatoria ? ref : ref.optional(),
       ambiente: z.literal([1, 2], { error: seAusente('O ambiente deve ser 1 (produção) ou 2 (homologação).') }),
       modelo: z.literal([55, 65], { error: seAusente('O modelo deve ser 55 (NF-e) ou 65 (NFC-e).') }),
-      numero: inteiroPositivo('O número da nota deve ser um inteiro positivo.'),
+      numero: numeroObrigatorio ? numero : numero.optional(),
       serie: inteiroPositivo('A série da nota deve ser um inteiro positivo.'),
       natureza_operacao: texto('A natureza da operação deve ser um texto.').refine(valor => valor.trim() !== '', OBRIGATORIO),
       consumidor_final: presente,
@@ -158,7 +164,8 @@ export const respostaDoCertificado = z.object({
 // ── Emissão e consulta (fiscal FIS-04 §4.1, §4.2 e §6.9) ────────────────────────
 
 // POST /v2/fiscal/nfe — o mesmo pedido da conferência, com a ref OBRIGATÓRIA.
-export class PedidoDeEmissaoDto extends createZodDto(esquemaDoPedidoDeNota(true)) {}
+// FIS-07: o "numero" é opcional na emissão (sem ele, a plataforma aloca o próximo da série).
+export class PedidoDeEmissaoDto extends createZodDto(esquemaDoPedidoDeNota(true, false)) {}
 
 // GET /v2/fiscal/nfe/{ref}?cnpj= — a ref no caminho e o CNPJ na query (obrigatório na nossa rota,
 // para evitar o 409 "a ref existe em mais de um CNPJ" da NotaBig).
@@ -260,3 +267,90 @@ export class ParametroDaCartaDto extends createZodDto(z.object({
   ref: z.string().min(1, mensagemDaRef).max(TAMANHO_MAXIMO_DA_REF, mensagemDaRef),
   sequencia: z.coerce.number({ error: MENSAGEM_DA_SEQUENCIA }).int(MENSAGEM_DA_SEQUENCIA).min(1, MENSAGEM_DA_SEQUENCIA).max(20, MENSAGEM_DA_SEQUENCIA),
 })) {}
+
+// ── Inutilização (fiscal FIS-07 §4.4, parte b) ────────────────────────────────────
+// Corpo em camelCase (D-7); a infra traduz para os nomes da NotaBig (numero_inicial...).
+
+const MENSAGEM_DA_UF = 'A UF deve ser uma das 27 siglas, em maiúsculas (ex.: CE).'
+const MENSAGEM_DA_SERIE_INUTILIZACAO = `A série deve ser um número inteiro de 0 a ${SERIE_MAXIMA}.`
+const MENSAGEM_DO_NUMERO_DA_FAIXA = `O número deve ser um inteiro de 1 a ${NUMERO_MAXIMO_DA_FAIXA}.`
+const MENSAGEM_DO_ANO = 'O ano deve ser de 2006 até o ano atual.'
+
+// Inteiro dentro de um intervalo, com a mesma mensagem para tipo errado e fora do intervalo.
+const inteiroEntre = (minimo: number, maximo: number, mensagem: string) =>
+  z.number({ error: mensagem }).int(mensagem).min(minimo, mensagem).max(maximo, mensagem)
+
+// POST /v2/fiscal/nfe/inutilizacao
+export class PedidoDeInutilizacaoDto extends createZodDto(z.object({
+  cnpj: cnpjDoCertificado,
+  uf: z.enum(UFS, { error: MENSAGEM_DA_UF }),
+  ambiente: z.literal([1, 2], { error: 'O ambiente deve ser 1 (produção) ou 2 (homologação).' }),
+  modelo: z.literal([55, 65], { error: 'O modelo deve ser 55 (NF-e) ou 65 (NFC-e).' }).default(55), // padrão: NF-e
+  serie: inteiroEntre(0, SERIE_MAXIMA, MENSAGEM_DA_SERIE_INUTILIZACAO),
+  numeroInicial: inteiroEntre(1, NUMERO_MAXIMO_DA_FAIXA, MENSAGEM_DO_NUMERO_DA_FAIXA),
+  numeroFinal: inteiroEntre(1, NUMERO_MAXIMO_DA_FAIXA, MENSAGEM_DO_NUMERO_DA_FAIXA),
+  // Opcional: sem ele, o ano atual de São Paulo. Não pode ser do futuro (o caso de uso confere de novo com o relógio).
+  ano: inteiroEntre(PRIMEIRO_ANO, 9999, MENSAGEM_DO_ANO)
+    .refine(ano => ano <= anoAtualEmSaoPaulo(new Date()), MENSAGEM_DO_ANO)
+    .optional(),
+  justificativa: textoEntre(JUSTIFICATIVA.minimo, JUSTIFICATIVA.maximo, 'A justificativa'),
+})
+  // A faixa: o fim não vem antes do início e tem no máximo 1000 números (D-8). "when: () => true" roda
+  // estas regras mesmo quando outro campo falhou: TODOS os problemas voltam na mesma resposta.
+  .refine(p => !(typeof p.numeroInicial === 'number' && typeof p.numeroFinal === 'number') || p.numeroFinal >= p.numeroInicial, {
+    message: 'O número final deve ser maior ou igual ao inicial.', path: ['numeroFinal'], when: () => true,
+  })
+  .refine(p => !(typeof p.numeroInicial === 'number' && typeof p.numeroFinal === 'number') || p.numeroFinal - p.numeroInicial + 1 <= MAXIMO_DE_NUMEROS_POR_FAIXA, {
+    message: `A faixa pode ter no máximo ${MAXIMO_DE_NUMEROS_POR_FAIXA} números por pedido.`, path: ['numeroFinal'], when: () => true,
+  })) {}
+
+// O nosso registro da faixa (só com FISCAL_ANEXAR_REGISTRO=true). A justificativa não volta (o admin acabou de mandá-la).
+const registroDaInutilizacao = z.object({
+  id: z.string(), cnpjEmitente: z.string(), uf: z.string(), ambiente: z.number().int(), modelo: z.number().int(),
+  serie: z.number().int(), ano: z.number().int(), numeroInicial: z.number().int(), numeroFinal: z.number().int(),
+  situacao: z.enum(['ENVIANDO', 'INUTILIZADA', 'RECUSADA']), codigoSefaz: z.string().nullable(), motivo: z.string().nullable(),
+  protocolo: z.string().nullable(), idDaRequisicao: z.string().nullable(), criadaEm: z.string(), atualizadaEm: z.string(),
+})
+
+export const respostaDaInutilizacao = z.object({
+  cnpjEmitente: z.string(), ambiente: z.number().int(), modelo: z.number().int(), serie: z.number().int(), ano: z.number().int(),
+  numeroInicial: z.number().int(), numeroFinal: z.number().int(),
+  jaEstavaInutilizada: z.boolean().describe('true quando a faixa já estava inutilizada antes deste pedido'),
+  codigoSefaz: z.string().nullable(), motivo: z.string().nullable(),
+  protocolo: z.string().nullable().describe('null quando a Sefaz disse que a faixa já estava inutilizada (563/206)'),
+  registro: registroDaInutilizacao.nullable().describe('O nosso registro da faixa, com FISCAL_ANEXAR_REGISTRO=true; senão null'),
+})
+
+// ── Numeração (fiscal FIS-07 §4.2 e §4.3, parte a) ────────────────────────────────
+
+const MENSAGEM_DA_SERIE_DA_NOTA = `A série deve ser um número inteiro de 1 a ${SERIE_MAXIMA}.`
+const MENSAGEM_DO_PROXIMO = `O próximo número deve ser um inteiro de 1 a ${NUMERO_MAXIMO_DA_FAIXA}.`
+
+// A série na QUERY do GET: tudo chega como texto, por isso "z.coerce" (converte "2" em 2).
+export class ConsultaDaNumeracaoDto extends createZodDto(z.object({
+  ambiente: z.coerce.number({ error: 'O ambiente deve ser 1 ou 2.' }).pipe(z.literal([1, 2], { error: 'O ambiente deve ser 1 ou 2.' })),
+  modelo: z.coerce.number({ error: 'O modelo deve ser 55 ou 65.' }).pipe(z.literal([55, 65], { error: 'O modelo deve ser 55 ou 65.' })),
+  serie: z.coerce.number({ error: MENSAGEM_DA_SERIE_DA_NOTA }).int(MENSAGEM_DA_SERIE_DA_NOTA).min(1, MENSAGEM_DA_SERIE_DA_NOTA).max(SERIE_MAXIMA, MENSAGEM_DA_SERIE_DA_NOTA),
+})) {}
+
+// PUT /v2/fiscal/numeracao/{cnpj} — semear ou avançar o contador da série (JSON: números de verdade).
+export class SementeDaNumeracaoDto extends createZodDto(z.object({
+  ambiente: z.literal([1, 2], { error: 'O ambiente deve ser 1 ou 2.' }),
+  modelo: z.literal([55, 65], { error: 'O modelo deve ser 55 ou 65.' }),
+  serie: inteiroEntre(1, SERIE_MAXIMA, MENSAGEM_DA_SERIE_DA_NOTA),
+  proximoNumero: inteiroEntre(1, NUMERO_MAXIMO_DA_FAIXA, MENSAGEM_DO_PROXIMO),
+})) {}
+
+// Saída do GET e do PUT: o contador e os números que ficaram sem nota (até 200).
+export const respostaDaNumeracao = z.object({
+  cnpjEmitente: z.string(), ambiente: z.number().int(), modelo: z.number().int(), serie: z.number().int(),
+  numeroInicial: z.number().int().describe('A semente: daqui para baixo a plataforma não sabe nada'),
+  proximoNumero: z.number().int().describe('O próximo número que a plataforma vai dar'),
+  numerosParaInutilizar: z.array(z.object({
+    numero: z.number().int(),
+    situacao: z.enum(['SEM_REGISTRO', 'RECUSADA', 'REJEITADA']),
+    ref: z.string().nullable(),
+  })).describe('Números sem nota (até 200, em ordem crescente): inutilize ou reaproveite'),
+  haMaisNumeros: z.boolean().describe('true quando há mais de 200 números sem nota'),
+  atualizadaEm: z.string(),
+})

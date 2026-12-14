@@ -11,7 +11,9 @@ import { z } from 'zod'
 import { ErroDoProvedor } from '../../dominio/erros'
 import type { IdentidadeDoToken } from '../../aplicacao/portas/consulta-do-token'
 import type { CertificadoAtivo } from '../../aplicacao/portas/cofre-de-certificados'
-import type { Conferencia, EventoDoProvedor, NotaCancelada, NotaCorrigida, NotaDoProvedor } from '../../aplicacao/portas/emissor-fiscal'
+import type {
+  Conferencia, EventoDoProvedor, InutilizacaoDoProvedor, NotaCancelada, NotaCorrigida, NotaDoProvedor, PedidoDeInutilizacao,
+} from '../../aplicacao/portas/emissor-fiscal'
 
 // O formato mínimo que esperamos do GET /eu, nos nomes DA NOTABIG.
 // "looseObject" aceita campos novos da NotaBig sem falhar; eles só não chegam à nossa resposta.
@@ -180,4 +182,35 @@ export function lerNotaCorrigida(status: number, corpo: unknown, id: string): No
   const extra = extrasDaCarta.safeParse(corpo)
   if (!extra.success) throw respostaForaDoFormato(extra.error, status, id)
   return { nota, carta: lerEvento(extra.data.carta_correcao) }
+}
+
+// ── Inutilização (fiscal FIS-07 §6.2.3) ──────────────────────────────────────────
+
+// O schema "Inutilizacao" do OpenAPI não marca nenhum campo como obrigatório: o que faltar é
+// preenchido com o que foi PEDIDO (a NotaBig devolve a mesma faixa). Se vier, tem de ter o tipo certo.
+const respostaDaInutilizacao = z.looseObject({
+  cnpj: z.string().optional(),
+  ambiente: z.number().int().optional(),
+  modelo: z.number().int().optional(),
+  serie: z.number().int().optional(),
+  ano: z.number().int().optional(),
+  numero_inicial: z.number().int().optional(),
+  numero_final: z.number().int().optional(),
+  ja_estava_inutilizada: z.boolean().optional(),
+  codigo_sefaz: z.string().nullable().optional(),
+  motivo: z.string().nullable().optional(),
+  protocolo: z.string().nullable().optional(),
+})
+
+// 200 de POST /nfe/inutilizacao: nossos nomes (camelCase). A "justificativa" devolvida é ignorada.
+export function lerInutilizacao(status: number, corpo: unknown, id: string, pedido: PedidoDeInutilizacao): InutilizacaoDoProvedor {
+  const lido = respostaDaInutilizacao.safeParse(corpo)
+  if (!lido.success) throw respostaForaDoFormato(lido.error, status, id)
+  const r = lido.data
+  return {
+    cnpj: r.cnpj ?? pedido.cnpj, ambiente: r.ambiente ?? pedido.ambiente, modelo: r.modelo ?? pedido.modelo, serie: r.serie ?? pedido.serie,
+    ano: r.ano ?? pedido.ano, numeroInicial: r.numero_inicial ?? pedido.numeroInicial, numeroFinal: r.numero_final ?? pedido.numeroFinal,
+    jaEstavaInutilizada: r.ja_estava_inutilizada ?? false,
+    codigoSefaz: r.codigo_sefaz ?? null, motivo: r.motivo ?? null, protocolo: r.protocolo ?? null,
+  }
 }

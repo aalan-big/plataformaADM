@@ -1,21 +1,26 @@
 // ============================================================================
-// A porta RegistroDeNotas com o Prisma (fiscal FIS-04 §6.8). Só toca a tabela
-// fiscal.nota (o schema do próprio módulo).
+// A porta RegistroDeNotas com o Prisma (fiscal FIS-04 §6.8; FIS-07 §6.1.3 e §6.3).
+// Toca fiscal.nota e, na alocação do número, fiscal.numeracao e fiscal.inutilizacao
+// (todas do schema do próprio módulo).
 //
-// Cada método é UMA gravação atômica: nenhuma transação fica aberta enquanto a
-// emissão espera a NotaBig.
+// Cada método é UMA gravação atômica (a alocação é UMA transação curta): nenhuma
+// transação fica aberta enquanto a emissão espera a NotaBig.
 // ============================================================================
 import { Injectable } from '@nestjs/common'
 import { ClienteDoPrisma } from '../../../../plataforma/banco/prisma'
+import { SITUACOES_DE_NOTA_VIVA } from '../../dominio/inutilizacao'
+import { decidirNumero, type SituacaoDoNumero } from '../../dominio/numeracao'
+import type { Prisma } from '../../../../plataforma/banco/gerado/client'
 import type {
-  FiltroDePendentes, MudancasDoRegistro, NovoRegistro, RegistroDaNota, RegistroDeNotas,
+  FiltroDePendentes, MudancasDoRegistro, NovaReserva, RegistroDaNota, RegistroDeNotas, ResultadoDaReserva, Serie,
 } from '../../aplicacao/portas/registro-de-notas'
 
 // Tamanho da coluna "motivo": um texto maior da Sefaz é cortado (o inteiro vai na resposta, não no banco).
 const TAMANHO_DO_MOTIVO = 500
 
 // "P2002" é o código do Prisma para "violou uma restrição de unicidade". Na tabela nota, a única
-// além da chave primária (gerada aqui, nunca repete) é a nota_cnpj_ref_unica.
+// além da chave primária (gerada aqui, nunca repete) é a nota_cnpj_ref_unica. (A numeração não cria
+// linha na alocação, só atualiza: o P2002 aqui é sempre da nota.)
 function ehViolacaoDeUnicidade(erro: unknown): boolean {
   return typeof erro === 'object' && erro !== null && (erro as { code?: unknown }).code === 'P2002'
 }
@@ -31,14 +36,60 @@ export class RegistroDeNotasPrisma implements RegistroDeNotas {
     return this.prisma.nota.findUnique({ where: { cnpjEmitente_ref: { cnpjEmitente: cnpj, ref } } })
   }
 
-  async criarEnviando(novo: NovoRegistro): Promise<RegistroDaNota | null> {
+  // FIS-07 §6.1.3 (substitui o criarEnviando da FIS-04): decide o número e cria o registro numa transação só.
+  async reservarNumeroECriar(novo: NovaReserva): Promise<ResultadoDaReserva> {
+    const { numeroInformado, ...dadosDaNota } = novo
     try {
-      return await this.prisma.nota.create({ data: { ...novo, situacao: 'ENVIANDO' } })
+      // "$transaction(async tx => ...)" abre UMA transação no PostgreSQL: tudo o que usa "tx" lá dentro
+      // é confirmado junto no fim, ou desfeito junto se algo lançar erro.
+      return await this.prisma.$transaction(async tx => {
+        // 1. Trava a linha do contador desta série. "FOR UPDATE" faz outra transação que quer a MESMA
+        //    linha esperar esta terminar: duas emissões nunca leem o mesmo "próximo".
+        //    $queryRaw com crase manda os valores como PARÂMETROS (sem risco de SQL injetado).
+        const linhas = await tx.$queryRaw<{ numero_inicial: number; proximo_numero: number }[]>`
+          SELECT numero_inicial, proximo_numero FROM "fiscal"."numeracao"
+          WHERE cnpj_emitente = ${novo.cnpjEmitente} AND ambiente = ${novo.ambiente} AND modelo = ${novo.modelo} AND serie = ${novo.serie}
+          FOR UPDATE`
+        const linha = linhas[0]
+        const contador = linha ? { numeroInicial: linha.numero_inicial, proximoNumero: linha.proximo_numero } : null
+
+        // 2. Só pergunta ao banco se o número está livre quando a regra precisa (informado < próximo).
+        const precisaSaber = contador !== null && numeroInformado !== null && numeroInformado < contador.proximoNumero
+        const situacao = precisaSaber ? await this.situacaoDoNumero(tx, novo, numeroInformado as number) : null
+
+        // 3. A decisão é do domínio.
+        const decisao = decidirNumero(contador, numeroInformado, situacao)
+        if (decisao.tipo !== 'USAR') return decisao // nada foi gravado: a transação termina sem mudanças
+
+        // 4. Avança o contador (quando a decisão pede) e cria o registro, na MESMA transação.
+        if (decisao.novoProximo !== null)
+          await tx.numeracao.update({
+            // "cnpjEmitente_ambiente_modelo_serie" é o nome que o Prisma dá à chave composta da numeração.
+            where: { cnpjEmitente_ambiente_modelo_serie: { cnpjEmitente: novo.cnpjEmitente, ambiente: novo.ambiente, modelo: novo.modelo, serie: novo.serie } },
+            data: { proximoNumero: decisao.novoProximo },
+          })
+        const registro = await tx.nota.create({ data: { ...dadosDaNota, numero: decisao.numero, situacao: 'ENVIANDO' } })
+        return { tipo: 'CRIADO', registro, pulados: decisao.pulados } as const
+      })
     } catch (erro) {
-      // Outra chamada criou a mesma (cnpj, ref) neste instante: perdeu a corrida (quem venceu emite).
-      if (ehViolacaoDeUnicidade(erro)) return null
+      // A unicidade (cnpj, ref) disparou: outra chamada criou a mesma nota agora. Como o erro saiu de
+      // dentro da transação, o PostgreSQL desfez TAMBÉM o avanço do contador (o número não vira buraco).
+      if (ehViolacaoDeUnicidade(erro)) return { tipo: 'REF_EM_USO' }
       throw erro // qualquer outro erro do banco sobe
     }
+  }
+
+  // "Livre" (D-4): nenhuma nota da série com esse número fora de RECUSADA (uma REJEITADA ainda pode
+  // ser reenviada com ele) e o número fora de qualquer faixa nossa ENVIANDO ou INUTILIZADA.
+  private async situacaoDoNumero(tx: Prisma.TransactionClient, s: NovaReserva, numero: number): Promise<SituacaoDoNumero> {
+    const serie = { cnpjEmitente: s.cnpjEmitente, ambiente: s.ambiente, modelo: s.modelo, serie: s.serie }
+    const nota = await tx.nota.findFirst({ where: { ...serie, numero, situacao: { not: 'RECUSADA' } }, select: { ref: true } })
+    if (nota) return { livre: false, refQueUsa: nota.ref }
+    const faixa = await tx.inutilizacao.findFirst({
+      where: { ...serie, situacao: { in: ['ENVIANDO', 'INUTILIZADA'] }, numeroInicial: { lte: numero }, numeroFinal: { gte: numero } },
+      select: { id: true },
+    })
+    return faixa ? { livre: false, refQueUsa: null } : { livre: true }
   }
 
   async atualizar(id: string, mudancas: MudancasDoRegistro): Promise<RegistroDaNota> {
@@ -60,6 +111,18 @@ export class RegistroDeNotasPrisma implements RegistroDeNotas {
       orderBy: { atualizadaEm: 'asc' },
       take: limite,
     })
+  }
+
+  async numerosComNotaViva(serie: Serie, faixa: { inicio: number; fim: number }): Promise<number[]> {
+    // Usa o índice (cnpj, ambiente, modelo, serie, numero) da FIS-07. "distinct" tira os repetidos.
+    const linhas = await this.prisma.nota.findMany({
+      where: {
+        cnpjEmitente: serie.cnpj, ambiente: serie.ambiente, modelo: serie.modelo, serie: serie.serie,
+        numero: { gte: faixa.inicio, lte: faixa.fim }, situacao: { in: [...SITUACOES_DE_NOTA_VIVA] },
+      },
+      select: { numero: true }, distinct: ['numero'], orderBy: { numero: 'asc' },
+    })
+    return linhas.map(linha => linha.numero)
   }
 
   async atualizarSeNaoMudou(id: string, lidoEm: Date, mudancas: MudancasDoRegistro): Promise<RegistroDaNota | null> {

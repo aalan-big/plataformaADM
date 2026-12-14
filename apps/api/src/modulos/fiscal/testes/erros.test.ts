@@ -92,14 +92,14 @@ describe('traduzirRejeicaoDaSefaz (tabela de códigos que queimam o número)', (
       codigo: 'NUMERO_JA_USADO', tipo: 'CONFLITO', detalhes: null,
       mensagem: 'A Sefaz rejeitou o número desta nota (código 539: Duplicidade de NF-e, com diferença na Chave de Acesso): '
         + 'este número já foi usado em outra nota, com outra chave de acesso. '
-        + 'Envie a nota com OUTRO número e uma ref nova (a plataforma recusa a mesma ref com outro número: REF_JA_USADA_COM_OUTRO_NUMERO). '
+        + 'Envie a nota com uma ref nova e OUTRO número (ou sem o campo numero, para a plataforma escolher o próximo); a plataforma recusa a mesma ref com outro número: REF_JA_USADA_COM_OUTRO_NUMERO. '
         + 'A nota anterior ficou registrada como rejeitada.',
     })
     expect(resumo(traduzirRejeicaoDaSefaz({ codigoSefaz: '206', motivo: 'NF-e já está inutilizada na Base de Dados da SEFAZ' }))).toEqual({
       codigo: 'NUMERO_INUTILIZADO', tipo: 'CONFLITO', detalhes: null,
       mensagem: 'A Sefaz rejeitou o número desta nota (código 206: NF-e já está inutilizada na Base de Dados da SEFAZ): '
         + 'este número já foi inutilizado na Sefaz (declarado como não usado) e não pode mais ser usado. '
-        + 'Envie a nota com OUTRO número e uma ref nova (a plataforma recusa a mesma ref com outro número: REF_JA_USADA_COM_OUTRO_NUMERO). '
+        + 'Envie a nota com uma ref nova e OUTRO número (ou sem o campo numero, para a plataforma escolher o próximo); a plataforma recusa a mesma ref com outro número: REF_JA_USADA_COM_OUTRO_NUMERO. '
         + 'A nota anterior ficou registrada como rejeitada.',
     })
   })

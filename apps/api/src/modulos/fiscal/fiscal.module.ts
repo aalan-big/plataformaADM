@@ -21,6 +21,9 @@ import { ConsultarNota } from './aplicacao/consultar-nota'
 import { ConsultarToken } from './aplicacao/consultar-token'
 import { CorrigirNota } from './aplicacao/corrigir-nota'
 import { EmitirNota } from './aplicacao/emitir-nota'
+import { InutilizarNumeros } from './aplicacao/inutilizar-numeros'
+import { ConsultarNumeracao } from './aplicacao/numeracao/consultar-numeracao'
+import { SemearNumeracao } from './aplicacao/numeracao/semear-numeracao'
 import type { OpcoesDoFiscal } from './aplicacao/opcoes-do-fiscal'
 import { ResultadoDoEvento } from './aplicacao/resultado-do-evento'
 import { ReconciliarNotasPendentes } from './aplicacao/tarefas/reconciliar-notas-pendentes'
@@ -28,6 +31,8 @@ import { ArquivosController } from './http/arquivos.controller'
 import { CertificadosController } from './http/certificados.controller'
 import { EuController } from './http/eu.controller'
 import { EventosController } from './http/eventos.controller'
+import { InutilizacaoController } from './http/inutilizacao.controller'
+import { NumeracaoController } from './http/numeracao.controller'
 import { NfeController } from './http/nfe.controller'
 import { DiarioPino } from './infra/diario-pino'
 import { ArquivosNotabig } from './infra/notabig/arquivos-notabig'
@@ -35,7 +40,9 @@ import { ClienteHttpNotabig } from './infra/notabig/cliente-http'
 import { CofreNotabig } from './infra/notabig/cofre-notabig'
 import { EmissorNotabig } from './infra/notabig/emissor-notabig'
 import { TokenNotabig } from './infra/notabig/token-notabig'
+import { NumeracaoPrisma } from './infra/prisma/numeracao-prisma'
 import { RegistroDeEventosPrisma } from './infra/prisma/registro-de-eventos-prisma'
+import { RegistroDeInutilizacoesPrisma } from './infra/prisma/registro-de-inutilizacoes-prisma'
 import { RegistroDeNotasPrisma } from './infra/prisma/registro-de-notas-prisma'
 import { RelogioDoSistema } from './infra/relogio-do-sistema'
 import { DIARIO, TarefasAgendadasDoFiscal } from './infra/tarefas-agendadas'
@@ -52,6 +59,8 @@ export const REGISTRO_DE_NOTAS = Symbol('RegistroDeNotas')
 export { DIARIO }
 export const ARQUIVOS_FISCAIS = Symbol('ArquivosFiscais') // FIS-06: XML e PDF da nota
 export const REGISTRO_DE_EVENTOS = Symbol('RegistroDeEventos') // FIS-05: cancelamento e cartas
+export const REGISTRO_DE_INUTILIZACOES = Symbol('RegistroDeInutilizacoes') // FIS-07 parte b
+export const NUMERACAO = Symbol('Numeracao') // FIS-07 parte a: o contador de cada série
 
 // Atalho: "para criar <Classe>, chame new Classe(...) com estas dependências, nesta ordem".
 function casoDeUso<T>(Classe: new (...args: never[]) => T, dependencias: (symbol | Function)[]): Provider {
@@ -89,6 +98,10 @@ const portas: Provider[] = [
   { provide: REGISTRO_DE_NOTAS, useClass: RegistroDeNotasPrisma },
   // O nosso registro dos eventos (cancelamento e cartas), na tabela fiscal.evento_da_nota (FIS-05).
   { provide: REGISTRO_DE_EVENTOS, useClass: RegistroDeEventosPrisma },
+  // O nosso registro das faixas inutilizadas, em fiscal.inutilizacao (FIS-07 parte b).
+  { provide: REGISTRO_DE_INUTILIZACOES, useClass: RegistroDeInutilizacoesPrisma },
+  // O contador de números de cada série, em fiscal.numeracao (FIS-07 parte a).
+  { provide: NUMERACAO, useClass: NumeracaoPrisma },
   // O diário dos casos de uso escreve no log da API (pino).
   { provide: DIARIO, useFactory: (logger: Logger) => new DiarioPino(logger), inject: [LOGGER] },
 ]
@@ -100,19 +113,24 @@ const casosDeUso: Provider[] = [
   casoDeUso(CadastrarCertificado, [COFRE_DE_CERTIFICADOS, OPCOES_DO_FISCAL]),
   casoDeUso(ConferirCertificado, [COFRE_DE_CERTIFICADOS, OPCOES_DO_FISCAL]),
   casoDeUso(ConfirmarNota, [REGISTRO_DE_NOTAS, DIARIO]),
-  casoDeUso(EmitirNota, [EMISSOR_FISCAL, REGISTRO_DE_NOTAS, ConfirmarNota, OPCOES_DO_FISCAL]),
+  casoDeUso(EmitirNota, [EMISSOR_FISCAL, REGISTRO_DE_NOTAS, ConfirmarNota, OPCOES_DO_FISCAL, DIARIO]),
   casoDeUso(ConsultarNota, [EMISSOR_FISCAL, REGISTRO_DE_NOTAS, ConfirmarNota, OPCOES_DO_FISCAL]),
   casoDeUso(BaixarArquivo, [ARQUIVOS_FISCAIS, OPCOES_DO_FISCAL]),
   // Eventos da nota (FIS-05): a peça comum que aplica o resultado ao registro do evento + os dois casos de uso.
   casoDeUso(ResultadoDoEvento, [REGISTRO_DE_EVENTOS, DIARIO]),
   casoDeUso(CancelarNota, [EMISSOR_FISCAL, REGISTRO_DE_NOTAS, REGISTRO_DE_EVENTOS, ConfirmarNota, ResultadoDoEvento, OPCOES_DO_FISCAL]),
   casoDeUso(CorrigirNota, [EMISSOR_FISCAL, REGISTRO_DE_NOTAS, REGISTRO_DE_EVENTOS, ConfirmarNota, ResultadoDoEvento, OPCOES_DO_FISCAL]),
+  // Numeração das séries (FIS-07 parte a).
+  casoDeUso(ConsultarNumeracao, [NUMERACAO]),
+  casoDeUso(SemearNumeracao, [NUMERACAO, OPCOES_DO_FISCAL]),
+  // Inutilização de faixas (FIS-07 parte b).
+  casoDeUso(InutilizarNumeros, [EMISSOR_FISCAL, REGISTRO_DE_NOTAS, REGISTRO_DE_INUTILIZACOES, RELOGIO, DIARIO, OPCOES_DO_FISCAL]),
   // Tarefa de reconciliação de notas pendentes (FIS-07 parte c).
   casoDeUso(ReconciliarNotasPendentes, [REGISTRO_DE_NOTAS, EMISSOR_FISCAL, CONSULTA_DO_TOKEN, ConfirmarNota, RELOGIO, DIARIO, OPCOES_DO_FISCAL]),
 ]
 
 @Module({
-  controllers: [EuController, CertificadosController, NfeController, ArquivosController, EventosController],
+  controllers: [EuController, CertificadosController, NfeController, ArquivosController, EventosController, InutilizacaoController, NumeracaoController],
   // TarefasAgendadasDoFiscal liga (ou remove) a agenda da reconciliação no boot (FIS-07 §6.3.6).
   providers: [...portas, ...casosDeUso, TarefasAgendadasDoFiscal],
 })

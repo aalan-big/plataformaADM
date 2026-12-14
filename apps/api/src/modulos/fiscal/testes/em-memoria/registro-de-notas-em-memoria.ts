@@ -4,8 +4,12 @@
 // ============================================================================
 import { randomUUID } from 'node:crypto'
 import type { Diario } from '../../aplicacao/portas/diario'
+import type { RegistroDaInutilizacao } from '../../aplicacao/portas/registro-de-inutilizacoes'
+import { SITUACOES_DE_NOTA_VIVA } from '../../dominio/inutilizacao'
+import { decidirNumero, type SituacaoDoNumero } from '../../dominio/numeracao'
+import { ContadoresEmMemoria } from './contadores-em-memoria'
 import type {
-  FiltroDePendentes, MudancasDoRegistro, NovoRegistro, RegistroDaNota, RegistroDeNotas,
+  FiltroDePendentes, MudancasDoRegistro, NovaReserva, RegistroDaNota, RegistroDeNotas, ResultadoDaReserva, Serie,
 } from '../../aplicacao/portas/registro-de-notas'
 
 // Um registro de exemplo (dados fictícios).
@@ -31,13 +35,39 @@ export class RegistroDeNotasEmMemoria implements RegistroDeNotas {
     return achado ? { ...achado } : null // cópia: quem chama não mexe na "tabela" sem gravar
   }
 
-  async criarEnviando(novo: NovoRegistro): Promise<RegistroDaNota | null> {
-    if (this.perderACorrida || this.linhas.some(l => l.cnpjEmitente === novo.cnpjEmitente && l.ref === novo.ref)) return null
+  // FIS-07: os contadores das séries e as faixas inutilizadas (para saber se um número está livre).
+  // Os testes que precisam dividem os MESMOS objetos com a numeração e as inutilizações em memória.
+  constructor(
+    public contadores = new ContadoresEmMemoria(),
+    public faixas: { linhas: RegistroDaInutilizacao[] } = { linhas: [] },
+  ) {}
+
+  // A mesma regra da infra (§6.1.3): decide o número pelo domínio e cria o registro ENVIANDO.
+  async reservarNumeroECriar(novo: NovaReserva): Promise<ResultadoDaReserva> {
+    if (this.perderACorrida || this.linhas.some(l => l.cnpjEmitente === novo.cnpjEmitente && l.ref === novo.ref)) return { tipo: 'REF_EM_USO' }
+    const { numeroInformado, ...dados } = novo
+    const serie = { cnpj: novo.cnpjEmitente, ambiente: novo.ambiente, modelo: novo.modelo, serie: novo.serie }
+    const contador = this.contadores.buscar(serie)
+    const precisaSaber = contador !== null && numeroInformado !== null && numeroInformado < contador.proximoNumero
+    const decisao = decidirNumero(contador, numeroInformado, precisaSaber ? this.situacaoDoNumero(serie, numeroInformado as number) : null)
+    if (decisao.tipo !== 'USAR') return decisao
+    if (decisao.novoProximo !== null) this.contadores.gravar(serie, decisao.novoProximo)
     const agora = this.agora()
-    const registro = umRegistro({ ...novo, situacao: 'ENVIANDO', criadaEm: agora, atualizadaEm: agora })
+    const registro = umRegistro({ ...dados, numero: decisao.numero, situacao: 'ENVIANDO', criadaEm: agora, atualizadaEm: agora })
     this.linhas.push(registro)
     this.gravacoes++
-    return { ...registro }
+    return { tipo: 'CRIADO', registro: { ...registro }, pulados: decisao.pulados }
+  }
+
+  // "Livre": nenhuma nota da série com o número fora de RECUSADA e fora de faixa ENVIANDO/INUTILIZADA.
+  private situacaoDoNumero(s: Serie, numero: number): SituacaoDoNumero {
+    const daSerie = (l: { cnpjEmitente: string; ambiente: number; modelo: number; serie: number }) =>
+      l.cnpjEmitente === s.cnpj && l.ambiente === s.ambiente && l.modelo === s.modelo && l.serie === s.serie
+    const nota = this.linhas.find(l => daSerie(l) && l.numero === numero && l.situacao !== 'RECUSADA')
+    if (nota) return { livre: false, refQueUsa: nota.ref }
+    const faixa = this.faixas.linhas.find(f => daSerie(f) && (f.situacao === 'ENVIANDO' || f.situacao === 'INUTILIZADA')
+      && f.numeroInicial <= numero && numero <= f.numeroFinal)
+    return faixa ? { livre: false, refQueUsa: null } : { livre: true }
   }
 
   async atualizar(id: string, mudancas: MudancasDoRegistro): Promise<RegistroDaNota> {
@@ -65,6 +95,15 @@ export class RegistroDeNotasEmMemoria implements RegistroDeNotas {
       .sort((a, b) => a.atualizadaEm.getTime() - b.atualizadaEm.getTime()) // as mais antigas primeiro
       .slice(0, limite)
       .map(l => ({ ...l }))
+  }
+
+  async numerosComNotaViva(s: Serie, faixa: { inicio: number; fim: number }): Promise<number[]> {
+    const vivas: readonly string[] = SITUACOES_DE_NOTA_VIVA
+    const numeros = this.linhas
+      .filter(l => l.cnpjEmitente === s.cnpj && l.ambiente === s.ambiente && l.modelo === s.modelo && l.serie === s.serie
+        && l.numero >= faixa.inicio && l.numero <= faixa.fim && vivas.includes(l.situacao))
+      .map(l => l.numero)
+    return [...new Set(numeros)].sort((a, b) => a - b)
   }
 
   async atualizarSeNaoMudou(id: string, lidoEm: Date, mudancas: MudancasDoRegistro): Promise<RegistroDaNota | null> {

@@ -23,7 +23,7 @@ beforeEach(() => {
   diario = new DiarioEmMemoria()
 })
 const emitir = (p: PedidoDeNota = pedido(), opcoes: OpcoesDoFiscal = opcoesDeTeste()) =>
-  new EmitirNota(emissor, registros, new ConfirmarNota(registros, diario), opcoes).executar({ ...contexto, pedido: p })
+  new EmitirNota(emissor, registros, new ConfirmarNota(registros, diario), opcoes, diario).executar({ ...contexto, pedido: p })
 
 // Roda a emissão esperando um erro e devolve o que importa dele.
 async function erroDe(promessa: Promise<unknown>) {
@@ -88,7 +88,7 @@ describe('EmitirNota', () => {
       // A mensagem manda trocar o número E a ref, e avisa que a nota anterior ficou rejeitada.
       expect(erro.mensagem, codigoSefaz).toContain(`código ${codigoSefaz}: ${motivo}`)
       expect(erro.mensagem, codigoSefaz).toContain(trecho)
-      expect(erro.mensagem, codigoSefaz).toContain('OUTRO número e uma ref nova')
+      expect(erro.mensagem, codigoSefaz).toContain('uma ref nova e OUTRO número (ou sem o campo numero')
       expect(erro.mensagem, codigoSefaz).toContain('REF_JA_USADA_COM_OUTRO_NUMERO')
       expect(erro.mensagem, codigoSefaz).toContain('A nota anterior ficou registrada como rejeitada.')
       // O registro no banco é o de sempre numa rejeição: REJEITADA, com código e motivo da Sefaz.
@@ -214,5 +214,90 @@ describe('EmitirNota', () => {
     registros.perderACorrida = true
     expect((await erroDe(emitir())).codigo).toBe('REF_EM_PROCESSAMENTO')
     expect(emissor.emissoes).toHaveLength(0)
+  })
+})
+
+// ── FIS-07 parte a: numeração (§10.3 item 1; critérios 2, 3, 6, 7, 8 e 10) ──
+describe('EmitirNota — numeração da plataforma (FIS-07)', () => {
+  const SERIE = { cnpj: '11222333000181', ambiente: 2, modelo: 55, serie: 1 }
+  const semNumero = (mudar: Partial<PedidoDeNota> = {}) => { const p = pedido(mudar); delete p.numero; return p }
+
+  it('2. sem numero com contador em 42 → a NotaBig recebe 42, o registro tem 42 e o contador vai para 43', async () => {
+    registros.contadores.gravar(SERIE, 42)
+    emissor.notaDaEmissao = umaNota({ numero: 42 })
+    const resultado = await emitir(semNumero())
+    expect(emissor.emissoes[0]?.pedido.numero).toBe(42)
+    expect(registros.linhas[0]?.numero).toBe(42)
+    expect(registros.contadores.buscar(SERIE)?.proximoNumero).toBe(43)
+    expect(resultado.criadoAgora).toBe(true)
+  })
+
+  it('3. sem numero e sem contador → 409 NUMERACAO_NAO_INICIADA, sem gravar nem chamar', async () => {
+    expect(await erroDe(emitir(semNumero()))).toMatchObject({
+      codigo: 'NUMERACAO_NAO_INICIADA', tipo: 'CONFLITO',
+      mensagem: 'A numeração da série 1 (modelo 55, ambiente 2) deste CNPJ ainda não foi iniciada. Defina o próximo número com PUT /v2/fiscal/numeracao/11222333000181 ou informe o campo numero.',
+    })
+    expect([registros.linhas.length, emissor.emissoes.length]).toEqual([0, 0])
+  })
+
+  it('6. número informado acima do próximo → aceito, contador vai para numero + 1, aviso de pulados no Diario', async () => {
+    registros.contadores.gravar(SERIE, 42)
+    await emitir(pedido({ numero: 50 }))
+    expect(registros.contadores.buscar(SERIE)?.proximoNumero).toBe(51)
+    expect(diario.avisos[0]).toMatchObject({ mensagem: 'fiscal: números pulados na série; inutilize ou reaproveite', dados: { primeiroPulado: 42, ultimoPulado: 49, cnpj: '11**********81' } })
+  })
+
+  it('7. abaixo do próximo: livre (só RECUSADA) → aceito e contador não muda; ocupado (AUTORIZADA, REJEITADA ou faixa) → 409 NUMERO_JA_USADO sem chamar', async () => {
+    registros.contadores.gravar(SERIE, 42)
+    registros.linhas.push(umRegistro({ ref: 'antiga', numero: 9, situacao: 'RECUSADA' }))
+    await emitir(pedido({ ref: 'nova-9', numero: 9 }))
+    expect(registros.contadores.buscar(SERIE)?.proximoNumero).toBe(42)
+    expect(emissor.emissoes).toHaveLength(1)
+
+    for (const situacao of ['AUTORIZADA', 'REJEITADA'] as const) {
+      registros.linhas.push(umRegistro({ ref: `usa-${situacao}`, numero: 10, situacao }))
+      expect(await erroDe(emitir(pedido({ ref: `outra-${situacao}`, numero: 10 }))), situacao).toMatchObject({
+        codigo: 'NUMERO_JA_USADO', tipo: 'CONFLITO',
+        mensagem: `O número 10 da série 1 já foi dado a outra nota (ref usa-AUTORIZADA) ou está numa faixa inutilizada. Envie sem o campo numero para usar o próximo.`,
+      })
+    }
+    registros.faixas.linhas.push({
+      id: 'f', cnpjEmitente: '11222333000181', uf: 'CE', ambiente: 2, modelo: 55, serie: 1, ano: 2026, numeroInicial: 20, numeroFinal: 25,
+      justificativa: 'x'.repeat(15), situacao: 'INUTILIZADA', codigoSefaz: '102', motivo: null, protocolo: null, idDaRequisicao: null, criadaEm: new Date(), atualizadaEm: new Date(),
+    })
+    expect(await erroDe(emitir(pedido({ ref: 'na-faixa', numero: 21 })))).toMatchObject({
+      codigo: 'NUMERO_JA_USADO', mensagem: 'O número 21 da série 1 já foi dado a outra nota ou está numa faixa inutilizada. Envie sem o campo numero para usar o próximo.',
+    })
+    expect(emissor.emissoes).toHaveLength(1)
+  })
+
+  it('8. reenvio da mesma ref SEM numero → usa o número do registro (não aloca)', async () => {
+    registros.contadores.gravar(SERIE, 42)
+    registros.linhas.push(umRegistro({ numero: 7, situacao: 'RECUSADA' }))
+    await emitir(semNumero())
+    expect(emissor.emissoes[0]?.pedido.numero).toBe(7)
+    expect(registros.contadores.buscar(SERIE)?.proximoNumero).toBe(42)
+  })
+
+  it('10. 539 num número alocado → resposta do A2 com a mensagem nova e aviso de contador atrasado; contador não muda', async () => {
+    registros.contadores.gravar(SERIE, 42)
+    const rejeitada = umaNota({ situacao: 'REJEITADA', codigoSefaz: '539', motivo: 'Duplicidade de NF-e', numero: 42 })
+    emissor.erroDaEmissao = new ErroDoProvedor('RECUSADO_PELA_SEFAZ', 'Rejeição', 422, [], { camada: 'sefaz', nota: rejeitada })
+    const erro = await erroDe(emitir(semNumero()))
+    expect(erro).toMatchObject({ codigo: 'NUMERO_JA_USADO', tipo: 'CONFLITO' })
+    expect(erro?.mensagem).toContain('ou sem o campo numero, para a plataforma escolher o próximo')
+    expect(diario.avisos.map(a => a.mensagem)).toContain('fiscal: contador da série atrás da Sefaz: confira a semente com GET/PUT /v2/fiscal/numeracao')
+    expect(registros.contadores.buscar(SERIE)?.proximoNumero).toBe(43) // só o avanço da própria alocação
+    // Com o número INFORMADO pelo admin, o 539 não acusa o contador.
+    diario.avisos.length = 0
+    await erroDe(emitir(pedido({ ref: 'informada', numero: 99 })))
+    expect(diario.avisos.map(a => a.mensagem)).not.toContain('fiscal: contador da série atrás da Sefaz: confira a semente com GET/PUT /v2/fiscal/numeracao')
+  })
+
+  it('NUMERACAO_ESGOTADA e corrida da ref (REF_EM_USO → 409 REF_EM_PROCESSAMENTO)', async () => {
+    registros.contadores.gravar(SERIE, 1_000_000_000)
+    expect(await erroDe(emitir(semNumero()))).toMatchObject({ codigo: 'NUMERACAO_ESGOTADA', mensagem: 'A série 1 chegou ao último número permitido. Use outra série.' })
+    registros.perderACorrida = true
+    expect(await erroDe(emitir(pedido()))).toMatchObject({ codigo: 'REF_EM_PROCESSAMENTO' })
   })
 })

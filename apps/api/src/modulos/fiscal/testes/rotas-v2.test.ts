@@ -12,11 +12,13 @@ import { RegistroDeRequisicaoMiddleware } from '../../../plataforma/logs/registr
 import { conferirRotasNoBoot } from '../../../plataforma/seguranca/conferir-rotas-no-boot'
 import { SegurancaModule } from '../../../plataforma/seguranca/seguranca.module'
 import { SEGREDO_DO_ADMIN, configuracaoDeTeste, tokenDoAdmin, tokenDoErp } from '../../../plataforma/seguranca/testes/apoio'
-import { FiscalModule, REGISTRO_DE_EVENTOS, REGISTRO_DE_NOTAS, RELOGIO } from '../fiscal.module'
+import { FiscalModule, NUMERACAO, REGISTRO_DE_EVENTOS, REGISTRO_DE_INUTILIZACOES, REGISTRO_DE_NOTAS, RELOGIO } from '../fiscal.module'
 import { logCapturado } from './apoio/log-capturado'
 import { subirNotabigFalsa, type NotabigFalsa } from './apoio/notabig-falsa'
 import { RelogioParado } from './em-memoria/portas-em-memoria'
 import { RegistroDeEventosEmMemoria } from './em-memoria/registro-de-eventos-em-memoria'
+import { NumeracaoEmMemoria } from './em-memoria/numeracao-em-memoria'
+import { RegistroDeInutilizacoesEmMemoria } from './em-memoria/registro-de-inutilizacoes-em-memoria'
 import { RegistroDeNotasEmMemoria } from './em-memoria/registro-de-notas-em-memoria'
 
 // O registro das notas em memória (no lugar do banco), dividido por todos os apps de teste.
@@ -57,6 +59,9 @@ async function subirApp(configFiscal: Record<string, unknown>) {
     .overrideProvider(REGISTRO_DE_NOTAS).useValue(registroDasRotas)
     // FIS-05: o registro dos eventos também fica em memória (as rotas de eventos têm o próprio teste).
     .overrideProvider(REGISTRO_DE_EVENTOS).useValue(new RegistroDeEventosEmMemoria())
+    // FIS-07: as faixas inutilizadas também em memória (a inutilização tem o próprio teste de rota).
+    .overrideProvider(REGISTRO_DE_INUTILIZACOES).useValue(new RegistroDeInutilizacoesEmMemoria())
+    .overrideProvider(NUMERACAO).useValue(new NumeracaoEmMemoria(registroDasRotas, new RegistroDeInutilizacoesEmMemoria()))
     .compile()
   const app: INestApplication = modulo.createNestApplication({ logger: false })
   await app.init()
@@ -551,7 +556,7 @@ describe('emissão e consulta', () => {
       falsa.responder = () => ({ status: 422, corpo: { message: 'Rejeitada', camada: 'sefaz', nota: { ...notaAutorizada, situacao: 'rejeitada', codigo_sefaz: codigoSefaz, motivo: 'Motivo da Sefaz', protocolo: null } } })
       const resposta = await chamar(comNotabig.url, NFE, doAdmin(), umPedido())
       expect([resposta.status, resposta.corpo.erro.codigo, resposta.corpo.erro.detalhes], codigoSefaz).toEqual([409, codigo, null])
-      expect(resposta.corpo.erro.mensagem, codigoSefaz).toContain('OUTRO número e uma ref nova')
+      expect(resposta.corpo.erro.mensagem, codigoSefaz).toContain('uma ref nova e OUTRO número (ou sem o campo numero')
       expect(registroDasRotas.linhas[0]?.situacao, codigoSefaz).toBe('REJEITADA')
       // O que a mensagem manda fazer: a mesma ref com outro número é recusada pela plataforma.
       const mesmaRefOutroNumero = await chamar(comNotabig.url, NFE, doAdmin(), { ...umPedido(), numero: 99 })

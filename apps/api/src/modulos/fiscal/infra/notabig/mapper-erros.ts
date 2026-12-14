@@ -162,9 +162,37 @@ function erroDo422DoEvento(resposta: RespostaDaNotabig, idDaRequisicao: string):
   return novo('RECUSADO_ANTES_DA_SEFAZ', camposDeErrors(corpo), { camada: null, ...(achado ? { motivoLocal: achado.motivoLocal } : {}) })
 }
 
+// ── Inutilização (fiscal FIS-07 §6.2.3) ──────────────────────────────────────────
+
+// Os 422 "sem camada" da inutilização reconhecidos pelo texto (premissa, como a DV-26).
+const FRAGMENTOS_DA_INUTILIZACAO: { todos: string[]; motivoLocal: string }[] = [
+  { todos: ['certificado'], motivoLocal: 'EMITENTE_SEM_CERTIFICADO' },
+  { todos: ['producao'], motivoLocal: 'AMBIENTE_NAO_LIBERADO' },
+]
+
+// O 422 da inutilização (schema ErroInutilizacao: Erro + camada, codigo_sefaz, motivo, numeros_usados):
+// - "numeros_usados" com números: a faixa tem nota emitida na NotaBig (recusa antes da Sefaz);
+// - camada "sefaz": código e motivo no próprio corpo (não há nota);
+// - sem camada: fragmentos de texto ("certificado", "produção"); o resto, recusa genérica.
+function erroDo422DaInutilizacao(resposta: RespostaDaNotabig, idDaRequisicao: string): ErroDoProvedor {
+  const corpo = ehObjeto(resposta.corpo) ? resposta.corpo : {}
+  const mensagem = mensagemDoCorpo(corpo)
+  const novo = (desfecho: DesfechoDoErro, campos: CampoRecusado[], extras: Record<string, unknown>) =>
+    new ErroDoProvedor(desfecho, mensagem, resposta.status, campos, extras, idDaRequisicao, resposta.segundosParaEsperar)
+
+  const usados = Array.isArray(corpo.numeros_usados) ? corpo.numeros_usados.filter((n): n is number => Number.isInteger(n)) : []
+  if (usados.length > 0) return novo('RECUSADO_ANTES_DA_SEFAZ', [], { camada: textoOuNulo(corpo.camada), numerosUsados: usados })
+  if (corpo.camada === 'sefaz')
+    return novo('RECUSADO_PELA_SEFAZ', [], { camada: 'sefaz', codigoSefaz: textoOuNulo(corpo.codigo_sefaz), motivo: textoOuNulo(corpo.motivo) })
+  const texto = semAcento(mensagem)
+  const achado = FRAGMENTOS_DA_INUTILIZACAO.find(fragmento => fragmento.todos.every(pedaco => texto.includes(pedaco)))
+  return novo('RECUSADO_ANTES_DA_SEFAZ', camposDeErrors(corpo), { camada: null, ...(achado ? { motivoLocal: achado.motivoLocal } : {}) })
+}
+
 // O que muda na leitura do erro conforme a rota (padrão: nada, como na emissão).
 export interface OpcoesDoErro {
-  evento?: boolean // FIS-05: cancelamento e carta (422 sem nota obrigatória, fragmentos próprios e o 501)
+  evento?: boolean //        FIS-05: cancelamento e carta (422 sem nota obrigatória, fragmentos próprios e o 501)
+  inutilizacao?: boolean //  FIS-07: inutilização (422 com numeros_usados ou camada sefaz sem nota)
 }
 
 // Monta o ErroDoProvedor de uma resposta 4xx (ou de um 5xx "devolvido"). O 422 é lido pela camada; o resto, pelo status.
@@ -174,6 +202,7 @@ export function erroDaNotabig(resposta: RespostaDaNotabig, idDaRequisicao: strin
     return new ErroDoProvedor('RECUSADO_PELA_SEFAZ', mensagemDoCorpo(resposta.corpo), 501, [],
       { camada: 'sefaz', codigoSefaz: '501', motivo: null, prazoEncerrado: true }, idDaRequisicao)
   if (opcoes.evento && resposta.status === 422) return erroDo422DoEvento(resposta, idDaRequisicao)
+  if (opcoes.inutilizacao && resposta.status === 422) return erroDo422DaInutilizacao(resposta, idDaRequisicao)
   if (resposta.status === 422) return erroDo422(resposta, idDaRequisicao)
   return new ErroDoProvedor(
     desfechoPeloStatus(resposta.status),

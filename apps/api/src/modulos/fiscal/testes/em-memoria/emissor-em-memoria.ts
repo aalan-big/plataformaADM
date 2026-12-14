@@ -4,7 +4,7 @@
 // ============================================================================
 import type { Contexto } from '../../aplicacao/portas/consulta-do-token'
 import type {
-  Conferencia, EmissorFiscal, EventoDoProvedor, NotaCancelada, NotaCorrigida, NotaDoProvedor, PedidoDeNota,
+  Conferencia, EmissorFiscal, EventoDoProvedor, InutilizacaoDoProvedor, NotaCancelada, NotaCorrigida, NotaDoProvedor, PedidoDeInutilizacao, PedidoDeNota,
 } from '../../aplicacao/portas/emissor-fiscal'
 
 // Uma conferência de exemplo, já nos nossos nomes (dados fictícios).
@@ -74,6 +74,22 @@ export class EmissorEmMemoria implements EmissorFiscal {
     this.cartas.push(pedido)
     if (this.erroDaCarta) throw this.erroDaCarta
     return this.respostaDaCarta
+  }
+
+  // ── Inutilização (FIS-07) ──
+  inutilizacoes: (Contexto & { pedido: PedidoDeInutilizacao })[] = []
+  erroDaInutilizacao: Error | null = null
+  respostaDaInutilizacao: Partial<InutilizacaoDoProvedor> = { codigoSefaz: '102', motivo: 'Inutilizacao de numero homologado', protocolo: '323260000500001' }
+
+  // Devolve a faixa PEDIDA com o código, o motivo e o protocolo escolhidos pelo teste.
+  async inutilizar(pedido: Contexto & { pedido: PedidoDeInutilizacao }): Promise<InutilizacaoDoProvedor> {
+    this.inutilizacoes.push(pedido)
+    if (this.erroDaInutilizacao) throw this.erroDaInutilizacao
+    const p = pedido.pedido
+    return {
+      cnpj: p.cnpj, ambiente: p.ambiente, modelo: p.modelo, serie: p.serie, ano: p.ano, numeroInicial: p.numeroInicial, numeroFinal: p.numeroFinal,
+      jaEstavaInutilizada: false, codigoSefaz: null, motivo: null, protocolo: null, ...this.respostaDaInutilizacao,
+    }
   }
 }
 

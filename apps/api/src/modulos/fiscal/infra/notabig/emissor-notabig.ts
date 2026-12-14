@@ -9,12 +9,12 @@
 // ============================================================================
 import type { Contexto } from '../../aplicacao/portas/consulta-do-token'
 import type {
-  Conferencia, EmissorFiscal, NotaCancelada, NotaCorrigida, NotaDoProvedor, PedidoDeNota,
+  Conferencia, EmissorFiscal, InutilizacaoDoProvedor, NotaCancelada, NotaCorrigida, NotaDoProvedor, PedidoDeInutilizacao, PedidoDeNota,
 } from '../../aplicacao/portas/emissor-fiscal'
 import { ErroDoProvedor } from '../../dominio/erros'
 import type { ClienteHttpNotabig } from './cliente-http'
 import { erroDaNotabig } from './mapper-erros'
-import { lerConferencia, lerNota, lerNotaCancelada, lerNotaCorrigida } from './mapper-resposta'
+import { lerConferencia, lerInutilizacao, lerNota, lerNotaCancelada, lerNotaCorrigida } from './mapper-resposta'
 
 // O que vai no log de toda chamada de nota (sem dado sensível).
 function extrasDaNota(pedido: PedidoDeNota) {
@@ -105,6 +105,28 @@ export class EmissorNotabig implements EmissorFiscal {
     if (resposta.status >= 300) throw erroDaNotabig(resposta, contexto.idDaRequisicao, { evento: true })
     if (resposta.status !== 200) throw new ErroDoProvedor('INCERTO', `status ${resposta.status} inesperado na carta de correção`, resposta.status, [], {}, contexto.idDaRequisicao)
     return lerNotaCorrigida(resposta.status, resposta.corpo, contexto.idDaRequisicao)
+  }
+
+  // Inutiliza uma faixa (FIS-07 §6.2.3). O corpo vai com os nomes DA NotaBig; "modelo" e "ano" sempre.
+  async inutilizar({ pedido, ...contexto }: Contexto & { pedido: PedidoDeInutilizacao }): Promise<InutilizacaoDoProvedor> {
+    const resposta = await this.cliente.enviar({
+      metodo: 'POST',
+      caminho: '/nfe/inutilizacao',
+      rotaParaOLog: '/nfe/inutilizacao',
+      corpo: {
+        cnpj: pedido.cnpj, uf: pedido.uf, ambiente: pedido.ambiente, modelo: pedido.modelo, serie: pedido.serie,
+        numero_inicial: pedido.numeroInicial, numero_final: pedido.numeroFinal, ano: pedido.ano,
+        justificativa: pedido.justificativa, // só no corpo; nunca no log
+      },
+      ...contexto,
+      extrasDoLog: {
+        cnpj: pedido.cnpj, ambiente: pedido.ambiente, modelo: pedido.modelo, serie: pedido.serie, ano: pedido.ano,
+        numeroInicial: pedido.numeroInicial, numeroFinal: pedido.numeroFinal,
+      },
+    })
+    if (resposta.status >= 300) throw erroDaNotabig(resposta, contexto.idDaRequisicao, { inutilizacao: true })
+    if (resposta.status !== 200) throw new ErroDoProvedor('INCERTO', `status ${resposta.status} inesperado na inutilização`, resposta.status, [], {}, contexto.idDaRequisicao)
+    return lerInutilizacao(resposta.status, resposta.corpo, contexto.idDaRequisicao, pedido)
   }
 }
 
