@@ -12,7 +12,7 @@ _Última atualização: 2026-12-12 (fase 3: série do fiscal FIS-01 a FIS-04 con
 
 | Fase | Módulo(s) | Situação | Rotas viradas no nginx | Observação |
 |------|-----------|----------|------------------------|------------|
-| 0 | `plataforma` | Em andamento: PLAT-01 a PLAT-11 prontas; PLAT-12 a partir de 2026-12-09; roteiros da VPS com o usuário | — | Pré-requisitos: `X-ERP-Versao`, testes de contrato, versão mínima, migrações no legado |
+| 0 | `plataforma` | Série completa (PLAT-01 a PLAT-12); falta aplicar os roteiros na VPS (usuário) e o ERP mandar `X-ERP-Versao` | — | Pré-requisitos: `X-ERP-Versao`, testes de contrato, versão mínima, migrações no legado |
 | Portão A | — | Fechado | — | |
 | 1 | `backup` | Construção completa em `apps/api` (antes do Portão A, [ADR-001](../backup/adr/ADR-001-CONSTRUIR-ANTES-DO-PORTAO-A.md)): domínio, infra, 7 rotas `/v2`, tarefas (desligadas), chave no legado e as 7 rotas antigas no `legado-erp` com 50 contratos verdes. Faltam BKP-07 (virada), 08 e 09 | 0 | Módulo modelo. Virada exige Portão A, acesso à VPS e contratos verdes no CI (LIC-05 dispensada, [ADR-003](../backup/adr/ADR-003-REPOSITORIO-E-UM-FORK-VIRADA-DEPOIS.md)). BKP-10 (logs da restauração) concluída |
 | 2 | `comunicacao` | Não iniciada | 0 | |

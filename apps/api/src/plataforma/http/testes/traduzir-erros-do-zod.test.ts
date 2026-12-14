@@ -13,7 +13,7 @@ function problemas(schema: z.ZodType, valor: unknown) {
 describe('traduzirErrosDoZod', () => {
   it('1. número pequeno demais vira mensagem em português, com o campo', () => {
     const [item] = traduzirErrosDoZod(problemas(z.object({ tamanhoBytes: z.number().min(1024) }), { tamanhoBytes: 5 }))
-    expect(item).toEqual({ campo: 'tamanhoBytes', mensagem: 'Muito pequeno: esperado que number fosse >=1024' })
+    expect(item).toEqual({ campo: 'tamanhoBytes', mensagem: 'Pequeno demais: esperava que o número fosse >= 1024' })
   })
 
   it('2. opção fora da lista vira mensagem em português', () => {
