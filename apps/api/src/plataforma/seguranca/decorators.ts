@@ -6,13 +6,19 @@
 // carimbo é negada, e o boot falha antes (conferir-rotas-no-boot.ts).
 // Lição do achado B1: segurança declarada longe da rota é segurança que ninguém confere.
 // ============================================================================
-import { SetMetadata } from '@nestjs/common'
+import { SetMetadata, applyDecorators } from '@nestjs/common'
+import { ApiResponse } from '@nestjs/swagger'
 
 export const QUEM_PODE_CHAMAR = 'quemPodeChamar'
 export type QuemPodeChamar = 'admin' | 'erp' | 'erp-legado' | 'publico'
 
-// Painel: token HS256 do admin (o mesmo do cookie do painel).
-export const RotaDoAdmin = () => SetMetadata(QUEM_PODE_CHAMAR, 'admin' satisfies QuemPodeChamar)
+// Painel: token HS256 do admin (o mesmo do cookie do painel) COM o papel ADMIN (DV-35).
+// "applyDecorators" junta dois decorators num só: o carimbo que o guard lê e a documentação
+// do 403 no OpenAPI (token válido, mas sem ser administrador; código SEM_PERMISSAO).
+export const RotaDoAdmin = () => applyDecorators(
+  SetMetadata(QUEM_PODE_CHAMAR, 'admin' satisfies QuemPodeChamar),
+  ApiResponse({ status: 403, description: 'Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO.' }),
+)
 
 // ERP no /v2: token RS256 da licença + cabeçalho X-ERP-Versao obrigatório.
 export const RotaDoErp = () => SetMetadata(QUEM_PODE_CHAMAR, 'erp' satisfies QuemPodeChamar)

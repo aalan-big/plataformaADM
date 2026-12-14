@@ -9,6 +9,8 @@
 | Bloqueia     | — |
 | Referência   | [acordo](../../docs/backup/ACORDO.md) D-03, D-04, D-22; skill `migration` §2 e §5 ("mover dados do public"); regra `strangler-migration` §4 |
 
+> **Revisão (2026-12-12) — a base Prisma veio da fiscal FIS-01 (nota prevista na FIS-01 §8):** a base Prisma do `apps/api` foi criada pela [fiscal FIS-01](../fiscal/completed/SPEC-01-BASE-FISCAL.md) (dependências `prisma`, `@prisma/client` e `@prisma/adapter-pg` 7.8.0, `apps/api/prisma.config.ts`, `src/plataforma/banco/prisma.ts` com o `ClienteDoPrisma`, scripts `prisma:gerar` e `prisma:migrar`, CI, `deploy.sh`, banco descartável e a regra `prisma-so-na-infra`). Esta spec só acrescenta `"backup"` em `schemas`, o model `Backup`, as migrações dela e o repositório Prisma. A tabela de controle das migrações fica no schema `api_migracoes`. O gerador usa `importFileExtension = "js"`. A nota da PLAT-02 (§8) passa a ser: "o Prisma entra pela fiscal FIS-01 ou pela backup SPEC-09, a que for implementada primeiro" (foi a FIS-01).
+
 ## 1. Objetivo
 
 Levar a tabela do backup para o schema dele (`backup.backups`), com o Prisma e migrações no `apps/api`. É o último item da definição de pronto do módulo e o padrão que os próximos módulos vão seguir.

@@ -1,0 +1,3 @@
+# Client do Prisma gerado por "npm run prisma:gerar" (fiscal FIS-01): é refeito no build,
+# no typecheck e no CI, por isso não vai para o git.
+src/plataforma/banco/gerado/

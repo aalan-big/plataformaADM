@@ -8,6 +8,7 @@ Leia este índice no início de toda tarefa (skill `doc` §2) e abra só os apre
 |-------------|------|--------------|
 | [O npm 10.9.9 quebra ao instalar o Vitest; instale com o npm 11](./2026-12-01-npm-10-quebra-com-vitest.md) | ambiente, dependências | Antes de rodar `npm install <pacote>` ou mudar uma versão em qualquer `package.json` |
 | [Na sessão na nuvem, o PostgreSQL de teste não pode morar no scratchpad](./2026-12-01-postgres-de-teste-fora-do-scratchpad.md) | ambiente do agente, testes | Antes de subir um PostgreSQL local para os testes de integração numa sessão na nuvem |
+| [Prisma 7, gerador `prisma-client`: use `importFileExtension = "js"` no `apps/api`](./2026-12-12-prisma-7-gerador-prisma-client.md) | banco, api, ferramentas | Antes de mexer no `apps/api/prisma/schema.prisma`, no `prisma.config.ts` do `apps/api` ou no client gerado |
 | [Datas do Prisma lidas pelo `pg`: converta com `AT TIME ZONE 'UTC'`](./2026-12-01-datas-do-prisma-no-pg-sem-fuso.md) | banco, api | Antes de escrever SQL que lê ou grava data numa tabela do legado (`public`) |
 
 ## Promovidos

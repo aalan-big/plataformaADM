@@ -105,6 +105,19 @@ module.exports = {
       to: { path: ['(^|/)packages/schemas/', '@startbig/schemas'] },
     },
 
+    // 9. Prisma só na infra (fiscal FIS-01 §6.10.5; regra backend-architecture §3). É uma RESTRIÇÃO
+    //    nova, não uma exceção: casos de uso e domínio nunca veem o banco; só a plataforma/banco
+    //    e a infra/ dos módulos importam o cliente do Prisma.
+    {
+      name: 'prisma-so-na-infra',
+      comment: 'Só plataforma/banco e infra/ dos módulos importam o Prisma.',
+      severity: 'error',
+      // Vale para o código de PRODUÇÃO: as pastas testes/ ficam de fora (ex.: os testes de contrato
+      // do legado-erp sobem o Prisma DO LEGADO para rodar o servidor antigo).
+      from: { path: '^src/', pathNot: ['^src/plataforma/banco/', '^src/modulos/[^/]+/infra/', '/testes/'] },
+      to: { path: ['^src/plataforma/banco/gerado/', '^src/plataforma/banco/prisma\\.ts$', '@prisma/'] },
+    },
+
     // Higiene: sem ciclos de import e sem import quebrado.
     {
       name: 'no-circular',
@@ -127,7 +140,9 @@ module.exports = {
     tsConfig: { fileName: 'tsconfig.json' },
     // Não entra nos pacotes de node_modules nem nos pacotes do legado (só registra o import deles):
     // o que importa é o que o src/ importa, não o que o legado importa por dentro.
-    doNotFollow: { path: ['node_modules', '(^|/)packages/(database|schemas|ui)/'] },
+    // O client do Prisma gerado (src/plataforma/banco/gerado, fiscal FIS-01) também não é seguido: é
+    // código de terceiro, com ciclos de import internos dele. Quem IMPORTA o gerado continua conferido.
+    doNotFollow: { path: ['node_modules', '(^|/)packages/(database|schemas|ui)/', '^src/plataforma/banco/gerado/'] },
     // Os declares globais (.d.ts) não são imports de verdade.
     exclude: { path: '\\.d\\.ts$' },
   },

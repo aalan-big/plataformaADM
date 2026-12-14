@@ -62,6 +62,16 @@ fi
 
 # 6. Migrações do banco (prisma migrate deploy). Empurrar o schema direto é proibido em produção (PLAT-10).
 npm run db:migrar
+#    Depois do legado, as migrações do SISTEMA NOVO (apps/api/prisma; fiscal FIS-01). Elas só
+#    mexem nos schemas novos (ex.: fiscal) e guardam o controle no schema api_migracoes.
+#    O prisma.config.ts do apps/api lê a DATABASE_URL do apps/api/.env (o mesmo arquivo do
+#    processo api-nova). Sem ela, cancela com uma mensagem clara (só confere se a linha existe;
+#    o valor nunca é mostrado).
+if ! grep -Eq '^DATABASE_URL=.+' apps/api/.env 2>/dev/null; then
+  echo "apps/api/.env sem DATABASE_URL (ver apps/api/.env.example). Deploy cancelado."
+  exit 1
+fi
+npm run prisma:migrar --workspace=apps/api
 
 # 7. Build do painel, do legado e do sistema novo.
 npm run build

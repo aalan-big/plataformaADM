@@ -25,6 +25,7 @@ Se esta regra e uma spec divergirem, a spec ativa vence. Nesse caso, pare e perg
 - "Fase pronta" = todos os módulos dela cumprem a **definição de pronto** (§4).
 - Pular ou inverter fase exige ADR aprovada pelo usuário. A fase atual está em `@/docs/_arquitetura/SUMMARY.md`: **confira antes de começar**.
 - **Exceção aprovada (fase 1):** o código do `backup` pode ser construído antes do Portão A; a **virada** continua exigindo o portão ([ADR-001 do backup](../docs/backup/adr/ADR-001-CONSTRUIR-ANTES-DO-PORTAO-A.md)).
+- **Exceção aprovada (fase 3):** o código do `fiscal` pode ser construído antes das fases 1 e 2 prontas, só com rotas `/v2` de admin em homologação e o schema próprio `fiscal`; ligar o ERP, virar rotas `/erp/fiscal/*` e remover o fiscal do legado continuam seguindo a ordem ([ADR-001 do fiscal](../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), aceita em 2026-12-12).
 
 ---
 

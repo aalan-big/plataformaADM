@@ -2,11 +2,11 @@
 
 > Reescrito (não acumulado) sempre que uma fase muda de situação, um módulo vira rota no nginx ou um portão é atravessado (skill `strangler` §7). O plano está em [`README.md`](./README.md).
 
-_Última atualização: 2026-12-09 (fase 0: PLAT-01 a PLAT-12 implementadas)_
+_Última atualização: 2026-12-12 (fase 3: série do fiscal FIS-01 a FIS-04 concluída; falta a verificação real em homologação)_
 
 ## Fase atual
 
-**Fase 0 · Fundação — em andamento.** O bloco 1 ([PLAT-01 a PLAT-07](../../specs/plataforma/README.md)) está pronto: `apps/api` existe, com CI verde, sem receber tráfego. Do bloco 2, o legado registra as chamadas por rota e versão (PLAT-08), tem o aviso de versão mínima (PLAT-09) e migrações (PLAT-10), e a infra da VPS está pronta no repositório (PLAT-11: nginx por rota, PM2, deploy com CI verde). A PLAT-12 tirou as vulnerabilidades das dependências e deixou o `npm audit` bloqueante. Falta o usuário aplicar os roteiros na VPS. A fase 1 (backup) está **em construção** antes do Portão A ([ADR-001 do backup](../backup/adr/ADR-001-CONSTRUIR-ANTES-DO-PORTAO-A.md)): 6 das [9 specs](../../specs/backup/README.md) prontas (construção completa: BKP-02, 03, 04 e 06 na `develop` pelo PR #4; BKP-01 e 05, com o `legado-erp` e 50 contratos verdes, no PR #6), sem nenhuma rota virada.
+**Fase 0 · Fundação — em andamento.** O bloco 1 ([PLAT-01 a PLAT-07](../../specs/plataforma/README.md)) está pronto: `apps/api` existe, com CI verde, sem receber tráfego. Do bloco 2, o legado registra as chamadas por rota e versão (PLAT-08), tem o aviso de versão mínima (PLAT-09) e migrações (PLAT-10), e a infra da VPS está pronta no repositório (PLAT-11: nginx por rota, PM2, deploy com CI verde). Falta a PLAT-12 (a partir de 2026-12-09) e o usuário aplicar os roteiros na VPS. A fase 1 (backup) está **em construção** antes do Portão A ([ADR-001 do backup](../backup/adr/ADR-001-CONSTRUIR-ANTES-DO-PORTAO-A.md)): 6 das [9 specs](../../specs/backup/README.md) prontas (construção completa: BKP-02, 03, 04 e 06 na `develop` pelo PR #4; BKP-01 e 05, com o `legado-erp` e 50 contratos verdes, no PR #6), sem nenhuma rota virada. A fase 3 (`fiscal`) teve a **construção antecipada aprovada** em 2026-12-12 ([ADR-001 do fiscal](../fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md)): só rotas `/v2` de admin em homologação, pela NotaBig; as [4 specs](../../specs/fiscal/README.md) estão **concluídas** (6 rotas `/v2/fiscal/*`, a tabela `fiscal.nota` e a base Prisma do `apps/api`, com a primeira migração dele); falta a verificação real em homologação, com o usuário.
 
 ## Situação por fase
 
@@ -16,7 +16,7 @@ _Última atualização: 2026-12-09 (fase 0: PLAT-01 a PLAT-12 implementadas)_
 | Portão A | — | Fechado | — | |
 | 1 | `backup` | Construção completa em `apps/api` (antes do Portão A, [ADR-001](../backup/adr/ADR-001-CONSTRUIR-ANTES-DO-PORTAO-A.md)): domínio, infra, 7 rotas `/v2`, tarefas (desligadas), chave no legado e as 7 rotas antigas no `legado-erp` com 50 contratos verdes. Faltam BKP-07 (virada), 08 e 09 | 0 | Módulo modelo. Virada exige Portão A, acesso à VPS e contratos verdes no CI (LIC-05 dispensada, [ADR-003](../backup/adr/ADR-003-REPOSITORIO-E-UM-FORK-VIRADA-DEPOIS.md)). BKP-10 (logs da restauração) concluída |
 | 2 | `comunicacao` | Não iniciada | 0 | |
-| 3 | `fiscal` | Não iniciada | 0 | |
+| 3 | `fiscal` | Construção antecipada aprovada ([ADR-001 do fiscal](../fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), 2026-12-12): **em construção** desde 2026-12-12: 4 specs (FIS-01 a 04, NotaBig, só `/v2` de admin em homologação), as 4 concluídas (a FIS-01 criou a base Prisma do `apps/api`, que a backup SPEC-09 reaproveita; a FIS-04 tem a primeira migração dele, `fiscal.nota`). Falta a verificação real em homologação | 0 | Ligar o ERP e virar `/erp/fiscal/*` seguem a ordem das fases. Dependência Prisma aprovada (FIS-01) |
 | 4 | `identidade`, `catalogo` | Não iniciada | 0 | |
 | 5 | `licenca` | Não iniciada | 0 | |
 | 6 | `cobranca`, `parceiros` | Não iniciada | 0 | |

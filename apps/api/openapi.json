@@ -192,6 +192,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
           }
         },
         "tags": [
@@ -224,6 +227,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
           }
         },
         "tags": [
@@ -266,10 +272,874 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
           }
         },
         "tags": [
           "backup (painel)"
+        ]
+      }
+    },
+    "/v2/fiscal/eu": {
+      "get": {
+        "operationId": "EuController_eu",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentidadeDoTokenDaNotabig"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
+          }
+        },
+        "tags": [
+          "fiscal (painel)"
+        ]
+      }
+    },
+    "/v2/fiscal/certificados": {
+      "post": {
+        "operationId": "CertificadosController_enviar",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnvioDeCertificadoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadoAtivo"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
+          }
+        },
+        "tags": [
+          "fiscal (painel)"
+        ]
+      }
+    },
+    "/v2/fiscal/certificados/{cnpj}": {
+      "get": {
+        "operationId": "CertificadosController_consultar",
+        "parameters": [
+          {
+            "name": "cnpj",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "pattern": "^\\d{14}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadoAtivoConsultado"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
+          }
+        },
+        "tags": [
+          "fiscal (painel)"
+        ]
+      }
+    },
+    "/v2/fiscal/nfe": {
+      "post": {
+        "operationId": "NfeController_emitir",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoDeEmissaoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotaJaRegistrada"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotaEmitida"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
+          }
+        },
+        "tags": [
+          "fiscal (painel)"
+        ]
+      }
+    },
+    "/v2/fiscal/nfe/{ref}": {
+      "get": {
+        "operationId": "NfeController_consultar",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 60,
+              "type": "string"
+            }
+          },
+          {
+            "name": "cnpj",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{14}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotaConsultada"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
+          }
+        },
+        "tags": [
+          "fiscal (painel)"
+        ]
+      }
+    },
+    "/v2/fiscal/nfe/conferir": {
+      "post": {
+        "operationId": "NfeController_conferir",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoDeConferenciaDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConferenciaDaNota"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
+          }
+        },
+        "tags": [
+          "fiscal (painel)"
+        ]
+      }
+    },
+    "/v2/fiscal/nfe/{ref}/xml": {
+      "get": {
+        "operationId": "ArquivosController_xmlDaNota",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 60,
+              "type": "string"
+            }
+          },
+          {
+            "name": "cnpj",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{14}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "procNFe (nota assinada + protocolo), como a NotaBig guarda. Sem envelope { data }.",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem token ou token inválido. Código NAO_AUTENTICADO."
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
+          },
+          "404": {
+            "description": "Não encontrado. Códigos: NOTA_NAO_ENCONTRADA."
+          },
+          "409": {
+            "description": "O estado impede o pedido (regra de negócio). Códigos: NOTA_SEM_ARQUIVO_AUTORIZADO."
+          },
+          "422": {
+            "description": "Dados inválidos (ENTRADA_INVALIDA, com a lista de campos em detalhes) ou recusados. Códigos: ENTRADA_INVALIDA."
+          },
+          "429": {
+            "description": "Muitos pedidos à NotaBig. Código NOTABIG_LIMITE_DE_PEDIDOS."
+          },
+          "503": {
+            "description": "NotaBig indisponível, sem configuração ou com resposta inesperada (códigos NOTABIG_*). Códigos: NOTABIG_NAO_CONFIGURADA, NOTABIG_SEM_RESPOSTA, NOTABIG_RESPOSTA_INESPERADA, NOTABIG_ARQUIVO_CORROMPIDO, NOTABIG_SEM_PERMISSAO, NOTABIG_CREDENCIAL_RECUSADA."
+          }
+        },
+        "tags": [
+          "fiscal (painel)"
+        ]
+      }
+    },
+    "/v2/fiscal/nfe/{ref}/danfe": {
+      "get": {
+        "operationId": "ArquivosController_danfe",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 60,
+              "type": "string"
+            }
+          },
+          {
+            "name": "cnpj",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{14}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "DANFE em PDF (A4), como a NotaBig gera. Sem envelope { data }.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem token ou token inválido. Código NAO_AUTENTICADO."
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
+          },
+          "404": {
+            "description": "Não encontrado. Códigos: NOTA_NAO_ENCONTRADA."
+          },
+          "409": {
+            "description": "O estado impede o pedido (regra de negócio). Códigos: NOTA_SEM_ARQUIVO_AUTORIZADO."
+          },
+          "422": {
+            "description": "Dados inválidos (ENTRADA_INVALIDA, com a lista de campos em detalhes) ou recusados. Códigos: ENTRADA_INVALIDA."
+          },
+          "429": {
+            "description": "Muitos pedidos à NotaBig. Código NOTABIG_LIMITE_DE_PEDIDOS."
+          },
+          "503": {
+            "description": "NotaBig indisponível, sem configuração ou com resposta inesperada (códigos NOTABIG_*). Códigos: NOTABIG_NAO_CONFIGURADA, NOTABIG_SEM_RESPOSTA, NOTABIG_RESPOSTA_INESPERADA, NOTABIG_ARQUIVO_CORROMPIDO, NOTABIG_SEM_PERMISSAO, NOTABIG_CREDENCIAL_RECUSADA."
+          }
+        },
+        "tags": [
+          "fiscal (painel)"
+        ]
+      }
+    },
+    "/v2/fiscal/nfe/{ref}/cancelamento/xml": {
+      "get": {
+        "operationId": "ArquivosController_xmlDoCancelamento",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 60,
+              "type": "string"
+            }
+          },
+          {
+            "name": "cnpj",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{14}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "procEventoNFe do cancelamento, como a NotaBig guarda. Sem envelope { data }.",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem token ou token inválido. Código NAO_AUTENTICADO."
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
+          },
+          "404": {
+            "description": "Não encontrado. Códigos: CANCELAMENTO_NAO_ENCONTRADO."
+          },
+          "409": {
+            "description": "O estado impede o pedido (regra de negócio). Códigos: EVENTO_SEM_COMPROVANTE."
+          },
+          "422": {
+            "description": "Dados inválidos (ENTRADA_INVALIDA, com a lista de campos em detalhes) ou recusados. Códigos: ENTRADA_INVALIDA."
+          },
+          "429": {
+            "description": "Muitos pedidos à NotaBig. Código NOTABIG_LIMITE_DE_PEDIDOS."
+          },
+          "503": {
+            "description": "NotaBig indisponível, sem configuração ou com resposta inesperada (códigos NOTABIG_*). Códigos: NOTABIG_NAO_CONFIGURADA, NOTABIG_SEM_RESPOSTA, NOTABIG_RESPOSTA_INESPERADA, NOTABIG_ARQUIVO_CORROMPIDO, NOTABIG_SEM_PERMISSAO, NOTABIG_CREDENCIAL_RECUSADA."
+          }
+        },
+        "tags": [
+          "fiscal (painel)"
+        ]
+      }
+    },
+    "/v2/fiscal/nfe/{ref}/carta-correcao/{sequencia}/xml": {
+      "get": {
+        "operationId": "ArquivosController_xmlDaCarta",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 60,
+              "type": "string"
+            }
+          },
+          {
+            "name": "sequencia",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minimum": 1,
+              "maximum": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cnpj",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{14}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "procEventoNFe da carta de correção, como a NotaBig guarda. Sem envelope { data }.",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem token ou token inválido. Código NAO_AUTENTICADO."
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
+          },
+          "404": {
+            "description": "Não encontrado. Códigos: CARTA_NAO_ENCONTRADA."
+          },
+          "409": {
+            "description": "O estado impede o pedido (regra de negócio). Códigos: EVENTO_SEM_COMPROVANTE."
+          },
+          "422": {
+            "description": "Dados inválidos (ENTRADA_INVALIDA, com a lista de campos em detalhes) ou recusados. Códigos: ENTRADA_INVALIDA."
+          },
+          "429": {
+            "description": "Muitos pedidos à NotaBig. Código NOTABIG_LIMITE_DE_PEDIDOS."
+          },
+          "503": {
+            "description": "NotaBig indisponível, sem configuração ou com resposta inesperada (códigos NOTABIG_*). Códigos: NOTABIG_NAO_CONFIGURADA, NOTABIG_SEM_RESPOSTA, NOTABIG_RESPOSTA_INESPERADA, NOTABIG_ARQUIVO_CORROMPIDO, NOTABIG_SEM_PERMISSAO, NOTABIG_CREDENCIAL_RECUSADA."
+          }
+        },
+        "tags": [
+          "fiscal (painel)"
+        ]
+      }
+    },
+    "/v2/fiscal/nfe/{ref}/carta-correcao/{sequencia}/pdf": {
+      "get": {
+        "operationId": "ArquivosController_pdfDaCarta",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 60,
+              "type": "string"
+            }
+          },
+          {
+            "name": "sequencia",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minimum": 1,
+              "maximum": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "cnpj",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{14}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF da carta de correção (A4), como a NotaBig gera. Sem envelope { data }.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem token ou token inválido. Código NAO_AUTENTICADO."
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
+          },
+          "404": {
+            "description": "Não encontrado. Códigos: CARTA_NAO_ENCONTRADA."
+          },
+          "409": {
+            "description": "O estado impede o pedido (regra de negócio). Códigos: EVENTO_SEM_COMPROVANTE."
+          },
+          "422": {
+            "description": "Dados inválidos (ENTRADA_INVALIDA, com a lista de campos em detalhes) ou recusados. Códigos: ENTRADA_INVALIDA."
+          },
+          "429": {
+            "description": "Muitos pedidos à NotaBig. Código NOTABIG_LIMITE_DE_PEDIDOS."
+          },
+          "503": {
+            "description": "NotaBig indisponível, sem configuração ou com resposta inesperada (códigos NOTABIG_*). Códigos: NOTABIG_NAO_CONFIGURADA, NOTABIG_SEM_RESPOSTA, NOTABIG_RESPOSTA_INESPERADA, NOTABIG_ARQUIVO_CORROMPIDO, NOTABIG_SEM_PERMISSAO, NOTABIG_CREDENCIAL_RECUSADA."
+          }
+        },
+        "tags": [
+          "fiscal (painel)"
+        ]
+      }
+    },
+    "/v2/fiscal/nfe/{ref}/cancelamento": {
+      "post": {
+        "operationId": "EventosController_cancelar",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 60,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoDeCancelamentoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotaCancelada"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem token ou token inválido. Código NAO_AUTENTICADO."
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
+          },
+          "404": {
+            "description": "Não encontrado. Códigos: NOTA_NAO_ENCONTRADA."
+          },
+          "409": {
+            "description": "O estado impede o pedido (regra de negócio). Códigos: PRAZO_DE_CANCELAMENTO_ENCERRADO, NOTA_NAO_AUTORIZADA, EMITENTE_SEM_CERTIFICADO, EVENTO_EM_PROCESSAMENTO."
+          },
+          "422": {
+            "description": "Dados inválidos (ENTRADA_INVALIDA, com a lista de campos em detalhes) ou recusados. Códigos: ENTRADA_INVALIDA, CANCELAMENTO_RECUSADO_PELA_SEFAZ, EVENTO_RECUSADO_PELA_NOTABIG."
+          },
+          "429": {
+            "description": "Muitos pedidos à NotaBig. Código NOTABIG_LIMITE_DE_PEDIDOS."
+          },
+          "503": {
+            "description": "NotaBig indisponível, sem configuração ou com resposta inesperada (códigos NOTABIG_*). Códigos: NOTABIG_NAO_CONFIGURADA, NOTABIG_SEM_RESPOSTA, NOTABIG_SEM_PERMISSAO, NOTABIG_RESPOSTA_INESPERADA."
+          }
+        },
+        "tags": [
+          "fiscal (painel)"
+        ]
+      }
+    },
+    "/v2/fiscal/nfe/{ref}/carta-correcao": {
+      "post": {
+        "operationId": "EventosController_corrigir",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 60,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoDeCartaDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotaCorrigida"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem token ou token inválido. Código NAO_AUTENTICADO."
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
+          },
+          "404": {
+            "description": "Não encontrado. Códigos: NOTA_NAO_ENCONTRADA."
+          },
+          "409": {
+            "description": "O estado impede o pedido (regra de negócio). Códigos: CARTA_NAO_PERMITIDA_NO_CUPOM, LIMITE_DE_CARTAS_ATINGIDO, CARTA_ANTERIOR_SEM_RESPOSTA, NOTA_NAO_AUTORIZADA, EMITENTE_SEM_CERTIFICADO, EVENTO_EM_PROCESSAMENTO."
+          },
+          "422": {
+            "description": "Dados inválidos (ENTRADA_INVALIDA, com a lista de campos em detalhes) ou recusados. Códigos: ENTRADA_INVALIDA, CARTA_RECUSADA_PELA_SEFAZ, EVENTO_RECUSADO_PELA_NOTABIG."
+          },
+          "429": {
+            "description": "Muitos pedidos à NotaBig. Código NOTABIG_LIMITE_DE_PEDIDOS."
+          },
+          "503": {
+            "description": "NotaBig indisponível, sem configuração ou com resposta inesperada (códigos NOTABIG_*). Códigos: NOTABIG_NAO_CONFIGURADA, NOTABIG_SEM_RESPOSTA, NOTABIG_SEM_PERMISSAO, NOTABIG_RESPOSTA_INESPERADA."
+          }
+        },
+        "tags": [
+          "fiscal (painel)"
+        ]
+      }
+    },
+    "/v2/fiscal/nfe/inutilizacao": {
+      "post": {
+        "operationId": "InutilizacaoController_inutilizar",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoDeInutilizacaoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InutilizacaoJaRegistrada"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InutilizacaoRegistrada"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem token ou token inválido. Código NAO_AUTENTICADO."
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
+          },
+          "409": {
+            "description": "O estado impede o pedido (regra de negócio). Códigos: FAIXA_COM_NOTA_EMITIDA, FAIXA_JA_INUTILIZADA_EM_PARTE, INUTILIZACAO_EM_PROCESSAMENTO, EMITENTE_SEM_CERTIFICADO, AMBIENTE_NAO_LIBERADO, MODELO_NAO_LIBERADO."
+          },
+          "422": {
+            "description": "Dados inválidos (ENTRADA_INVALIDA, com a lista de campos em detalhes) ou recusados. Códigos: ENTRADA_INVALIDA, INUTILIZACAO_RECUSADA_PELA_SEFAZ, INUTILIZACAO_RECUSADA_PELA_NOTABIG."
+          },
+          "429": {
+            "description": "Muitos pedidos à NotaBig. Código NOTABIG_LIMITE_DE_PEDIDOS."
+          },
+          "503": {
+            "description": "NotaBig indisponível, sem configuração ou com resposta inesperada (códigos NOTABIG_*). Códigos: NOTABIG_NAO_CONFIGURADA, NOTABIG_SEM_RESPOSTA, NOTABIG_SEM_PERMISSAO, NOTABIG_CONFIGURACAO_INVALIDA, NOTABIG_RESPOSTA_INESPERADA."
+          }
+        },
+        "tags": [
+          "fiscal (painel)"
+        ]
+      }
+    },
+    "/v2/fiscal/numeracao/{cnpj}": {
+      "get": {
+        "operationId": "NumeracaoController_consultar",
+        "parameters": [
+          {
+            "name": "cnpj",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "pattern": "^\\d{14}$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "ambiente",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "modelo",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "serie",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 889,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumeracaoDaSerie"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem token ou token inválido. Código NAO_AUTENTICADO."
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
+          },
+          "404": {
+            "description": "Não encontrado. Códigos: NUMERACAO_NAO_INICIADA."
+          },
+          "422": {
+            "description": "Dados inválidos (ENTRADA_INVALIDA, com a lista de campos em detalhes) ou recusados. Códigos: ENTRADA_INVALIDA."
+          }
+        },
+        "tags": [
+          "fiscal (painel)"
+        ]
+      },
+      "put": {
+        "operationId": "NumeracaoController_semear",
+        "parameters": [
+          {
+            "name": "cnpj",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "pattern": "^\\d{14}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SementeDaNumeracaoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumeracaoAtualizada"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumeracaoCriada"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem token ou token inválido. Código NAO_AUTENTICADO."
+          },
+          "403": {
+            "description": "Token válido, mas quem chamou não é administrador (papel ADMIN). Código SEM_PERMISSAO."
+          },
+          "409": {
+            "description": "O estado impede o pedido (regra de negócio). Códigos: NUMERACAO_NAO_VOLTA, MODELO_NAO_LIBERADO, AMBIENTE_NAO_LIBERADO."
+          },
+          "422": {
+            "description": "Dados inválidos (ENTRADA_INVALIDA, com a lista de campos em detalhes) ou recusados. Códigos: ENTRADA_INVALIDA."
+          }
+        },
+        "tags": [
+          "fiscal (painel)"
         ]
       }
     }
@@ -1420,6 +2290,2344 @@
               "geradoEm",
               "expiraEm",
               "nomeArquivo"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "IdentidadeDoTokenDaNotabig": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "nome": {
+                "type": "string"
+              },
+              "permissoes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "TODAS as permissões do token, na ordem da NotaBig (ex.: nfe:emitir)"
+              },
+              "tokenVenceEm": {
+                "type": "string",
+                "description": "Vencimento do token, ISO 8601"
+              },
+              "aviso": {
+                "description": "Texto quando o token vence em FISCAL_AVISO_VENCIMENTO_DIAS dias ou menos; senão null",
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "id",
+              "nome",
+              "permissoes",
+              "tokenVenceEm",
+              "aviso"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "EnvioDeCertificadoDto": {
+        "type": "object",
+        "properties": {
+          "cnpj": {
+            "type": "string",
+            "pattern": "^\\d{14}$"
+          },
+          "certificado": {
+            "type": "string",
+            "minLength": 4,
+            "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
+          },
+          "senha": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "cnpj",
+          "certificado",
+          "senha"
+        ]
+      },
+      "CertificadoAtivo": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "cnpj": {
+                "type": "string"
+              },
+              "titular": {
+                "type": "string"
+              },
+              "numeroSerie": {
+                "type": "string"
+              },
+              "impressaoDigital": {
+                "type": "string",
+                "description": "SHA-256 do certificado, em hexadecimal"
+              },
+              "validoDe": {
+                "type": "string",
+                "description": "ISO 8601"
+              },
+              "validoAte": {
+                "type": "string",
+                "description": "ISO 8601"
+              },
+              "venceEmDias": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Calculado pela NotaBig"
+              },
+              "aviso": {
+                "description": "Texto quando faltam FISCAL_AVISO_VENCIMENTO_DIAS dias ou menos; senão null",
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "cnpj",
+              "titular",
+              "numeroSerie",
+              "impressaoDigital",
+              "validoDe",
+              "validoAte",
+              "venceEmDias",
+              "aviso"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CertificadoAtivoConsultado": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "cnpj": {
+                "type": "string"
+              },
+              "titular": {
+                "type": "string"
+              },
+              "numeroSerie": {
+                "type": "string"
+              },
+              "impressaoDigital": {
+                "type": "string",
+                "description": "SHA-256 do certificado, em hexadecimal"
+              },
+              "validoDe": {
+                "type": "string",
+                "description": "ISO 8601"
+              },
+              "validoAte": {
+                "type": "string",
+                "description": "ISO 8601"
+              },
+              "venceEmDias": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Calculado pela NotaBig"
+              },
+              "aviso": {
+                "description": "Texto quando faltam FISCAL_AVISO_VENCIMENTO_DIAS dias ou menos; senão null",
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "cnpj",
+              "titular",
+              "numeroSerie",
+              "impressaoDigital",
+              "validoDe",
+              "validoAte",
+              "venceEmDias",
+              "aviso"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PedidoDeEmissaoDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "ambiente": {
+            "type": "number",
+            "enum": [
+              1,
+              2
+            ]
+          },
+          "modelo": {
+            "type": "number",
+            "enum": [
+              55,
+              65
+            ]
+          },
+          "numero": {
+            "type": "integer",
+            "exclusiveMinimum": true,
+            "maximum": 9007199254740991,
+            "minimum": 0
+          },
+          "serie": {
+            "type": "integer",
+            "exclusiveMinimum": true,
+            "maximum": 9007199254740991,
+            "minimum": 0
+          },
+          "natureza_operacao": {
+            "type": "string"
+          },
+          "consumidor_final": {},
+          "presenca_comprador": {},
+          "modalidade_frete": {},
+          "emitente": {
+            "type": "object",
+            "properties": {
+              "cnpj": {
+                "type": "string",
+                "pattern": "^\\d{14}$"
+              },
+              "razao_social": {
+                "type": "string"
+              },
+              "inscricao_estadual": {
+                "type": "string"
+              },
+              "codigo_regime_tributario": {},
+              "endereco": {
+                "type": "object",
+                "properties": {
+                  "cep": {
+                    "type": "string"
+                  },
+                  "numero": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "cnpj",
+              "razao_social",
+              "inscricao_estadual",
+              "codigo_regime_tributario",
+              "endereco"
+            ],
+            "additionalProperties": {}
+          },
+          "destinatario": {
+            "type": "object",
+            "properties": {
+              "cnpj": {
+                "type": "string",
+                "pattern": "^\\d{14}$"
+              },
+              "cpf": {
+                "type": "string"
+              },
+              "inscricao_estadual": {
+                "type": "string"
+              },
+              "endereco": {
+                "type": "object",
+                "properties": {
+                  "cep": {
+                    "type": "string"
+                  },
+                  "numero": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": {}
+              }
+            },
+            "additionalProperties": {}
+          },
+          "items": {
+            "minItems": 1,
+            "type": "array",
+            "items": {}
+          },
+          "formas_pagamento": {
+            "minItems": 1,
+            "type": "array",
+            "items": {}
+          }
+        },
+        "required": [
+          "ref",
+          "ambiente",
+          "modelo",
+          "serie",
+          "natureza_operacao",
+          "consumidor_final",
+          "presenca_comprador",
+          "modalidade_frete",
+          "emitente",
+          "items",
+          "formas_pagamento"
+        ]
+      },
+      "NotaJaRegistrada": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string"
+              },
+              "situacao": {
+                "type": "string",
+                "enum": [
+                  "PROCESSANDO",
+                  "AUTORIZADA",
+                  "REJEITADA",
+                  "DENEGADA",
+                  "CANCELADA"
+                ],
+                "description": "Só as situações que a NotaBig devolve"
+              },
+              "codigoSefaz": {
+                "type": "string",
+                "nullable": true
+              },
+              "motivo": {
+                "type": "string",
+                "nullable": true
+              },
+              "chave": {
+                "type": "string",
+                "nullable": true
+              },
+              "serie": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "numero": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "protocolo": {
+                "description": "null enquanto PROCESSANDO",
+                "type": "string",
+                "nullable": true
+              },
+              "modelo": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "jaExistia": {
+                "description": "Só a emissão traz; null na consulta",
+                "type": "boolean",
+                "nullable": true
+              },
+              "orientacao": {
+                "description": "Com PROCESSANDO: como consultar de novo; senão null",
+                "type": "string",
+                "nullable": true
+              },
+              "registro": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "cnpjEmitente": {
+                    "type": "string"
+                  },
+                  "modelo": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "ambiente": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "ref": {
+                    "type": "string"
+                  },
+                  "serie": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "numero": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "situacao": {
+                    "type": "string",
+                    "enum": [
+                      "ENVIANDO",
+                      "PROCESSANDO",
+                      "AUTORIZADA",
+                      "REJEITADA",
+                      "DENEGADA",
+                      "CANCELADA",
+                      "RECUSADA"
+                    ]
+                  },
+                  "chave": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "protocolo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "codigoSefaz": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "idDaRequisicao": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "criadaEm": {
+                    "type": "string"
+                  },
+                  "atualizadaEm": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "cnpjEmitente",
+                  "modelo",
+                  "ambiente",
+                  "ref",
+                  "serie",
+                  "numero",
+                  "situacao",
+                  "chave",
+                  "protocolo",
+                  "codigoSefaz",
+                  "motivo",
+                  "idDaRequisicao",
+                  "criadaEm",
+                  "atualizadaEm"
+                ],
+                "description": "O nosso registro, com FISCAL_ANEXAR_REGISTRO=true; senão null",
+                "nullable": true
+              }
+            },
+            "required": [
+              "ref",
+              "situacao",
+              "codigoSefaz",
+              "motivo",
+              "chave",
+              "serie",
+              "numero",
+              "protocolo",
+              "modelo",
+              "jaExistia",
+              "orientacao",
+              "registro"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "NotaEmitida": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string"
+              },
+              "situacao": {
+                "type": "string",
+                "enum": [
+                  "PROCESSANDO",
+                  "AUTORIZADA",
+                  "REJEITADA",
+                  "DENEGADA",
+                  "CANCELADA"
+                ],
+                "description": "Só as situações que a NotaBig devolve"
+              },
+              "codigoSefaz": {
+                "type": "string",
+                "nullable": true
+              },
+              "motivo": {
+                "type": "string",
+                "nullable": true
+              },
+              "chave": {
+                "type": "string",
+                "nullable": true
+              },
+              "serie": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "numero": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "protocolo": {
+                "description": "null enquanto PROCESSANDO",
+                "type": "string",
+                "nullable": true
+              },
+              "modelo": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "jaExistia": {
+                "description": "Só a emissão traz; null na consulta",
+                "type": "boolean",
+                "nullable": true
+              },
+              "orientacao": {
+                "description": "Com PROCESSANDO: como consultar de novo; senão null",
+                "type": "string",
+                "nullable": true
+              },
+              "registro": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "cnpjEmitente": {
+                    "type": "string"
+                  },
+                  "modelo": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "ambiente": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "ref": {
+                    "type": "string"
+                  },
+                  "serie": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "numero": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "situacao": {
+                    "type": "string",
+                    "enum": [
+                      "ENVIANDO",
+                      "PROCESSANDO",
+                      "AUTORIZADA",
+                      "REJEITADA",
+                      "DENEGADA",
+                      "CANCELADA",
+                      "RECUSADA"
+                    ]
+                  },
+                  "chave": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "protocolo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "codigoSefaz": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "idDaRequisicao": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "criadaEm": {
+                    "type": "string"
+                  },
+                  "atualizadaEm": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "cnpjEmitente",
+                  "modelo",
+                  "ambiente",
+                  "ref",
+                  "serie",
+                  "numero",
+                  "situacao",
+                  "chave",
+                  "protocolo",
+                  "codigoSefaz",
+                  "motivo",
+                  "idDaRequisicao",
+                  "criadaEm",
+                  "atualizadaEm"
+                ],
+                "description": "O nosso registro, com FISCAL_ANEXAR_REGISTRO=true; senão null",
+                "nullable": true
+              }
+            },
+            "required": [
+              "ref",
+              "situacao",
+              "codigoSefaz",
+              "motivo",
+              "chave",
+              "serie",
+              "numero",
+              "protocolo",
+              "modelo",
+              "jaExistia",
+              "orientacao",
+              "registro"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "NotaConsultada": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string"
+              },
+              "situacao": {
+                "type": "string",
+                "enum": [
+                  "PROCESSANDO",
+                  "AUTORIZADA",
+                  "REJEITADA",
+                  "DENEGADA",
+                  "CANCELADA"
+                ],
+                "description": "Só as situações que a NotaBig devolve"
+              },
+              "codigoSefaz": {
+                "type": "string",
+                "nullable": true
+              },
+              "motivo": {
+                "type": "string",
+                "nullable": true
+              },
+              "chave": {
+                "type": "string",
+                "nullable": true
+              },
+              "serie": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "numero": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "protocolo": {
+                "description": "null enquanto PROCESSANDO",
+                "type": "string",
+                "nullable": true
+              },
+              "modelo": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "jaExistia": {
+                "description": "Só a emissão traz; null na consulta",
+                "type": "boolean",
+                "nullable": true
+              },
+              "orientacao": {
+                "description": "Com PROCESSANDO: como consultar de novo; senão null",
+                "type": "string",
+                "nullable": true
+              },
+              "registro": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "cnpjEmitente": {
+                    "type": "string"
+                  },
+                  "modelo": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "ambiente": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "ref": {
+                    "type": "string"
+                  },
+                  "serie": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "numero": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "situacao": {
+                    "type": "string",
+                    "enum": [
+                      "ENVIANDO",
+                      "PROCESSANDO",
+                      "AUTORIZADA",
+                      "REJEITADA",
+                      "DENEGADA",
+                      "CANCELADA",
+                      "RECUSADA"
+                    ]
+                  },
+                  "chave": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "protocolo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "codigoSefaz": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "idDaRequisicao": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "criadaEm": {
+                    "type": "string"
+                  },
+                  "atualizadaEm": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "cnpjEmitente",
+                  "modelo",
+                  "ambiente",
+                  "ref",
+                  "serie",
+                  "numero",
+                  "situacao",
+                  "chave",
+                  "protocolo",
+                  "codigoSefaz",
+                  "motivo",
+                  "idDaRequisicao",
+                  "criadaEm",
+                  "atualizadaEm"
+                ],
+                "description": "O nosso registro, com FISCAL_ANEXAR_REGISTRO=true; senão null",
+                "nullable": true
+              }
+            },
+            "required": [
+              "ref",
+              "situacao",
+              "codigoSefaz",
+              "motivo",
+              "chave",
+              "serie",
+              "numero",
+              "protocolo",
+              "modelo",
+              "jaExistia",
+              "orientacao",
+              "registro"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PedidoDeConferenciaDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "ambiente": {
+            "type": "number",
+            "enum": [
+              1,
+              2
+            ]
+          },
+          "modelo": {
+            "type": "number",
+            "enum": [
+              55,
+              65
+            ]
+          },
+          "numero": {
+            "type": "integer",
+            "exclusiveMinimum": true,
+            "maximum": 9007199254740991,
+            "minimum": 0
+          },
+          "serie": {
+            "type": "integer",
+            "exclusiveMinimum": true,
+            "maximum": 9007199254740991,
+            "minimum": 0
+          },
+          "natureza_operacao": {
+            "type": "string"
+          },
+          "consumidor_final": {},
+          "presenca_comprador": {},
+          "modalidade_frete": {},
+          "emitente": {
+            "type": "object",
+            "properties": {
+              "cnpj": {
+                "type": "string",
+                "pattern": "^\\d{14}$"
+              },
+              "razao_social": {
+                "type": "string"
+              },
+              "inscricao_estadual": {
+                "type": "string"
+              },
+              "codigo_regime_tributario": {},
+              "endereco": {
+                "type": "object",
+                "properties": {
+                  "cep": {
+                    "type": "string"
+                  },
+                  "numero": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "cnpj",
+              "razao_social",
+              "inscricao_estadual",
+              "codigo_regime_tributario",
+              "endereco"
+            ],
+            "additionalProperties": {}
+          },
+          "destinatario": {
+            "type": "object",
+            "properties": {
+              "cnpj": {
+                "type": "string",
+                "pattern": "^\\d{14}$"
+              },
+              "cpf": {
+                "type": "string"
+              },
+              "inscricao_estadual": {
+                "type": "string"
+              },
+              "endereco": {
+                "type": "object",
+                "properties": {
+                  "cep": {
+                    "type": "string"
+                  },
+                  "numero": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": {}
+              }
+            },
+            "additionalProperties": {}
+          },
+          "items": {
+            "minItems": 1,
+            "type": "array",
+            "items": {}
+          },
+          "formas_pagamento": {
+            "minItems": 1,
+            "type": "array",
+            "items": {}
+          }
+        },
+        "required": [
+          "ambiente",
+          "modelo",
+          "numero",
+          "serie",
+          "natureza_operacao",
+          "consumidor_final",
+          "presenca_comprador",
+          "modalidade_frete",
+          "emitente",
+          "items",
+          "formas_pagamento"
+        ]
+      },
+      "ConferenciaDaNota": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "confere": {
+                "type": "boolean"
+              },
+              "modelo": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "chave": {
+                "type": "string",
+                "description": "Chave de acesso de 44 dígitos (muda a cada conferência)"
+              },
+              "xml": {
+                "type": "string",
+                "description": "A nota montada, SEM assinatura"
+              },
+              "itens": {
+                "type": "array",
+                "items": {},
+                "description": "Itens calculados pela NotaBig, com as chaves em camelCase"
+              },
+              "totais": {
+                "type": "object",
+                "additionalProperties": {},
+                "description": "Totais calculados pela NotaBig, com as chaves em camelCase"
+              }
+            },
+            "required": [
+              "confere",
+              "modelo",
+              "chave",
+              "xml",
+              "itens",
+              "totais"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PedidoDeCancelamentoDto": {
+        "type": "object",
+        "properties": {
+          "cnpj": {
+            "type": "string",
+            "pattern": "^\\d{14}$"
+          },
+          "justificativa": {
+            "type": "string",
+            "minLength": 15,
+            "maxLength": 255
+          }
+        },
+        "required": [
+          "cnpj",
+          "justificativa"
+        ]
+      },
+      "NotaCancelada": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string"
+              },
+              "situacao": {
+                "type": "string",
+                "enum": [
+                  "PROCESSANDO",
+                  "AUTORIZADA",
+                  "REJEITADA",
+                  "DENEGADA",
+                  "CANCELADA"
+                ],
+                "description": "Só as situações que a NotaBig devolve"
+              },
+              "codigoSefaz": {
+                "type": "string",
+                "nullable": true
+              },
+              "motivo": {
+                "type": "string",
+                "nullable": true
+              },
+              "chave": {
+                "type": "string",
+                "nullable": true
+              },
+              "serie": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "numero": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "protocolo": {
+                "description": "null enquanto PROCESSANDO",
+                "type": "string",
+                "nullable": true
+              },
+              "modelo": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "jaEstavaCancelada": {
+                "type": "boolean",
+                "description": "true quando a nota já estava cancelada antes deste pedido"
+              },
+              "cancelamento": {
+                "type": "object",
+                "properties": {
+                  "codigoSefaz": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "protocolo": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "codigoSefaz",
+                  "motivo",
+                  "protocolo"
+                ],
+                "description": "Código, motivo e protocolo DO CANCELAMENTO (os de fora são da autorização)"
+              },
+              "registro": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "cnpjEmitente": {
+                    "type": "string"
+                  },
+                  "modelo": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "ambiente": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "ref": {
+                    "type": "string"
+                  },
+                  "serie": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "numero": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "situacao": {
+                    "type": "string",
+                    "enum": [
+                      "ENVIANDO",
+                      "PROCESSANDO",
+                      "AUTORIZADA",
+                      "REJEITADA",
+                      "DENEGADA",
+                      "CANCELADA",
+                      "RECUSADA"
+                    ]
+                  },
+                  "chave": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "protocolo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "codigoSefaz": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "idDaRequisicao": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "criadaEm": {
+                    "type": "string"
+                  },
+                  "atualizadaEm": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "cnpjEmitente",
+                  "modelo",
+                  "ambiente",
+                  "ref",
+                  "serie",
+                  "numero",
+                  "situacao",
+                  "chave",
+                  "protocolo",
+                  "codigoSefaz",
+                  "motivo",
+                  "idDaRequisicao",
+                  "criadaEm",
+                  "atualizadaEm"
+                ],
+                "description": "O nosso registro da nota, com FISCAL_ANEXAR_REGISTRO=true; senão null",
+                "nullable": true
+              },
+              "evento": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "notaId": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "cnpjEmitente": {
+                    "type": "string"
+                  },
+                  "ref": {
+                    "type": "string"
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "CANCELAMENTO",
+                      "CARTA_DE_CORRECAO"
+                    ]
+                  },
+                  "ordem": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "sequencia": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "nullable": true
+                  },
+                  "situacao": {
+                    "type": "string",
+                    "enum": [
+                      "ENVIANDO",
+                      "REGISTRADO",
+                      "RECUSADO"
+                    ]
+                  },
+                  "codigoSefaz": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "protocolo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "idDaRequisicao": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "criadoEm": {
+                    "type": "string"
+                  },
+                  "atualizadoEm": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "notaId",
+                  "cnpjEmitente",
+                  "ref",
+                  "tipo",
+                  "ordem",
+                  "sequencia",
+                  "situacao",
+                  "codigoSefaz",
+                  "motivo",
+                  "protocolo",
+                  "idDaRequisicao",
+                  "criadoEm",
+                  "atualizadoEm"
+                ],
+                "description": "O nosso registro do evento, com FISCAL_ANEXAR_REGISTRO=true; senão null",
+                "nullable": true
+              }
+            },
+            "required": [
+              "ref",
+              "situacao",
+              "codigoSefaz",
+              "motivo",
+              "chave",
+              "serie",
+              "numero",
+              "protocolo",
+              "modelo",
+              "jaEstavaCancelada",
+              "cancelamento",
+              "registro",
+              "evento"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PedidoDeCartaDto": {
+        "type": "object",
+        "properties": {
+          "cnpj": {
+            "type": "string",
+            "pattern": "^\\d{14}$"
+          },
+          "correcao": {
+            "type": "string",
+            "minLength": 15,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "cnpj",
+          "correcao"
+        ]
+      },
+      "NotaCorrigida": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string"
+              },
+              "situacao": {
+                "type": "string",
+                "enum": [
+                  "PROCESSANDO",
+                  "AUTORIZADA",
+                  "REJEITADA",
+                  "DENEGADA",
+                  "CANCELADA"
+                ],
+                "description": "Só as situações que a NotaBig devolve"
+              },
+              "codigoSefaz": {
+                "type": "string",
+                "nullable": true
+              },
+              "motivo": {
+                "type": "string",
+                "nullable": true
+              },
+              "chave": {
+                "type": "string",
+                "nullable": true
+              },
+              "serie": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "numero": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "protocolo": {
+                "description": "null enquanto PROCESSANDO",
+                "type": "string",
+                "nullable": true
+              },
+              "modelo": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "cartaDeCorrecao": {
+                "type": "object",
+                "properties": {
+                  "codigoSefaz": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "protocolo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "sequencia": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Sequência da carta na Sefaz (1 a 20); null quando a NotaBig não informa",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "codigoSefaz",
+                  "motivo",
+                  "protocolo",
+                  "sequencia"
+                ]
+              },
+              "registro": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "cnpjEmitente": {
+                    "type": "string"
+                  },
+                  "modelo": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "ambiente": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "ref": {
+                    "type": "string"
+                  },
+                  "serie": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "numero": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "situacao": {
+                    "type": "string",
+                    "enum": [
+                      "ENVIANDO",
+                      "PROCESSANDO",
+                      "AUTORIZADA",
+                      "REJEITADA",
+                      "DENEGADA",
+                      "CANCELADA",
+                      "RECUSADA"
+                    ]
+                  },
+                  "chave": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "protocolo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "codigoSefaz": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "idDaRequisicao": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "criadaEm": {
+                    "type": "string"
+                  },
+                  "atualizadaEm": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "cnpjEmitente",
+                  "modelo",
+                  "ambiente",
+                  "ref",
+                  "serie",
+                  "numero",
+                  "situacao",
+                  "chave",
+                  "protocolo",
+                  "codigoSefaz",
+                  "motivo",
+                  "idDaRequisicao",
+                  "criadaEm",
+                  "atualizadaEm"
+                ],
+                "description": "O nosso registro da nota, com FISCAL_ANEXAR_REGISTRO=true; senão null",
+                "nullable": true
+              },
+              "evento": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "notaId": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "cnpjEmitente": {
+                    "type": "string"
+                  },
+                  "ref": {
+                    "type": "string"
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "CANCELAMENTO",
+                      "CARTA_DE_CORRECAO"
+                    ]
+                  },
+                  "ordem": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "sequencia": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "nullable": true
+                  },
+                  "situacao": {
+                    "type": "string",
+                    "enum": [
+                      "ENVIANDO",
+                      "REGISTRADO",
+                      "RECUSADO"
+                    ]
+                  },
+                  "codigoSefaz": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "protocolo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "idDaRequisicao": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "criadoEm": {
+                    "type": "string"
+                  },
+                  "atualizadoEm": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "notaId",
+                  "cnpjEmitente",
+                  "ref",
+                  "tipo",
+                  "ordem",
+                  "sequencia",
+                  "situacao",
+                  "codigoSefaz",
+                  "motivo",
+                  "protocolo",
+                  "idDaRequisicao",
+                  "criadoEm",
+                  "atualizadoEm"
+                ],
+                "description": "O nosso registro do evento, com FISCAL_ANEXAR_REGISTRO=true; senão null",
+                "nullable": true
+              }
+            },
+            "required": [
+              "ref",
+              "situacao",
+              "codigoSefaz",
+              "motivo",
+              "chave",
+              "serie",
+              "numero",
+              "protocolo",
+              "modelo",
+              "cartaDeCorrecao",
+              "registro",
+              "evento"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PedidoDeInutilizacaoDto": {
+        "type": "object",
+        "properties": {
+          "cnpj": {
+            "type": "string",
+            "pattern": "^\\d{14}$"
+          },
+          "uf": {
+            "type": "string",
+            "enum": [
+              "AC",
+              "AL",
+              "AM",
+              "AP",
+              "BA",
+              "CE",
+              "DF",
+              "ES",
+              "GO",
+              "MA",
+              "MG",
+              "MS",
+              "MT",
+              "PA",
+              "PB",
+              "PE",
+              "PI",
+              "PR",
+              "RJ",
+              "RN",
+              "RO",
+              "RR",
+              "RS",
+              "SC",
+              "SE",
+              "SP",
+              "TO"
+            ]
+          },
+          "ambiente": {
+            "type": "number",
+            "enum": [
+              1,
+              2
+            ]
+          },
+          "modelo": {
+            "default": 55,
+            "type": "number",
+            "enum": [
+              55,
+              65
+            ]
+          },
+          "serie": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 889
+          },
+          "numeroInicial": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999999999
+          },
+          "numeroFinal": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999999999
+          },
+          "ano": {
+            "type": "integer",
+            "minimum": 2006,
+            "maximum": 9999
+          },
+          "justificativa": {
+            "type": "string",
+            "minLength": 15,
+            "maxLength": 255
+          }
+        },
+        "required": [
+          "cnpj",
+          "uf",
+          "ambiente",
+          "serie",
+          "numeroInicial",
+          "numeroFinal",
+          "justificativa"
+        ]
+      },
+      "InutilizacaoJaRegistrada": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "cnpjEmitente": {
+                "type": "string"
+              },
+              "ambiente": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "modelo": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "serie": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "ano": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "numeroInicial": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "numeroFinal": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "jaEstavaInutilizada": {
+                "type": "boolean",
+                "description": "true quando a faixa já estava inutilizada antes deste pedido"
+              },
+              "codigoSefaz": {
+                "type": "string",
+                "nullable": true
+              },
+              "motivo": {
+                "type": "string",
+                "nullable": true
+              },
+              "protocolo": {
+                "description": "null quando a Sefaz disse que a faixa já estava inutilizada (563/206)",
+                "type": "string",
+                "nullable": true
+              },
+              "registro": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "cnpjEmitente": {
+                    "type": "string"
+                  },
+                  "uf": {
+                    "type": "string"
+                  },
+                  "ambiente": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "modelo": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "serie": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "ano": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "numeroInicial": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "numeroFinal": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "situacao": {
+                    "type": "string",
+                    "enum": [
+                      "ENVIANDO",
+                      "INUTILIZADA",
+                      "RECUSADA"
+                    ]
+                  },
+                  "codigoSefaz": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "protocolo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "idDaRequisicao": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "criadaEm": {
+                    "type": "string"
+                  },
+                  "atualizadaEm": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "cnpjEmitente",
+                  "uf",
+                  "ambiente",
+                  "modelo",
+                  "serie",
+                  "ano",
+                  "numeroInicial",
+                  "numeroFinal",
+                  "situacao",
+                  "codigoSefaz",
+                  "motivo",
+                  "protocolo",
+                  "idDaRequisicao",
+                  "criadaEm",
+                  "atualizadaEm"
+                ],
+                "description": "O nosso registro da faixa, com FISCAL_ANEXAR_REGISTRO=true; senão null",
+                "nullable": true
+              }
+            },
+            "required": [
+              "cnpjEmitente",
+              "ambiente",
+              "modelo",
+              "serie",
+              "ano",
+              "numeroInicial",
+              "numeroFinal",
+              "jaEstavaInutilizada",
+              "codigoSefaz",
+              "motivo",
+              "protocolo",
+              "registro"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "InutilizacaoRegistrada": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "cnpjEmitente": {
+                "type": "string"
+              },
+              "ambiente": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "modelo": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "serie": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "ano": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "numeroInicial": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "numeroFinal": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "jaEstavaInutilizada": {
+                "type": "boolean",
+                "description": "true quando a faixa já estava inutilizada antes deste pedido"
+              },
+              "codigoSefaz": {
+                "type": "string",
+                "nullable": true
+              },
+              "motivo": {
+                "type": "string",
+                "nullable": true
+              },
+              "protocolo": {
+                "description": "null quando a Sefaz disse que a faixa já estava inutilizada (563/206)",
+                "type": "string",
+                "nullable": true
+              },
+              "registro": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "cnpjEmitente": {
+                    "type": "string"
+                  },
+                  "uf": {
+                    "type": "string"
+                  },
+                  "ambiente": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "modelo": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "serie": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "ano": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "numeroInicial": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "numeroFinal": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "situacao": {
+                    "type": "string",
+                    "enum": [
+                      "ENVIANDO",
+                      "INUTILIZADA",
+                      "RECUSADA"
+                    ]
+                  },
+                  "codigoSefaz": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "protocolo": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "idDaRequisicao": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "criadaEm": {
+                    "type": "string"
+                  },
+                  "atualizadaEm": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "cnpjEmitente",
+                  "uf",
+                  "ambiente",
+                  "modelo",
+                  "serie",
+                  "ano",
+                  "numeroInicial",
+                  "numeroFinal",
+                  "situacao",
+                  "codigoSefaz",
+                  "motivo",
+                  "protocolo",
+                  "idDaRequisicao",
+                  "criadaEm",
+                  "atualizadaEm"
+                ],
+                "description": "O nosso registro da faixa, com FISCAL_ANEXAR_REGISTRO=true; senão null",
+                "nullable": true
+              }
+            },
+            "required": [
+              "cnpjEmitente",
+              "ambiente",
+              "modelo",
+              "serie",
+              "ano",
+              "numeroInicial",
+              "numeroFinal",
+              "jaEstavaInutilizada",
+              "codigoSefaz",
+              "motivo",
+              "protocolo",
+              "registro"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "NumeracaoDaSerie": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "cnpjEmitente": {
+                "type": "string"
+              },
+              "ambiente": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "modelo": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "serie": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "numeroInicial": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "A semente: daqui para baixo a plataforma não sabe nada"
+              },
+              "proximoNumero": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "O próximo número que a plataforma vai dar"
+              },
+              "numerosParaInutilizar": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "numero": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "situacao": {
+                      "type": "string",
+                      "enum": [
+                        "SEM_REGISTRO",
+                        "RECUSADA",
+                        "REJEITADA"
+                      ]
+                    },
+                    "ref": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "numero",
+                    "situacao",
+                    "ref"
+                  ]
+                },
+                "description": "Números sem nota (até 200, em ordem crescente): inutilize ou reaproveite"
+              },
+              "haMaisNumeros": {
+                "type": "boolean",
+                "description": "true quando há mais de 200 números sem nota"
+              },
+              "atualizadaEm": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "cnpjEmitente",
+              "ambiente",
+              "modelo",
+              "serie",
+              "numeroInicial",
+              "proximoNumero",
+              "numerosParaInutilizar",
+              "haMaisNumeros",
+              "atualizadaEm"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "SementeDaNumeracaoDto": {
+        "type": "object",
+        "properties": {
+          "ambiente": {
+            "type": "number",
+            "enum": [
+              1,
+              2
+            ]
+          },
+          "modelo": {
+            "type": "number",
+            "enum": [
+              55,
+              65
+            ]
+          },
+          "serie": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 889
+          },
+          "proximoNumero": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999999999
+          }
+        },
+        "required": [
+          "ambiente",
+          "modelo",
+          "serie",
+          "proximoNumero"
+        ]
+      },
+      "NumeracaoAtualizada": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "cnpjEmitente": {
+                "type": "string"
+              },
+              "ambiente": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "modelo": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "serie": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "numeroInicial": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "A semente: daqui para baixo a plataforma não sabe nada"
+              },
+              "proximoNumero": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "O próximo número que a plataforma vai dar"
+              },
+              "numerosParaInutilizar": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "numero": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "situacao": {
+                      "type": "string",
+                      "enum": [
+                        "SEM_REGISTRO",
+                        "RECUSADA",
+                        "REJEITADA"
+                      ]
+                    },
+                    "ref": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "numero",
+                    "situacao",
+                    "ref"
+                  ]
+                },
+                "description": "Números sem nota (até 200, em ordem crescente): inutilize ou reaproveite"
+              },
+              "haMaisNumeros": {
+                "type": "boolean",
+                "description": "true quando há mais de 200 números sem nota"
+              },
+              "atualizadaEm": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "cnpjEmitente",
+              "ambiente",
+              "modelo",
+              "serie",
+              "numeroInicial",
+              "proximoNumero",
+              "numerosParaInutilizar",
+              "haMaisNumeros",
+              "atualizadaEm"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "NumeracaoCriada": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "cnpjEmitente": {
+                "type": "string"
+              },
+              "ambiente": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "modelo": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "serie": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "numeroInicial": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "A semente: daqui para baixo a plataforma não sabe nada"
+              },
+              "proximoNumero": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "O próximo número que a plataforma vai dar"
+              },
+              "numerosParaInutilizar": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "numero": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "situacao": {
+                      "type": "string",
+                      "enum": [
+                        "SEM_REGISTRO",
+                        "RECUSADA",
+                        "REJEITADA"
+                      ]
+                    },
+                    "ref": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "numero",
+                    "situacao",
+                    "ref"
+                  ]
+                },
+                "description": "Números sem nota (até 200, em ordem crescente): inutilize ou reaproveite"
+              },
+              "haMaisNumeros": {
+                "type": "boolean",
+                "description": "true quando há mais de 200 números sem nota"
+              },
+              "atualizadaEm": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "cnpjEmitente",
+              "ambiente",
+              "modelo",
+              "serie",
+              "numeroInicial",
+              "proximoNumero",
+              "numerosParaInutilizar",
+              "haMaisNumeros",
+              "atualizadaEm"
             ]
           }
         },

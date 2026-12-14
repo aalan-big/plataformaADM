@@ -27,6 +27,14 @@ const listaSeparadaPorVirgula = z
 // Variável de ambiente é sempre texto: "true"/"false" vira booleano de verdade.
 const booleano = z.enum(['true', 'false']).default('false').transform(valor => valor === 'true')
 
+// A linha vazia do .env ("NOME=") vira "variável ausente", para valer o padrão (fiscal FIS-07).
+// "preprocess" roda ANTES da conferência: o valor que segue para o schema já é undefined.
+const vazioViraAusente = (valor: unknown) => (valor === '' ? undefined : valor)
+
+// Texto opcional em que a linha vazia do .env ("NOME=") conta como "não preenchido".
+// O vazio é conferido PRIMEIRO: se viesse depois, o z.string() já aceitaria o "" como texto.
+const textoOpcional = z.literal('').transform(() => undefined).or(z.string().optional())
+
 // O formato esperado de cada variável. Os nomes são os mesmos do legado,
 // para a VPS reaproveitar os valores que já existem.
 export const esquemaDaConfiguracao = z.object({
@@ -61,6 +69,56 @@ export const esquemaDaConfiguracao = z.object({
     .int('BACKUP_LIMITE_DIARIO deve ser um número inteiro positivo')
     .positive('BACKUP_LIMITE_DIARIO deve ser um número inteiro positivo')
     .default(4),
+
+  // ── Fiscal (NotaBig) — fiscal FIS-01 §6.1 ──────────────────────────────────────
+  // Opcionais: sem URL e token, a API sobe normalmente e as rotas /v2/fiscal respondem
+  // 503 NOTABIG_NAO_CONFIGURADA (o mesmo jeito do backup sem bucket).
+  // URL base da NotaBig, COM o /api/v1 no fim. Nesta fase, só o endereço de homologação.
+  // ".or(z.literal(''))": a linha "NOTABIG_URL_BASE=" vazia do .env conta como "não preenchida".
+  NOTABIG_URL_BASE: z.string().url('NOTABIG_URL_BASE deve ser uma URL').optional()
+    .or(z.literal('').transform(() => undefined)),
+  // Token da PLATAFORMA na NotaBig. Segredo: nunca vai para log nem para resposta.
+  NOTABIG_TOKEN: textoOpcional,
+  // Chave do ambiente de teste (cabeçalho X-Chave-Teste). Segredo. Vazia em produção.
+  NOTABIG_CHAVE_TESTE: textoOpcional,
+  // Tempo máximo de espera por chamada à NotaBig, em milissegundos (30000 aceito em 2026-12-12).
+  NOTABIG_TIMEOUT_MS: z.coerce
+    .number({ error: 'NOTABIG_TIMEOUT_MS deve ser um número inteiro positivo' })
+    .int('NOTABIG_TIMEOUT_MS deve ser um número inteiro positivo')
+    .positive('NOTABIG_TIMEOUT_MS deve ser um número inteiro positivo')
+    .default(30000),
+  // Ambientes fiscais que a plataforma aceita: "2" (só homologação, o padrão) ou "1,2".
+  // Qualquer outro valor derruba o boot (liberar produção sem querer seria grave).
+  FISCAL_AMBIENTES_LIBERADOS: z.string().default('2').transform((texto, contexto) => {
+    // "1, 2" vira [1, 2]; itens vazios são ignorados.
+    const itens = texto.split(',').map(item => item.trim()).filter(Boolean)
+    const ambientes = itens.map(Number)
+    // Só existem 1 (produção) e 2 (homologação); lista vazia também é erro (nenhum ambiente liberado).
+    if (ambientes.length === 0 || ambientes.some(ambiente => ambiente !== 1 && ambiente !== 2)) {
+      contexto.addIssue({ code: 'custom', message: 'FISCAL_AMBIENTES_LIBERADOS deve ser "2" ou "1,2"' })
+      return z.NEVER // "z.NEVER" avisa ao Zod que este caminho já registrou o erro
+    }
+    // "new Set" tira os repetidos ("2,2" vira [2]).
+    return [...new Set(ambientes)] as (1 | 2)[]
+  }),
+  // Quantos dias antes do vencimento (do token e do certificado) a resposta ganha o "aviso". Padrão 30.
+  FISCAL_AVISO_VENCIMENTO_DIAS: z.coerce
+    .number({ error: 'FISCAL_AVISO_VENCIMENTO_DIAS deve ser um número inteiro de 0 ou mais' })
+    .int('FISCAL_AVISO_VENCIMENTO_DIAS deve ser um número inteiro de 0 ou mais')
+    .min(0, 'FISCAL_AVISO_VENCIMENTO_DIAS deve ser um número inteiro de 0 ou mais')
+    .default(30),
+  // "true" preenche o campo "registro" das respostas de emissão e consulta (só em teste). Padrão false.
+  FISCAL_ANEXAR_REGISTRO: booleano,
+  // Liga a tarefa que fecha notas paradas em ENVIANDO/PROCESSANDO (fiscal FIS-07 parte c). Nasce
+  // DESLIGADA (padrão false), como as tarefas do backup. A linha vazia do .env também conta como false.
+  FISCAL_RECONCILIACAO_ATIVA: z.preprocess(vazioViraAusente, booleano),
+  // Só notas paradas há MAIS que estes minutos entram na tarefa (padrão 15, mínimo 5). Garante que uma
+  // emissão em andamento nunca é mexida. Conferido também contra o NOTABIG_TIMEOUT_MS (logo abaixo).
+  FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS: z.preprocess(vazioViraAusente, z.coerce
+    .number({ error: 'FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS deve ser um número inteiro de 5 ou mais' })
+    .int('FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS deve ser um número inteiro de 5 ou mais')
+    .min(5, 'FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS deve ser um número inteiro de 5 ou mais')
+    .default(15)),
 })
 
 // O tipo que o resto do código usa no lugar de process.env.
@@ -87,6 +145,17 @@ export function lerConfiguracao(ambiente: NodeJS.ProcessEnv = process.env): Conf
   }
 
   const dados = resultado.data
+
+  // Fiscal: URL e token da NotaBig andam juntos (FIS-01 D-2). Só um dos dois preenchido
+  // é erro de digitação, não escolha. A mensagem cita os NOMES, nunca o valor.
+  if (Boolean(dados.NOTABIG_URL_BASE) !== Boolean(dados.NOTABIG_TOKEN))
+    throw new Error('Configuração inválida — a API não sobe:\n- NOTABIG_URL_BASE e NOTABIG_TOKEN devem ser preenchidas juntas')
+
+  // Fiscal (FIS-07 §6.3.2): a idade mínima da reconciliação tem de passar do tempo máximo de uma
+  // chamada à NotaBig. Senão a tarefa poderia consultar uma nota que ainda está sendo emitida agora.
+  if (dados.FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS * 60_000 <= dados.NOTABIG_TIMEOUT_MS)
+    throw new Error('Configuração inválida — a API não sobe:\n- FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS (em minutos) deve ser maior que NOTABIG_TIMEOUT_MS (em milissegundos)')
+
   return {
     ...dados,
     licencaChavePublicaPem: Buffer.from(dados.LICENCA_PUBLIC_KEY, 'base64').toString('utf8'),

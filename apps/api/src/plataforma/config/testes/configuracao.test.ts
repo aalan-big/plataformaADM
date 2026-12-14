@@ -76,3 +76,85 @@ describe('lerConfiguracao', () => {
     expect(config.licencaChavePublicaPem.startsWith('-----BEGIN PUBLIC KEY-----')).toBe(true)
   })
 })
+
+// ── Fiscal (NotaBig) — fiscal FIS-01 §10.1 ──────────────────────────────────────
+describe('lerConfiguracao — fiscal (NotaBig)', () => {
+  // URL e token de mentira: só servem para o formato (nenhuma chamada sai daqui).
+  const URL_FALSA = 'https://notabig.example.com/api/v1'
+  const TOKEN_FALSO = '1|nbk_token-de-mentira-para-teste'
+
+  it('1. sem variáveis fiscais: sobe com os padrões (30000 ms, ambiente [2], aviso 30, sem registro)', () => {
+    const config = lerConfiguracao(ambienteValido())
+    expect(config.NOTABIG_URL_BASE).toBeUndefined()
+    expect(config.NOTABIG_TOKEN).toBeUndefined()
+    expect(config.NOTABIG_CHAVE_TESTE).toBeUndefined()
+    expect(config.NOTABIG_TIMEOUT_MS).toBe(30000)
+    expect(config.FISCAL_AMBIENTES_LIBERADOS).toEqual([2])
+    expect(config.FISCAL_AVISO_VENCIMENTO_DIAS).toBe(30)
+    expect(config.FISCAL_ANEXAR_REGISTRO).toBe(false)
+    // FIS-07: a reconciliação nasce DESLIGADA e com idade mínima de 15 minutos.
+    expect(config.FISCAL_RECONCILIACAO_ATIVA).toBe(false)
+    expect(config.FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS).toBe(15)
+  })
+
+  it('1b. URL e token preenchidos juntos são aceitos; texto vazio conta como ausente', () => {
+    const config = lerConfiguracao({ ...ambienteValido(), NOTABIG_URL_BASE: URL_FALSA, NOTABIG_TOKEN: TOKEN_FALSO, NOTABIG_CHAVE_TESTE: '' })
+    expect(config.NOTABIG_URL_BASE).toBe(URL_FALSA)
+    expect(config.NOTABIG_CHAVE_TESTE).toBeUndefined()
+    expect(lerConfiguracao({ ...ambienteValido(), NOTABIG_URL_BASE: '', NOTABIG_TOKEN: '' }).NOTABIG_URL_BASE).toBeUndefined()
+  })
+
+  it('2. URL sem token (ou token sem URL) derruba o boot citando as duas variáveis', () => {
+    const mensagem = /NOTABIG_URL_BASE e NOTABIG_TOKEN devem ser preenchidas juntas/
+    expect(() => lerConfiguracao({ ...ambienteValido(), NOTABIG_URL_BASE: URL_FALSA })).toThrow(mensagem)
+    expect(() => lerConfiguracao({ ...ambienteValido(), NOTABIG_TOKEN: TOKEN_FALSO })).toThrow(mensagem)
+  })
+
+  it('3. URL inválida derruba o boot citando o nome', () => {
+    expect(() => lerConfiguracao({ ...ambienteValido(), NOTABIG_URL_BASE: 'abc', NOTABIG_TOKEN: TOKEN_FALSO })).toThrow(/NOTABIG_URL_BASE/)
+  })
+
+  it('4. FISCAL_AMBIENTES_LIBERADOS aceita "2" e "1,2"; repetido vira um só; outros valores derrubam', () => {
+    expect(lerConfiguracao({ ...ambienteValido(), FISCAL_AMBIENTES_LIBERADOS: '2' }).FISCAL_AMBIENTES_LIBERADOS).toEqual([2])
+    expect(lerConfiguracao({ ...ambienteValido(), FISCAL_AMBIENTES_LIBERADOS: '1,2' }).FISCAL_AMBIENTES_LIBERADOS).toEqual([1, 2])
+    expect(lerConfiguracao({ ...ambienteValido(), FISCAL_AMBIENTES_LIBERADOS: ' 2 , 2 ' }).FISCAL_AMBIENTES_LIBERADOS).toEqual([2])
+    // "" (texto vazio) também derruba: nenhum ambiente liberado é erro de configuração.
+    for (const valor of ['3', '0', 'abc', ',', ''])
+      expect(() => lerConfiguracao({ ...ambienteValido(), FISCAL_AMBIENTES_LIBERADOS: valor }), valor).toThrow(/FISCAL_AMBIENTES_LIBERADOS/)
+  })
+
+  it('5. NOTABIG_TIMEOUT_MS e FISCAL_AVISO_VENCIMENTO_DIAS inválidos derrubam o boot', () => {
+    for (const valor of ['0', '-1', '1.5', 'abc'])
+      expect(() => lerConfiguracao({ ...ambienteValido(), NOTABIG_TIMEOUT_MS: valor }), valor).toThrow(/NOTABIG_TIMEOUT_MS/)
+    for (const valor of ['-1', '1.5', 'abc'])
+      expect(() => lerConfiguracao({ ...ambienteValido(), FISCAL_AVISO_VENCIMENTO_DIAS: valor }), valor).toThrow(/FISCAL_AVISO_VENCIMENTO_DIAS/)
+    expect(lerConfiguracao({ ...ambienteValido(), FISCAL_AVISO_VENCIMENTO_DIAS: '0' }).FISCAL_AVISO_VENCIMENTO_DIAS).toBe(0)
+    expect(lerConfiguracao({ ...ambienteValido(), FISCAL_ANEXAR_REGISTRO: 'true' }).FISCAL_ANEXAR_REGISTRO).toBe(true)
+  })
+
+  // Fiscal FIS-07 §6.3.2 (critério 19): as duas variáveis da reconciliação.
+  it('7. FISCAL_RECONCILIACAO_*: liga com "true"; vazio = padrão; idade < 5, não inteira ou que não passa do NOTABIG_TIMEOUT_MS derruba o boot', () => {
+    expect(lerConfiguracao({ ...ambienteValido(), FISCAL_RECONCILIACAO_ATIVA: 'true' }).FISCAL_RECONCILIACAO_ATIVA).toBe(true)
+    const vazias = lerConfiguracao({ ...ambienteValido(), FISCAL_RECONCILIACAO_ATIVA: '', FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS: '' })
+    expect([vazias.FISCAL_RECONCILIACAO_ATIVA, vazias.FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS]).toEqual([false, 15])
+    expect(lerConfiguracao({ ...ambienteValido(), FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS: '5' }).FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS).toBe(5)
+    expect(() => lerConfiguracao({ ...ambienteValido(), FISCAL_RECONCILIACAO_ATIVA: 'sim' })).toThrow(/FISCAL_RECONCILIACAO_ATIVA/)
+    for (const valor of ['4', '0', '-1', '5.5', 'abc'])
+      expect(() => lerConfiguracao({ ...ambienteValido(), FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS: valor }), valor).toThrow(/FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS deve ser um número inteiro de 5 ou mais/)
+    // 5 minutos = 300000 ms: com um tempo máximo de 300000 ms (ou mais) a tarefa poderia pegar uma emissão em andamento.
+    expect(() => lerConfiguracao({ ...ambienteValido(), FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS: '5', NOTABIG_TIMEOUT_MS: '300000' }))
+      .toThrow(/FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS \(em minutos\) deve ser maior que NOTABIG_TIMEOUT_MS/)
+    expect(lerConfiguracao({ ...ambienteValido(), FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS: '5', NOTABIG_TIMEOUT_MS: '299999' }).NOTABIG_TIMEOUT_MS).toBe(299999)
+  })
+
+  it('6. a mensagem de erro nunca contém o valor do NOTABIG_TOKEN', () => {
+    let mensagem = ''
+    try {
+      lerConfiguracao({ ...ambienteValido(), NOTABIG_TOKEN: TOKEN_FALSO, NOTABIG_TIMEOUT_MS: 'abc' })
+    } catch (erro) {
+      mensagem = (erro as Error).message
+    }
+    expect(mensagem).toContain('NOTABIG')
+    expect(mensagem).not.toContain(TOKEN_FALSO)
+  })
+})

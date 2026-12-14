@@ -26,9 +26,15 @@ O Plano de Refatoração (§7) pede um lugar onde ficam as decisões do projeto.
 
 > O ADR-003 do backup (o repositório é um fork, a LIC-05 deixa de ser condição e a virada espera a VPS) está na branch `feat/backup`. Entra neste índice quando essa branch chegar à `develop`.
 
+### `fiscal`
+
+| ADR | Decisão | Status |
+|-----|---------|--------|
+| [ADR-001](../../.agent/docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md) | O código é construído antes das fases 1 e 2 prontas (só `/v2` de admin, em homologação); ligar o ERP espera a ordem | Aceita (2026-12-12) |
+
 ### Outros módulos
 
-Ainda sem ADR própria: `plataforma`, `comunicacao`, `fiscal`, `identidade`, `catalogo`, `licenca`, `cobranca`, `parceiros`, `auditoria`, `legado-erp` e `painel`.
+Ainda sem ADR própria: `plataforma`, `comunicacao`, `identidade`, `catalogo`, `licenca`, `cobranca`, `parceiros`, `auditoria`, `legado-erp` e `painel`.
 
 ## Como registrar uma decisão nova
 

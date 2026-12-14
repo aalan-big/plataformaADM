@@ -42,6 +42,10 @@ jobs:
       # O legado e os testes de contrato usam o Prisma Client (o postinstall já gera; aqui garante).
       - run: npx prisma generate
 
+      # O client do Prisma do SISTEMA NOVO (apps/api/prisma, fiscal FIS-01). Fica fora do git
+      # (src/plataforma/banco/gerado/) e é gerado aqui, antes dos tipos e das fronteiras.
+      - run: npm run prisma:gerar --workspace=apps/api
+
       - name: Tipos (strict)
         run: npm run typecheck --workspace=apps/api
 
