@@ -27,5 +27,6 @@ export function assinarToken(token: TokenDoCenario): string {
   if (token.tipo === 'admin')
     return jwt.sign({ userId: 'admin-teste', email: 'admin@example.com', role: 'ADMIN' }, SEGREDO_DO_ADMIN_DE_TESTE, { algorithm: 'HS256', expiresIn: '1h' })
   const conteudo = token.hwid === undefined ? { licencaId: token.licencaId, hwid: 'HWID-SERVIDOR-1' } : { licencaId: token.licencaId, ...(token.hwid ? { hwid: token.hwid } : {}) }
-  return jwt.sign(conteudo, chavesDeTeste.privateKey, { algorithm: 'RS256', expiresIn: '1h' })
+  // "modulos" só entra no token quando o cenário pede (token antigo não tem a claim).
+  return jwt.sign(token.modulos ? { ...conteudo, modulos: token.modulos } : conteudo, chavesDeTeste.privateKey, { algorithm: 'RS256', expiresIn: '1h' })
 }

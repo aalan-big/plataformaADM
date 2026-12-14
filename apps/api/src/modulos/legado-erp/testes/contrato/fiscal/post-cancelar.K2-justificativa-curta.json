@@ -1,0 +1,28 @@
+{
+  "cenario": "justificativa com menos de 15 caracteres (400)",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/nfe/cancelar",
+    "corpo": {
+      "ref": "venda-0001",
+      "justificativa": "curta"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 400,
+    "corpo": {
+      "statusCode": 400,
+      "path": "/erp/fiscal/nfe/cancelar",
+      "message": "Estrutura JSON inválida",
+      "detalhes": [
+        {
+          "campo": "justificativa",
+          "mensagem": "A justificativa de cancelamento deve conter no mínimo 15 caracteres."
+        }
+      ]
+    }
+  }
+}

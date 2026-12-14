@@ -1,0 +1,28 @@
+{
+  "cenario": "ficha completa",
+  "requisicao": {
+    "metodo": "GET",
+    "caminho": "/erp/fiscal/config",
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 200,
+    "corpo": {
+      "configurado": true,
+      "cnpj": "11222333000181",
+      "razaoSocial": "EMPRESA EXEMPLO LTDA",
+      "inscricaoEstadual": "0012345678",
+      "ambiente": 2,
+      "ambienteNome": "Homologacao",
+      "tokenConfigurado": true,
+      "cscConfigurado": false,
+      "certificadoStatus": "ATIVO",
+      "certificadoVencimento": "<data-iso>",
+      "pendencias": [
+        "CSC não cadastrado na Focus para este ambiente — a NFC-e sairá sem QR Code."
+      ]
+    }
+  }
+}

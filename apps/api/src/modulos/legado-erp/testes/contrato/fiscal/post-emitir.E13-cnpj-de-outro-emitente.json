@@ -1,0 +1,46 @@
+{
+  "cenario": "o emitente do payload não é o CNPJ da licença (400)",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/nfe/emitir",
+    "corpo": {
+      "ref": "venda-0001",
+      "payload": {
+        "natureza_operacao": "Venda de mercadoria",
+        "consumidor_final": 1,
+        "presenca_comprador": 1,
+        "modalidade_frete": 9,
+        "emitente": {
+          "cnpj": "99888777000166"
+        },
+        "destinatario": {
+          "cnpj": "99888777000166",
+          "nome": "CLIENTE EXEMPLO LTDA"
+        },
+        "items": [
+          {
+            "descricao": "Produto exemplo",
+            "valor_total": "10.00"
+          }
+        ],
+        "formas_pagamento": [
+          {
+            "meio": "01",
+            "valor": "10.00"
+          }
+        ]
+      }
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 400,
+    "corpo": {
+      "statusCode": 400,
+      "path": "/erp/fiscal/nfe/emitir",
+      "message": "O CNPJ do emitente não corresponde à configuração fiscal desta licença."
+    }
+  }
+}

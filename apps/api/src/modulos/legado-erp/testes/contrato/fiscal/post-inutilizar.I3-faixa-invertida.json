@@ -1,0 +1,30 @@
+{
+  "cenario": "número final menor que o inicial (400)",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/nfe/inutilizar",
+    "corpo": {
+      "serie": 1,
+      "numero_inicial": 25,
+      "numero_final": 20,
+      "justificativa": "Numeros pulados por falha no sistema"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 400,
+    "corpo": {
+      "statusCode": 400,
+      "path": "/erp/fiscal/nfe/inutilizar",
+      "message": "Estrutura JSON inválida",
+      "detalhes": [
+        {
+          "campo": "numero_final",
+          "mensagem": "O número final não pode ser menor que o inicial."
+        }
+      ]
+    }
+  }
+}

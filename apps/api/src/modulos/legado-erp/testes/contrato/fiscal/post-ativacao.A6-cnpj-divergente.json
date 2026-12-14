@@ -1,0 +1,40 @@
+{
+  "cenario": "ficha de um CNPJ e ERP mandando outro (422 CNPJ_DIVERGENTE)",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/ativacao",
+    "corpo": {
+      "emitente": {
+        "cnpj": "55666777000188",
+        "razao_social": "EMPRESA EXEMPLO LTDA",
+        "inscricao_estadual": "0012345678",
+        "codigo_regime_tributario": 1,
+        "endereco": {
+          "logradouro": "Rua Exemplo",
+          "numero": "100",
+          "bairro": "Centro",
+          "cidade": "Sao Paulo",
+          "codigo_municipio": "3550308",
+          "uf": "SP",
+          "cep": "01001000"
+        }
+      },
+      "email": "loja@example.com",
+      "telefone": "11999990000",
+      "arquivo_base64": "Q0VSVElGSUNBRE8=",
+      "senha": "senha-falsa"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 422,
+    "corpo": {
+      "statusCode": 422,
+      "path": "/erp/fiscal/ativacao",
+      "message": "O CNPJ em Dados da Empresa é diferente do cadastrado para esta licença. Fale com o suporte StartBig.",
+      "codigo": "CNPJ_DIVERGENTE"
+    }
+  }
+}
