@@ -8,8 +8,9 @@
 // ============================================================================
 import { z } from 'zod'
 
-// Os "tradutores" que já vêm dentro do Zod.
-const portugues = z.locales.pt()
+// Os "tradutores" que já vêm dentro do Zod. Usamos o ptBR (português do Brasil):
+// desde o Zod 4.6 o "pt" virou português de Portugal ("Demasiado pequeno..."), PLAT-12.
+const portugues = z.locales.ptBR()
 const ingles = z.locales.en() // usado só para saber se a mensagem é a padrão (em inglês)
 
 // O tipo do "problema" que o Zod entrega, e o tipo que o tradutor dele espera.

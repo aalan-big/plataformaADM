@@ -87,7 +87,7 @@ describe('envelope e filtro de erros', () => {
     const resposta = await chamar('/v2/validar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tamanhoBytes: 5 }) })
     expect(resposta.status).toBe(422)
     expect(resposta.corpo.erro.codigo).toBe('ENTRADA_INVALIDA')
-    expect(resposta.corpo.erro.detalhes).toEqual([{ campo: 'tamanhoBytes', mensagem: 'Muito pequeno: esperado que number fosse >=1024' }])
+    expect(resposta.corpo.erro.detalhes).toEqual([{ campo: 'tamanhoBytes', mensagem: 'Pequeno demais: esperava que o número fosse >= 1024' }])
   })
 
   it('5. JSON quebrado no corpo vira 400 REQUISICAO_INVALIDA', async () => {
