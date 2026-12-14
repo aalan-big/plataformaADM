@@ -2,7 +2,7 @@
 
 | Campo        | Valor |
 |--------------|-------|
-| Status       | Backlog (2026-12-14; reescrita no mesmo dia pela decisão do usuário; [ADR-003](../../docs/fiscal/adr/ADR-003-PONTE-LEGADO-ERP-DO-FISCAL-NFE-PELA-NOTABIG.md) **aceita em 2026-12-14**; pronta para ativar) |
+| Status       | Em andamento (desde 2026-12-14); [ADR-003](../../docs/fiscal/adr/ADR-003-PONTE-LEGADO-ERP-DO-FISCAL-NFE-PELA-NOTABIG.md) aceita em 2026-12-14 |
 | Lugar        | Sistema novo (`apps/api/src/modulos/legado-erp/fiscal/` + `apps/api/src/modulos/fiscal/`), com migração no schema `fiscal`. **Nada** no legado |
 | Fase         | 3 · Fiscal, ponte (ADR-003, que muda a decisão 2.2 da [ADR-001](../../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md)) |
 | Dependências | FIS-01 a FIS-07 e FIS-09 (concluídas); testes de contrato (PLAT-07); backup BKP-05 (o adaptador que serve de modelo). Teste real: janela da NotaBig até 2026-12-19 |
