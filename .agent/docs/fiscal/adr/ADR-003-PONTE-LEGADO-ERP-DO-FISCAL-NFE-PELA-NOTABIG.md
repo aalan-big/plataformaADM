@@ -1,12 +1,12 @@
 # ADR-003 — Todo o `/erp/fiscal/*` passa para a plataforma nova: só NF-e, pela NotaBig, sem a Focus
 
 - **Status:** **Proposta** (2026-12-14, reescrita no mesmo dia depois da decisão do usuário), aguardando aceite
-- **Módulos afetados:** `fiscal`; `legado-erp` (adaptador novo `legado-erp/fiscal/`); `plataforma` (duas variáveis de ambiente)
+- **Módulos afetados:** `fiscal`; `legado-erp` (adaptador novo `legado-erp/fiscal/`); `plataforma` (uma variável de ambiente)
 - **Muda parcialmente:** [ADR-001 do fiscal](./ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), decisão 2.2 (a "ponte `legado-erp`" e o "emitir para as lojas pela NotaBig" esperavam a ordem das fases), e a [ADR-002](./ADR-002-ROTAS-V2-DO-ERP-ANTES-DA-ORDEM.md), decisão 2.2
 
 ## 1. Contexto
 
-O ERP instalado nas lojas chama `/erp/fiscal/*` e hoje a plataforma emite pela **Focus NFe**. **Decisão do usuário (2026-12-14):** a partir de agora só se emite **NF-e**, pela **NotaBig**, o ERP **não muda**, **toda** a rota `/erp/fiscal/` passa a ser atendida pela plataforma nova, e a **Focus deixa de ser paga**. Também decidido: a exigência "fase 2 pronta" da ADR-001 §2.2 está **dispensada** para esta rota; a produção só entra na FIS-11; a cota e a franquia entram na FIS-10 **antes** da virada; a virada é **de todas as lojas de uma vez**.
+O ERP instalado nas lojas chama `/erp/fiscal/*` e hoje a plataforma emite pela **Focus NFe**. **Decisão do usuário (2026-12-14):** a partir de agora só se emite **NF-e**, pela **NotaBig**, o ERP **não muda**, **toda** a rota `/erp/fiscal/` passa a ser atendida pela plataforma nova, e a **Focus deixa de ser paga**. Também decidido: a exigência "fase 2 pronta" da ADR-001 §2.2 está **dispensada** para esta rota; **sem janela de transição** (a rota vira de uma vez, sem repasse ao legado); o 501 para NFC-e e NFS-e foi aceito; as lojas já foram avisadas; a produção só entra na FIS-11; a cota e a franquia entram na FIS-10 **antes** da virada; a virada é **de todas as lojas de uma vez**.
 
 Fatos que moldam a decisão (conferidos no código):
 
@@ -32,7 +32,7 @@ Fatos que moldam a decisão (conferidos no código):
 2. **Sem provedor por loja e sem repasse ao legado para as rotas ativas.** A plataforma nova é a única que emite. O legado fica no ar (o painel e o `cron` dele continuam) até a FIS-12, mas **não recebe mais** as rotas `/erp/fiscal/`.
 3. **Ordem e portões.** A FIS-13 **constrói** a ponte agora, em **homologação**. **A virada no nginx só acontece depois de:** FIS-10 (cota, franquia, `franquia` e `consumo`), FIS-11 (produção: `ambiente: 1`, a ADR de troca de provedor e a rotação do token), FIS-12 (semente da numeração a partir da última nota da Focus **e** certificado de cada loja no cofre da NotaBig), Portão A (ERP mandando `X-ERP-Versao`) e os testes de contrato verdes. Quem vira e quando é o usuário. A exigência "fase 2 pronta" está **dispensada** (decisão do usuário).
 4. **Exceção de escrita no `public` (precisa do seu aceite explícito).** Para `certificado` e `ativacao` continuarem funcionando e o painel continuar vendo a ficha, o fiscal passa a **gravar** em `public.empresas_fiscal_config`, num **único arquivo** (`fiscal/infra/legado/ficha-fiscal-sql.ts`), só estas colunas: `certificadoStatus`, `certificadoVencimento`, `cscConfigurado` (sempre `false`) e, na `ativacao`, a **criação** da linha (`cnpj`, `razaoSocial`, `inscricaoEstadual`, `ambiente`, `clienteId`). Nenhuma outra coluna, nenhuma outra tabela do `public`. Mesmo desenho da exceção do backup (ADR-002 do backup): vale até a ficha migrar para o schema `fiscal` (FIS-12).
-5. **Notas antigas da Focus.** Uma `ref` que **não** existe em `fiscal.nota` pode ser uma nota emitida pela Focus antes da virada. Responder "não encontrada na emissora" para ela é perigoso: o ERP concluiria que a nota não saiu e **emitiria de novo** (nota em duplicidade). Por isso, durante uma **janela de transição** (padrão 30 dias, definida pelo usuário), `consultar`, `cancelar` e `carta-correcao` de `ref` desconhecida são **repassados ao legado** (`FISCAL_LEGADO_URL`), que ainda tem o token da Focus. Fora da janela (variável vazia), a `ref` desconhecida responde o 404 `NOTA_NAO_ENCONTRADA_NA_EMISSORA`. A Focus só pode ser cancelada **depois** dessa janela e da semana de observação.
+5. **Sem janela de transição (decisão do usuário, 2026-12-14).** Depois da virada o legado **não recebe mais** nenhuma rota de `/erp/fiscal/`, e a plataforma nova **não repassa nada a ele**. Consequência aceita: uma `ref` que não existe em `fiscal.nota` (inclusive uma nota emitida pela Focus **antes** da virada) responde o 404 `NOTA_NAO_ENCONTRADA_NA_EMISSORA`. **Risco conhecido:** o ERP lê esse código como "a nota não chegou à emissora" e pode **emitir de novo** uma venda que a Focus já autorizou (nota em duplicidade, que se resolve com contador e Sefaz). Mitigação operacional, fora do código: avisar as lojas para **não reconsultar nem cancelar pelo ERP** as notas da Focus anteriores à virada (tratar no painel da Focus enquanto a conta existir) e **só cancelar a Focus depois** disso.
 6. **Ensaio sem virar nada.** O `apps/api` já atende as rotas antigas por si; o ensaio com a NotaBig de homologação chama o `api-nova` direto (porta 3002 ou um endereço de ensaio), sem tocar no nginx.
 
 ## 3. Alternativas consideradas
@@ -41,6 +41,7 @@ Fatos que moldam a decisão (conferidos no código):
 |-------------|------------------------|
 | Provedor por loja, com repasse ao legado para as lojas ainda na Focus (versão anterior desta ADR) | O usuário decidiu migrar todas de uma vez e deixar de pagar a Focus. O repasse permanente prenderia o contrato da Focus |
 | Virar só os 5 caminhos de NF-e e deixar o resto de `/erp/fiscal/` no legado | `config`, `certificado` e `ativacao` dependem da Focus: não deixaria de pagá-la |
+| Janela de transição com repasse das `ref` desconhecidas ao legado (proposta desta ADR até 2026-12-14) | O usuário decidiu pela transição imediata; a janela manteria o legado e o token da Focus no ar |
 | Reimplementar a Focus no `apps/api` para NFC-e e NFS-e | Contraria a decisão de usar só NF-e; duplica uma integração que será removida |
 | Ensinar o legado a falar com a NotaBig | Fere o legado congelado |
 | Mover a ficha para o schema `fiscal` já na FIS-13 | Muda o painel e o legado ao mesmo tempo (migração de dados). Fica para a FIS-12 |
@@ -49,9 +50,10 @@ Fatos que moldam a decisão (conferidos no código):
 
 - **Aceitas:**
   - **NFC-e e NFS-e deixam de funcionar** para qualquer loja que as use (501 com mensagem clara). Antes da virada, rodar o censo (`scripts/censo-fiscal.ts`, que fala com o banco: **só o usuário** roda) para saber quantas lojas serão afetadas.
-  - Depois da janela de transição e do cancelamento da Focus, **não há volta** para o legado nas rotas fiscais. Por isso a ordem: virar, observar, só então cancelar a Focus.
+  - Depois do cancelamento da Focus, **não há volta** para o legado nas rotas fiscais. Por isso a ordem: virar, observar uma semana, só então cancelar a Focus.
   - Uma exceção de escrita no `public` (decisão 4), num arquivo, com prazo (FIS-12).
-  - Duas tabelas novas no schema `fiscal` (idempotência do ERP e assinatura da nota) e duas variáveis de ambiente: `FISCAL_URL_ASSINADA_SEGREDO` e `FISCAL_LEGADO_URL` (esta só para a janela de transição).
+  - Duas tabelas novas no schema `fiscal` (idempotência do ERP e assinatura da nota) e uma variável de ambiente: `FISCAL_URL_ASSINADA_SEGREDO`.
+  - As notas da Focus anteriores à virada **não são mais consultáveis nem canceláveis pelo ERP** (decisão 5).
   - As notas emitidas pela NotaBig não entram no `emissao_log` do legado; o painel de saúde fiscal dele fica cego até a FIS-10 as trazer para o sistema novo.
   - O ERP perde a tolerância do `ModuloGuard` a "token antigo sem módulos" (D-2 da FIS-09): a licença é lida da base a cada chamada.
 - **Efeitos em docs e regras (a aplicar na aceitação):** `docs/decisoes/README.md` (linha da ADR-003); `strangler-migration` §1 (exceção da fase 3 passa a incluir a ponte construída, sem virada); ADR-001 e ADR-002: nota no topo apontando para esta; `docs/_arquitetura/SUMMARY.md`; `docs/erp-portas-de-entrada.md`; specs `fiscal/README.md` (FIS-10, FIS-11 e FIS-12 ganham o papel de **portões da virada**).

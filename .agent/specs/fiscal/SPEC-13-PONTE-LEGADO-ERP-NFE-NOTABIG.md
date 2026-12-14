@@ -2,14 +2,14 @@
 
 | Campo        | Valor |
 |--------------|-------|
-| Status       | Backlog (2026-12-14, reescrita no mesmo dia pela decisão do usuário; **depende de aceitar a [ADR-003](../../docs/fiscal/adr/ADR-003-PONTE-LEGADO-ERP-DO-FISCAL-NFE-PELA-NOTABIG.md)** e das perguntas da §11) |
+| Status       | Backlog (2026-12-14, reescrita no mesmo dia pela decisão do usuário; **depende de aceitar a [ADR-003](../../docs/fiscal/adr/ADR-003-PONTE-LEGADO-ERP-DO-FISCAL-NFE-PELA-NOTABIG.md)** e da pergunta Q-6 da §11) |
 | Lugar        | Sistema novo (`apps/api/src/modulos/legado-erp/fiscal/` + `apps/api/src/modulos/fiscal/`), com migração no schema `fiscal`. **Nada** no legado |
 | Fase         | 3 · Fiscal, ponte (ADR-003, que muda a decisão 2.2 da [ADR-001](../../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md)) |
 | Dependências | FIS-01 a FIS-07 e FIS-09 (concluídas); testes de contrato (PLAT-07); backup BKP-05 (o adaptador que serve de modelo). Teste real: janela da NotaBig até 2026-12-19 |
 | Bloqueia     | A **virada** no nginx (junto com FIS-10, FIS-11 e FIS-12, §8) |
 | Referência   | [ADR-003](../../docs/fiscal/adr/ADR-003-PONTE-LEGADO-ERP-DO-FISCAL-NFE-PELA-NOTABIG.md); [`api-contract`](../../rules/api-contract.md) §8; [`strangler-migration`](../../rules/strangler-migration.md) §2, §3, §6; skill `strangler`; [`docs/fiscal-v2/01`](../../../docs/fiscal-v2/01-rotas-por-documento.md) §9; [`docs/erp-v2-padrao.md`](../../../docs/erp-v2-padrao.md); adaptador de modelo `apps/api/src/modulos/legado-erp/backup/` |
 
-> **Decisões do usuário (2026-12-14) que moldam esta spec:** só NF-e; toda a rota `/erp/fiscal/` vai para a plataforma nova; a Focus deixa de ser paga; **todas as lojas de uma vez** (sem chave por loja); produção na FIS-11; cota e franquia na FIS-10 **antes** da virada; a fase 2 está dispensada; URL de arquivo assinada, domínio da requisição; `serie` do ERP (ou `1`) e `numero` descartado. Uma versão anterior desta spec (provedor por loja, repasse ao legado) foi **descartada** antes de qualquer implementação.
+> **Decisões do usuário (2026-12-14) que moldam esta spec:** só NF-e; toda a rota `/erp/fiscal/` vai para a plataforma nova; a Focus deixa de ser paga; **todas as lojas de uma vez** (sem chave por loja); produção na FIS-11; cota e franquia na FIS-10 **antes** da virada; a fase 2 está dispensada; **sem janela de transição** (sem repasse ao legado); 501 aceito para NFC-e/NFS-e; lojas já avisadas; URL de arquivo assinada, domínio da requisição; `serie` do ERP (ou `1`) e `numero` descartado. Uma versão anterior desta spec (provedor por loja, repasse ao legado) foi **descartada** antes de qualquer implementação.
 
 ## 1. Objetivo
 
@@ -29,7 +29,6 @@ Em uma frase: **o ERP não muda; a plataforma nova responde tudo do fiscal, e s�
 - `config`, `certificado`, `ativacao` e `csc` (§4.3).
 - `nfce/*` e `nfse/*` respondendo 501 `DOCUMENTO_NAO_SUPORTADO`, e `nfe/consumo` e `franquia` marcadas como **pendentes da FIS-10** (§4.1).
 - O que o ERP espera e a NotaBig não faz sozinha: **idempotência** por `X-Idempotency-Key`, **duplicidade suspeita** (`X-Confirmar-Duplicidade`) e **URL de arquivo** (`url_pdf`, `url_xml`).
-- A **janela de transição** (decisão 5 da ADR-003): `ref` desconhecida repassada ao legado.
 - A **exceção de escrita** na ficha (decisão 4 da ADR-003), num arquivo.
 - Testes de contrato (gravados do legado, com a Focus simulada) conferidos contra o adaptador.
 
@@ -38,6 +37,7 @@ Em uma frase: **o ERP não muda; a plataforma nova responde tudo do fiscal, e s�
 - **Produção** (`ambiente: 1`) e a ADR de troca de provedor: FIS-11. Aqui a emissão só vale em homologação (`FISCAL_AMBIENTES_LIBERADOS=2`).
 - **Semente da numeração** a partir da última nota da Focus, **certificados** das lojas no cofre da NotaBig, mover a ficha para o schema `fiscal` e remover o fiscal do legado: FIS-12.
 - **NFC-e** (FIS-08, adiada) e **NFS-e** (a NotaBig não faz).
+- **Janela de transição / repasse ao legado:** descartada pelo usuário (ADR-003, decisão 5).
 - **Virada no nginx**, cancelar a Focus, mudar o ERP, o legado, o `.env`: do usuário (§8).
 
 ## 3. Arquivos afetados
@@ -50,7 +50,6 @@ Em uma frase: **o ERP não muda; a plataforma nova responde tudo do fiscal, e s�
 | `apps/api/src/modulos/legado-erp/fiscal/arquivo-legado.controller.ts` | criar | `GET /erp/fiscal/nfe/arquivo/{assinatura}` (§6.6) |
 | `apps/api/src/modulos/legado-erp/fiscal/esquemas-do-legado.ts` | criar | **Cópia** dos schemas Zod do legado (`refNotaSchema`, `chaveIdempotenciaSchema`, `emitirNotaSchema`, `cancelarNotaSchema`, `inutilizarSchema`, `cartaCorrecaoSchema`, `enviarCertificadoSchema`, `ativarEmissaoSchema`, `cadastrarCscSchema`), conferida por teste contra os originais (aprendizado `_arquitetura`: o `apps/api` compilado não carrega `@startbig/schemas`) |
 | `apps/api/src/modulos/legado-erp/fiscal/traduzir-pedido.ts`, `traduzir-para-erp.ts` | criar | Pedido da Focus → NotaBig; resultado e erros → formato antigo (§6.2, §6.3) |
-| `apps/api/src/modulos/legado-erp/fiscal/repasse-ao-legado.ts` | criar | Repasse da janela de transição (§6.5) |
 | `apps/api/src/modulos/legado-erp/legado-erp.module.ts` | alterar | Registra os controllers e as peças novas |
 | `apps/api/src/modulos/fiscal/dominio/assinatura-da-nota.ts` | criar | Regra pura: quais campos do pedido entram na assinatura (§6.4). O hash (`node:crypto`) fica na aplicação (aprendizado `fiscal/learn/2026-12-13`) |
 | `apps/api/src/modulos/fiscal/dominio/erros.ts` | alterar | Códigos novos (§4.4) |
@@ -62,7 +61,7 @@ Em uma frase: **o ERP não muda; a plataforma nova responde tudo do fiscal, e s�
 | `apps/api/src/modulos/fiscal/infra/legado/ficha-fiscal-sql.ts` | criar | **A exceção de escrita** (ADR-003, decisão 4): lê e grava as colunas da ficha. Cabeçalho do arquivo diz "some na FIS-12" |
 | `apps/api/prisma/schema.prisma` + `apps/api/prisma/migrations/<data>_ponte_do_erp/` | alterar / criar | Models `IdempotenciaDoErp` e `AssinaturaDaNota` (§5). Skill `migration` |
 | `apps/api/src/modulos/fiscal/fiscal.module.ts`, `index.ts` | alterar | Registra as peças; o `index.ts` exporta **só** o que o `legado-erp` usa |
-| `apps/api/src/plataforma/config/configuracao.ts`, `apps/api/.env.example` | alterar | `FISCAL_URL_ASSINADA_SEGREDO` e `FISCAL_LEGADO_URL` (§5.2). **Só os nomes** no `.env.example`; nenhum `.env` real é tocado |
+| `apps/api/src/plataforma/config/configuracao.ts`, `apps/api/.env.example` | alterar | `FISCAL_URL_ASSINADA_SEGREDO` (§5.2). **Só os nomes** no `.env.example`; nenhum `.env` real é tocado |
 | `apps/api/src/modulos/legado-erp/testes/contrato/fiscal/**` | criar | Gravações do legado (Focus simulada) e conferência contra o legado e contra o adaptador |
 | `apps/api/src/modulos/fiscal/testes/**`, `legado-erp/testes/**` | criar | Casos da §10 |
 | `docs/erp-fiscal-contrato.md` | criar | O contrato antigo, **como o ERP o lê**, extraído das gravações (hoje não existe documento) |
@@ -138,7 +137,7 @@ O formato antigo é `{ statusCode, path, message, codigo?, ... }` (`@FormatoLega
 | Sem ficha fiscal | `EMPRESA_FISCAL_NAO_CONFIGURADA` | **404** `SEM_CONFIGURACAO_FISCAL`, "Empresa não possui configuração fiscal ativa." |
 | Licença não encontrada | `FISCAL_LICENCA_NAO_ENCONTRADA` | **404** `LICENCA_NAO_ENCONTRADA`, "Licença não encontrada no servidor." |
 | CNPJ do `payload` diferente da ficha | `CNPJ_DIFERENTE_DA_LICENCA` | **400** "O CNPJ do emitente não corresponde à configuração fiscal desta licença." |
-| Consulta de `ref` inexistente (fora da janela de transição) | `NOTA_NAO_ENCONTRADA` | **404** `codigo: "NOTA_NAO_ENCONTRADA_NA_EMISSORA"` e `ref`. **Só este código** autoriza o ERP a concluir que a nota não chegou à emissora (comentário do legado): nunca devolver 404 igual para outro motivo |
+| Consulta de `ref` inexistente | `NOTA_NAO_ENCONTRADA` | **404** `codigo: "NOTA_NAO_ENCONTRADA_NA_EMISSORA"` e `ref`. **Só este código** autoriza o ERP a concluir que a nota não chegou à emissora (comentário do legado): nunca devolver 404 igual para outro motivo |
 | NotaBig fora do ar / sem resposta / timeout | `NOTABIG_*` (503) | **503** "Não foi possível confirmar... Nenhuma nota foi emitida — tente novamente em instantes." |
 | Ambiente da ficha não liberado | `AMBIENTE_NAO_LIBERADO` | **409** (não existe equivalente no legado; é o aviso novo) |
 | Chave de idempotência reapresentada para outra operação | — (§6.4) | **409** "Esta chave de idempotência já foi usada para outra operação. Gere uma chave nova — repetir a anterior devolveria o resultado da operação errada." |
@@ -164,7 +163,6 @@ As tabelas `public.idempotencia_fiscal` e `public.emissao_log` do legado **não*
 | Variável | Padrão | Regra |
 |----------|--------|-------|
 | `FISCAL_URL_ASSINADA_SEGREDO` | — | Segredo das URLs de arquivo (§6.6). **Obrigatória e com mínimo de 32 caracteres quando `NOTABIG_URL_BASE` estiver preenchida** (senão a API não sobe). Padrão de leitura: o `vazioViraAusente` da configuração (aprendizado `fiscal/learn/2026-12-14`) |
-| `FISCAL_LEGADO_URL` | vazio | Onde está o legado, **só para a janela de transição** (§6.5). Vazio = sem repasse. Tem de ser `http`/`https` |
 
 ### 5.3. Exceção de escrita no `public` (ADR-003, decisão 4)
 
@@ -221,9 +219,9 @@ Ordem exata (a do legado, `fiscal-emissao.service.ts`):
 
 Concorrência: a chave `(licencaId, chave)` é única; duas chamadas simultâneas com a mesma chave: a perdedora relê e devolve o resultado da vencedora (ou 409 se for outra operação). `inutilizar` usa a mesma idempotência com a faixa no lugar da `ref`.
 
-### 6.5. Janela de transição: `ref` desconhecida vai ao legado (ADR-003, decisão 5)
+### 6.5. `ref` desconhecida (sem janela de transição)
 
-`consultar`, `cancelar` e `carta-correcao`: se a `ref` **não** existe em `fiscal.nota` (do CNPJ da ficha) **e** `FISCAL_LEGADO_URL` está preenchida, a chamada é **repassada ao legado** (que ainda tem o token da Focus): reenviar **método, caminho, query, corpo (bytes) e os cabeçalhos** `Authorization`, `Content-Type`, `X-ERP-Versao`, `X-Idempotency-Key`, `X-Confirmar-Duplicidade` e `X-Request-Id`, com `fetch` do Node (nenhuma dependência nova), tempo máximo de 60 s, **sem seguir redirecionamento**; devolver **status, `Content-Type` e corpo exatamente como vierem**. Falha de rede ou tempo esgotado → 503 antigo, nunca um 200 inventado. Não loga corpo nem `Authorization`. Com a variável vazia, a `ref` desconhecida cai no 404 do §4.4. **O usuário** preenche e depois esvazia a variável (sugestão: 30 dias).
+`consultar`, `cancelar` e `carta-correcao` de uma `ref` que **não** existe em `fiscal.nota` (do CNPJ da ficha) vão à NotaBig; se ela também não conhece, o ERP recebe o 404 `NOTA_NAO_ENCONTRADA_NA_EMISSORA` do §4.4. **Nada é repassado ao legado** (decisão do usuário). Isso inclui as notas emitidas pela Focus antes da virada; o risco e a mitigação operacional estão na decisão 5 da ADR-003 e no §8.
 
 ### 6.6. URL de arquivo (`url_pdf`, `url_xml`)
 
@@ -240,7 +238,7 @@ A Focus devolvia URLs **públicas**; os arquivos da NotaBig só saem com o token
 1. **Gravar o contrato do legado** (testes de contrato; a Focus simulada; nenhuma chave real): os cenários do §10.A. É o **primeiro** passo e **bloqueia os outros**: as gravações confirmam o §4.2, o §4.3 e o §4.4.
 2. Domínio e casos de uso (§6.4, §6.7), com as portas em memória.
 3. Migração e adaptadores Prisma; a porta `FichaFiscal` e o SQL dela.
-4. Tradução (§6.2, §6.3) e o repasse (§6.5).
+4. Tradução (§6.2, §6.3) e a `ref` desconhecida (§6.5).
 5. Controllers do `legado-erp` e a URL assinada (§6.6).
 6. Contratos verdes contra o adaptador (§10.A) e o roteiro de virada e de volta em `infra/nginx/README.md` (**nenhum `.conf` muda**).
 
@@ -248,16 +246,16 @@ A Focus devolvia URLs **públicas**; os arquivos da NotaBig só saem com o token
 
 - **Portões (todos):** FIS-10 (cota, franquia, `franquia`, `nfe/consumo`), FIS-11 (produção), FIS-12 (semente da numeração de **cada** loja e certificado de **cada** loja no cofre da NotaBig), Portão A, contratos verdes contra o adaptador, **censo** de lojas que usam NFC-e ou NFS-e (`scripts/censo-fiscal.ts`, rodado **pelo usuário**) e aviso a essas lojas.
 - **Ensaio antes (sem virar):** chamar o `api-nova` direto com um ERP de teste, em homologação, até emitir, consultar, cancelar e baixar o XML pelas rotas **antigas** (janela da NotaBig até 2026-12-19).
-- **Virada:** (1) `FISCAL_URL_ASSINADA_SEGREDO` e, na janela de transição, `FISCAL_LEGADO_URL` no `.env` do `apps/api` na VPS; (2) deploy; (3) conferir `GET /v2/saude`; (4) virar **`/erp/fiscal/`** inteiro para o `api-nova`; (5) observar uma semana (5xx, p95, versões do ERP) contra a semana anterior; (6) só então, passada a janela de transição, esvaziar `FISCAL_LEGADO_URL` e **cancelar a Focus**.
+- **Virada:** (1) `FISCAL_URL_ASSINADA_SEGREDO` no `.env` do `apps/api` na VPS; (2) deploy; (3) conferir `GET /v2/saude`; (4) virar **`/erp/fiscal/`** inteiro para o `api-nova`; (5) observar uma semana (5xx, p95, versões do ERP) contra a semana anterior; (6) só então **cancelar a Focus**. **Antes da virada**, avisar as lojas (já avisadas, decisão do usuário) para não reconsultar nem cancelar pelo ERP as notas da Focus anteriores à virada: o ERP receberia `NOTA_NAO_ENCONTRADA_NA_EMISSORA` e poderia emitir a venda de novo.
 - **Volta:** antes de cancelar a Focus, devolver `/erp/fiscal/` ao legado no nginx (conferir antes se há nota da NotaBig `PROCESSANDO`, que o legado não enxerga). Depois de cancelar a Focus **não há volta** (ADR-003 §5).
-- **Sinais para observar:** 5xx do `legado-erp/fiscal`, `fiscal.nota` com `PROCESSANDO` parado, `NOTA_NAO_ENCONTRADA_NA_EMISSORA` inesperado, o log do repasse.
+- **Sinais para observar:** 5xx do `legado-erp/fiscal`, `fiscal.nota` com `PROCESSANDO` parado, `NOTA_NAO_ENCONTRADA_NA_EMISSORA` inesperado (pode ser nota antiga da Focus).
 
 ## 9. Decisões desta spec
 
 | # | Decisão | Motivo |
 |---|---------|--------|
 | D-1 | A plataforma nova atende **todo** `/erp/fiscal/*`; só NF-e emite | Decisão do usuário (deixar a Focus) |
-| D-2 | Sem provedor por loja e sem repasse permanente ao legado | Decisão do usuário (todas as lojas de uma vez) |
+| D-2 | Sem provedor por loja e sem repasse ao legado | Decisão do usuário (todas as lojas de uma vez) |
 | D-3 | NFC-e e NFS-e e `csc` respondem **501** `DOCUMENTO_NAO_SUPORTADO` | O ERP já recebe um 501 com `codigo` quando um recurso "não está habilitado nesta plataforma"; erro claro em vez de silêncio |
 | D-4 | O ambiente, o CNPJ e o número vêm da **ficha/plataforma**; o `numero` do ERP é descartado; `serie` do ERP ou `1` | Igual à FIS-09 (D-1, D-7); decisão do usuário (Q-4) |
 | D-5 | `status_focus` usa os **nomes da Focus** | O ERP não precisa saber da troca; resolve a PE12 |
@@ -266,7 +264,7 @@ A Focus devolvia URLs **públicas**; os arquivos da NotaBig só saem com o token
 | D-8 | Só homologação; cota e franquia na FIS-10, **antes** da virada | ADR-001 (decisão 3); decisão do usuário |
 | D-9 | URL de arquivo **assinada** (HMAC, 24 h), domínio da requisição | O ERP baixa sem token (Q-3, Q-5 do usuário) |
 | D-10 | O ERP perde a tolerância do `ModuloGuard` a "token sem módulos" | A licença é lida da base a cada chamada (D-2 da FIS-09) |
-| D-11 | **Janela de transição:** `ref` desconhecida repassada ao legado | Sem ela, nota antiga da Focus pareceria "não emitida" e seria emitida de novo (nota em duplicidade) |
+| D-11 | **Sem janela de transição** e sem repasse ao legado | Decisão do usuário. Risco conhecido: nota antiga da Focus responde "não encontrada" (ADR-003, decisão 5) |
 | D-12 | Exceção de escrita na ficha, num arquivo, só nas colunas listadas | O painel e o legado leem a ficha; sai na FIS-12 |
 | D-13 | Nada no legado, no nginx, no `.env` | Legado congelado; virada é do usuário |
 
@@ -299,8 +297,8 @@ Gravados do legado com a Focus simulada (nenhum dado de cliente real; CNPJ `1122
 **`legado-erp/testes/nfe-legado.integracao.test.ts`** (app de verdade, NotaBig falsa, token RS256 de teste)
 23. As 5 rotas: 401 sem token; **sem** `X-ERP-Versao` passa; `POST` responde 201 e `GET` 200. 24. Emissão feliz (201, `ResultadoNota`, número alocado pela plataforma, CNPJ da ficha enviado à NotaBig). 25. Máquina revogada → 401 mesmo com o corpo inválido; licença sem módulo → 403 do legado. 26. Uma loja não alcança a nota de outra (404 `NOTA_NAO_ENCONTRADA_NA_EMISSORA`). 27. `nfce/*` e `nfse/*` (vários métodos e caminhos): 401 sem token, e com token **501** `DOCUMENTO_NAO_SUPORTADO`, sem chamar a NotaBig. 28. Todo código de `ErroDeNegocio` das FIS-03 a FIS-07 e FIS-09 tem tradução ou cai no aviso (nenhum código novo vaza ao ERP).
 
-**`legado-erp/testes/transicao.test.ts`** (legado falso)
-29. `ref` desconhecida com `FISCAL_LEGADO_URL` preenchida: o legado falso recebe a **mesma** requisição (método, caminho, query, corpo em bytes e os cabeçalhos) e a resposta volta idêntica (status, `Content-Type`, corpo); a NotaBig não é chamada. 30. `ref` que existe em `fiscal.nota` **nunca** é repassada. 31. Variável vazia: 404 do §4.4. 32. Erro de rede → 503 antigo; o log não tem corpo nem `Authorization`.
+**`legado-erp/testes/ref-desconhecida.test.ts`**
+29. `consultar`, `cancelar` e `carta-correcao` de `ref` que nem a plataforma nem a NotaBig conhecem: 404 `NOTA_NAO_ENCONTRADA_NA_EMISSORA` (com a `ref`). 30. **Nenhuma** chamada de rede sai para o legado (o teste não configura endereço de legado e falha se a plataforma tentar). 31. O 404 `NOTA_NAO_ENCONTRADA_NA_EMISSORA` não é usado para nenhum outro motivo (ficha ausente e licença ausente têm os códigos próprios do §4.4).
 
 **`legado-erp/testes/config-legado.integracao.test.ts`**
 33. `config`: sem ficha, com ficha, certificado vencido e ausente, ficha em ambiente não liberado, NotaBig não configurada; **nunca chama a NotaBig**. 34. `certificado`: envia ao cofre no CNPJ **da ficha** (nunca de outro), grava `certificadoStatus` e `certificadoVencimento`, `valido_ate` da NotaBig; sem ficha 404; token recusado 501; senha, `.pfx` e `csc_token` **não** aparecem em log nem em resposta (varredura). 35. `ativacao`: trava de custo (sem `NFE` não cria ficha), CNPJ de outro cliente (409), ficha criada com `ambiente` 1, `nfse_*` ignorados. 36. `csc` → 501.
@@ -316,26 +314,26 @@ Gravados do legado com a Focus simulada (nenhum dado de cliente real; CNPJ `1122
 
 **Regressão:** os testes das FIS-01 a FIS-09 e as 50 gravações do backup continuam verdes. O `openapi.json` **não muda** (as rotas antigas não entram nele).
 
-## 11. Perguntas ao usuário (resolver antes de ativar)
+## 11. Perguntas ao usuário
 
-| # | Pergunta | Recomendação |
-|---|----------|--------------|
-| Q-6 | Aceita a **ADR-003** reescrita, **inclusive a exceção de escrita na ficha** (`public.empresas_fiscal_config`, só as colunas da §5.3, num arquivo, até a FIS-12)? | Sim: sem ela `certificado` e `ativacao` não conseguem avisar o painel nem o legado do certificado novo |
-| Q-7 | A **janela de transição** (rota de `ref` desconhecida repassada ao legado): quantos dias? E o legado e o token da Focus ficam no ar até lá? | 30 dias. Sem a janela, notas antigas da Focus parecem "não emitidas" e podem ser emitidas de novo |
-| Q-8 | Antes da virada, quem roda o **censo** (`scripts/censo-fiscal.ts`) e avisa as lojas que usam NFC-e ou NFS-e? | Você, antes de marcar a data |
-| Q-9 | O ERP sabe lidar com um **501** `DOCUMENTO_NAO_SUPORTADO` nas rotas `nfce/*` e `nfse/*` (mostrar a mensagem e não tentar de novo)? Só o time do ERP sabe | Confirmar com o time do ERP; se preferirem outro status, muda a D-3 |
+| # | Pergunta | Situação |
+|---|----------|----------|
+| Q-6 | Aceita a **ADR-003**, **inclusive a exceção de escrita na ficha** (`public.empresas_fiscal_config`, só as colunas da §5.3, num arquivo, até a FIS-12)? | **Aberta** (o usuário pediu mais explicação em 2026-12-14). Recomendação: sim |
+| Q-7 | Janela de transição? | **Respondida (2026-12-14): transição imediata, sem janela e sem repasse ao legado** (aplicada: §6.5, D-11, ADR-003 decisão 5) |
+| Q-8 | Censo e aviso às lojas que usam NFC-e ou NFS-e | **Respondida: as lojas já foram avisadas** |
+| Q-9 | O ERP lida com o 501 `DOCUMENTO_NAO_SUPORTADO` nas rotas `nfce/*` e `nfse/*`? | **Respondida: sim** |
 
-(Respondidas hoje pelo usuário, já aplicadas: dispensa da fase 2; URL assinada; `serie`/`numero`; domínio da requisição; homologação agora e produção na FIS-11; FIS-10 antes da virada; `nfce/nfse` com erro claro e `config` na plataforma nova; todas as lojas de uma vez.)
+(Respondidas antes: dispensa da fase 2; URL assinada; `serie`/`numero`; domínio da requisição; homologação agora e produção na FIS-11; FIS-10 antes da virada; `nfce/nfse` com erro claro e `config` na plataforma nova; todas as lojas de uma vez.)
 
 ## 12. Critérios de aceite
 
-- [ ] ADR-003 **aceita** e Q-6 a Q-9 respondidas antes de ativar
+- [ ] ADR-003 **aceita** e Q-6 respondida antes de ativar
 - [ ] Gravações do legado feitas **antes** de qualquer código e conferidas pelo próprio legado; §4.2 a §4.4 revisados por nota de revisão onde a gravação divergir
 - [ ] As 5 rotas de NF-e e `config`, `certificado`, `ativacao` respondem **igual às gravações** (status, campos e códigos), com os 16 campos do `ResultadoNota` sempre presentes
 - [ ] `nfce/*`, `nfse/*` e `csc` respondem 501 `DOCUMENTO_NAO_SUPORTADO`; `franquia` e `nfe/consumo` ficam marcadas como pendentes da FIS-10
 - [ ] Emissão, consulta, cancelamento, inutilização e carta funcionam pela NotaBig falsa, com o CNPJ e o ambiente da ficha e o número alocado pela plataforma
 - [ ] Idempotência (`X-Idempotency-Key`) e duplicidade (`X-Confirmar-Duplicidade`) iguais às do legado, inclusive o hash
-- [ ] `ref` desconhecida só é repassada ao legado com `FISCAL_LEGADO_URL` preenchida, e nunca a que existe em `fiscal.nota`
+- [ ] `ref` desconhecida responde 404 `NOTA_NAO_ENCONTRADA_NA_EMISSORA` e **nada** é repassado ao legado
 - [ ] Nenhum código de erro do sistema novo chega ao ERP sem tradução
 - [ ] Nenhum segredo (token da NotaBig, `Authorization`, senha e `.pfx`, `csc_token`, segredo da URL) em resposta ou log; a URL assinada não contém o token
 - [ ] No `public` só a exceção da §5.3 grava; só homologação (ficha em ambiente não liberado é avisada na `config` e recusada na emissão)
