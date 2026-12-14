@@ -4,6 +4,8 @@
 - **Módulos afetados:** `fiscal`; `plataforma` (um decorator de apoio, spec FIS-09 parte A); `backup` (refatoração sem mudar comportamento)
 - **Muda parcialmente:** [ADR-001 do fiscal](./ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), decisão 2.1 ("só rotas `/v2/fiscal/*` com `@RotaDoAdmin()`")
 
+> **Nota (2026-12-14):** a decisão 2.2 (a ponte `legado-erp` e "emitir para as lojas pela NotaBig" esperam a ordem das fases) foi **alterada** pela [ADR-003](./ADR-003-PONTE-LEGADO-ERP-DO-FISCAL-NFE-PELA-NOTABIG.md): a ponte pode ser **construída** agora, em homologação; a **virada** no nginx espera a FIS-10, a FIS-11, a FIS-12, o Portão A e os contratos verdes (a fase 2 está dispensada).
+
 ## 1. Contexto
 
 A ADR-001 liberou **construir** o fiscal antes das fases 1 e 2, mas só com rotas de **admin** (`@RotaDoAdmin()`), e deixou "o ERP chamando o sistema novo" esperando a ordem das fases (decisão 2.2). O motivo era proteger o que o ERP já usa: nenhuma rota de loja mudava, nenhuma loja emitia pelo sistema novo.

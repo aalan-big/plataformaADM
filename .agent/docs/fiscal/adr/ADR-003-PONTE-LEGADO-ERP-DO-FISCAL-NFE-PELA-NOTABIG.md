@@ -1,6 +1,6 @@
 # ADR-003 — Todo o `/erp/fiscal/*` passa para a plataforma nova: só NF-e, pela NotaBig, sem a Focus
 
-- **Status:** **Proposta** (2026-12-14, reescrita no mesmo dia depois da decisão do usuário), aguardando aceite
+- **Status:** **Aceita em 2026-12-14** (texto aprovado pelo usuário, inclusive a exceção de escrita na ficha da decisão 4; a decisão 5 é a transição imediata, sem janela)
 - **Módulos afetados:** `fiscal`; `legado-erp` (adaptador novo `legado-erp/fiscal/`); `plataforma` (uma variável de ambiente)
 - **Muda parcialmente:** [ADR-001 do fiscal](./ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), decisão 2.2 (a "ponte `legado-erp`" e o "emitir para as lojas pela NotaBig" esperavam a ordem das fases), e a [ADR-002](./ADR-002-ROTAS-V2-DO-ERP-ANTES-DA-ORDEM.md), decisão 2.2
 

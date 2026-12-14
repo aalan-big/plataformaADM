@@ -2,7 +2,7 @@
 
 | Campo        | Valor |
 |--------------|-------|
-| Status       | Backlog (2026-12-14, reescrita no mesmo dia pela decisão do usuário; **depende de aceitar a [ADR-003](../../docs/fiscal/adr/ADR-003-PONTE-LEGADO-ERP-DO-FISCAL-NFE-PELA-NOTABIG.md)** e da pergunta Q-6 da §11) |
+| Status       | Backlog (2026-12-14; reescrita no mesmo dia pela decisão do usuário; [ADR-003](../../docs/fiscal/adr/ADR-003-PONTE-LEGADO-ERP-DO-FISCAL-NFE-PELA-NOTABIG.md) **aceita em 2026-12-14**; pronta para ativar) |
 | Lugar        | Sistema novo (`apps/api/src/modulos/legado-erp/fiscal/` + `apps/api/src/modulos/fiscal/`), com migração no schema `fiscal`. **Nada** no legado |
 | Fase         | 3 · Fiscal, ponte (ADR-003, que muda a decisão 2.2 da [ADR-001](../../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md)) |
 | Dependências | FIS-01 a FIS-07 e FIS-09 (concluídas); testes de contrato (PLAT-07); backup BKP-05 (o adaptador que serve de modelo). Teste real: janela da NotaBig até 2026-12-19 |
@@ -318,7 +318,7 @@ Gravados do legado com a Focus simulada (nenhum dado de cliente real; CNPJ `1122
 
 | # | Pergunta | Situação |
 |---|----------|----------|
-| Q-6 | Aceita a **ADR-003**, **inclusive a exceção de escrita na ficha** (`public.empresas_fiscal_config`, só as colunas da §5.3, num arquivo, até a FIS-12)? | **Aberta** (o usuário pediu mais explicação em 2026-12-14). Recomendação: sim |
+| Q-6 | Aceita a **ADR-003**, **inclusive a exceção de escrita na ficha** (`public.empresas_fiscal_config`, só as colunas da §5.3, num arquivo, até a FIS-12)? | **Respondida (2026-12-14): aceita** |
 | Q-7 | Janela de transição? | **Respondida (2026-12-14): transição imediata, sem janela e sem repasse ao legado** (aplicada: §6.5, D-11, ADR-003 decisão 5) |
 | Q-8 | Censo e aviso às lojas que usam NFC-e ou NFS-e | **Respondida: as lojas já foram avisadas** |
 | Q-9 | O ERP lida com o 501 `DOCUMENTO_NAO_SUPORTADO` nas rotas `nfce/*` e `nfse/*`? | **Respondida: sim** |
@@ -327,7 +327,7 @@ Gravados do legado com a Focus simulada (nenhum dado de cliente real; CNPJ `1122
 
 ## 12. Critérios de aceite
 
-- [ ] ADR-003 **aceita** e Q-6 respondida antes de ativar
+- [x] ADR-003 **aceita** (2026-12-14) e Q-6 a Q-9 respondidas
 - [ ] Gravações do legado feitas **antes** de qualquer código e conferidas pelo próprio legado; §4.2 a §4.4 revisados por nota de revisão onde a gravação divergir
 - [ ] As 5 rotas de NF-e e `config`, `certificado`, `ativacao` respondem **igual às gravações** (status, campos e códigos), com os 16 campos do `ResultadoNota` sempre presentes
 - [ ] `nfce/*`, `nfse/*` e `csc` respondem 501 `DOCUMENTO_NAO_SUPORTADO`; `franquia` e `nfe/consumo` ficam marcadas como pendentes da FIS-10
