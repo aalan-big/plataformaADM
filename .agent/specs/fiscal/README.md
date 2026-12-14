@@ -18,6 +18,8 @@ Primeira entrega fiscal no sistema novo, pela **NotaBig**: certificado A1, confe
 
 > **Revisão 7 (2026-12-14) — FIS-09 implementada:** padrão único das rotas do ERP (`@LicencaDoErp()`, `docs/erp-v2-padrao.md`, teste de conformidade em `apps/api/testes/`, fora do `src/` por causa da regra `plataforma-nao-conhece-modulos`) e as 12 rotas `/v2/erp/fiscal/*`. Decisões e desvios na Revisão 3 da própria spec. A FIS-13 (ponte `legado-erp`) continua planejada.
 
+> **Revisão 8 (2026-12-14) — ponte `legado-erp` da NF-e escrita (FIS-13, Backlog):** pedido do usuário: emitir pela NotaBig recebendo e devolvendo tudo no padrão antigo, mantendo NFC-e e NFS-e no legado. Escritas a [FIS-13](./SPEC-13-PONTE-LEGADO-ERP-NFE-NOTABIG.md) e a [ADR-003 do fiscal](../../docs/fiscal/adr/ADR-003-PONTE-LEGADO-ERP-DO-FISCAL-NFE-PELA-NOTABIG.md) (**Proposta**), porque a decisão 2.2 da ADR-001 deixava a ponte esperando a ordem das fases. Nada foi ativado nem implementado. O contrato antigo (pedido, `ResultadoNota`, idempotência e duplicidade) foi lido em `apps/server/src/features/fiscal`; o ERP em si (Python) não está neste repositório.
+
 ## 1. Mapa das specs
 
 | Spec | Arquivo | Lugar | Situação | O que entrega |
@@ -30,13 +32,13 @@ Primeira entrega fiscal no sistema novo, pela **NotaBig**: certificado A1, confe
 | FIS-06 | [`SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md`](./completed/SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) | Sistema novo (sem migração) | Concluída (2026-12-13) | XML e DANFE da nota (parte A, independente) e arquivos dos eventos (parte B); proxy autenticado com buffer limitado |
 | FIS-07 | [`SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md`](./completed/SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md) | Sistema novo (+ migração, + 2 variáveis de ambiente) | Concluída (2026-12-14) | (a) contador atômico e `numero` opcional (U2: a plataforma aloca); (b) inutilização; (c) tarefa que reconcilia notas `ENVIANDO`/`PROCESSANDO` |
 | FIS-09 | [`SPEC-09-INTERFACE-ERP-FISCAL.md`](./completed/SPEC-09-INTERFACE-ERP-FISCAL.md) | Sistema novo (+ `plataforma/seguranca`, + backup sem mudar resposta) | Concluída (2026-12-14); verificação real em homologação pendente (usuário) | Padrão único das rotas do ERP (`@LicencaDoErp()`, `docs/erp-v2-padrao.md`, teste de conformidade) e 12 rotas `/v2/erp/fiscal/*` (NF-e, NotaBig, homologação) com CNPJ e direitos vindos da licença |
+| FIS-13 | [`SPEC-13-PONTE-LEGADO-ERP-NFE-NOTABIG.md`](./SPEC-13-PONTE-LEGADO-ERP-NFE-NOTABIG.md) | Sistema novo (`legado-erp/fiscal` + `fiscal`, com migração) | Backlog (2026-12-14; depende de aceitar a [ADR-003](../../docs/fiscal/adr/ADR-003-PONTE-LEGADO-ERP-DO-FISCAL-NFE-PELA-NOTABIG.md) e responder Q-1 a Q-5) | Ponte `legado-erp` só de **NF-e**: as 5 rotas antigas `/erp/fiscal/nfe/*` emitindo pela NotaBig no formato que o ERP lê, com provedor por loja (`FOCUS` repassa ao legado), idempotência, duplicidade e URL de arquivo assinada. NFC-e e NFS-e ficam no legado |
 
 ### 1.1. Planejadas, ainda não escritas
 
 | Spec | Tema | O que deve cobrir (resumo, sem decisão tomada) |
 |------|------|------------------------------------------------|
 | FIS-08 | NFC-e (modelo 65) | Abrir o modelo 65 na conferência e na emissão; `qrcode` e `url_consulta`; regras de `presenca_comprador` e `tipo_integracao`; DANFCE pela rota da FIS-06 |
-| FIS-13 | Ponte `legado-erp` (`/erp/fiscal/*`; antes chamada FIS-09) | Adaptador `legado-erp` com testes de contrato, tradução da `Nota` para o `ResultadoNota`, licença, idempotência por `X-Idempotency-Key`, duplicidade por hash, entrega dos arquivos ao ERP |
 | FIS-10 | Franquia, cota e excedente | `consumo_fiscal`, `emissao_log`, `fatura_excedente_fiscal`, `aviso_fiscal` no sistema novo; o limite conhecido Prisma × `UnidadeDeTrabalho` |
 | FIS-11 | Produção e operação | `ambiente: 1` (U3, N4), rotação do token de 90 dias (N2), lembrete de buracos a inutilizar, alertas |
 | FIS-12 | Virada da Focus | ADR de troca de provedor (V2), semente da numeração a partir da Focus, virada das rotas no nginx e remoção do legado fiscal |

@@ -32,6 +32,7 @@ O Plano de Refatoração (§7) pede um lugar onde ficam as decisões do projeto.
 |-----|---------|--------|
 | [ADR-001](../../.agent/docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md) | O código é construído antes das fases 1 e 2 prontas (só `/v2` de admin, em homologação); ligar o ERP espera a ordem | Aceita (2026-12-12) |
 | [ADR-002](../../.agent/docs/fiscal/adr/ADR-002-ROTAS-V2-DO-ERP-ANTES-DA-ORDEM.md) | O fiscal ganha rotas `/v2/erp/fiscal/*` (interface do ERP, só NF-e, NotaBig, homologação), sem virada e sem o ERP chamar | Aceita (2026-12-14) |
+| [ADR-003](../../.agent/docs/fiscal/adr/ADR-003-PONTE-LEGADO-ERP-DO-FISCAL-NFE-PELA-NOTABIG.md) | Ponte `legado-erp` da NF-e: as rotas antigas emitem pela NotaBig, provedor por loja (`FOCUS` repassa ao legado), só homologação; NFC-e e NFS-e ficam no legado | **Proposta** (2026-12-14) |
 
 ### Outros módulos
 
