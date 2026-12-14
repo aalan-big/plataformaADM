@@ -1,0 +1,3 @@
+// Miniprojeto do teste de fronteiras: os imports daqui são errados DE PROPÓSITO.
+// "exclude": [] anula a exclusão herdada do tsconfig principal (que tira esta pasta do typecheck).
+{ "extends": "../../tsconfig.json", "include": ["src"], "exclude": [] }

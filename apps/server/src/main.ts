@@ -21,6 +21,8 @@ import { NestFactory } from '@nestjs/core'
 import { AppModule } from './app.module'
 import { HttpExceptionFilter } from './core/filters/http-exception.filter'
 import { validarSegredosProducao } from './core/config/secrets'
+import { registroDeChamadas } from './core/middleware/registro-de-chamadas'
+import { versaoMinima } from './core/middleware/versao-minima'
 
 async function bootstrap() {
   // Em produção, derruba o boot se faltar algum segredo obrigatório (JWT/Stripe)
@@ -30,6 +32,14 @@ async function bootstrap() {
 
   // Headers de segurança (clickjacking, MIME sniffing, etc.)
   app.use(helmet())
+
+  // Uma linha JSON por chamada (rota, status, tempo, versão do ERP) — PLAT-08 do
+  // Plano de Refatoração. Só observa: nenhuma resposta muda.
+  app.use(registroDeChamadas)
+
+  // "Atualize para continuar" (426 ERP_DESATUALIZADO) só nas rotas que o ERP chama — PLAT-09.
+  // Desligado enquanto ERP_VERSAO_MINIMA não estiver definida; o ERP antigo (sem o cabeçalho) passa sempre.
+  app.use(['/erp', '/licenca'], versaoMinima)
 
   // CORS: em produção só as origens listadas em CORS_ORIGINS (separadas por vírgula)
   // podem chamar a API pelo navegador. Requisições server-to-server (proxy do Next,

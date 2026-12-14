@@ -1,0 +1,35 @@
+{
+  "cenario": "fragmento com full confirmado",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/backup/url-upload",
+    "corpo": {
+      "hwid": "HWID-SERVIDOR-1",
+      "tipo": "fragmento",
+      "ciclo": "<ciclo-corrente>",
+      "tamanhoBytes": 5000,
+      "codigoConteudo": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "origem": "AUTOMATICO"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 201,
+    "corpo": {
+      "acao": "ENVIAR",
+      "uploadId": "<uuid>",
+      "url": "<url-assinada>",
+      "chave": "clientes/<uuid>/<uuid>/ciclos/<ciclo-corrente>/frag-001.zip",
+      "ciclo": "<ciclo-corrente>",
+      "sequencia": 1,
+      "metodo": "PUT",
+      "headers": {
+        "Content-Type": "application/zip",
+        "Content-Length": "5000"
+      },
+      "expiraEm": "<data-iso>"
+    }
+  }
+}

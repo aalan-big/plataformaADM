@@ -1,0 +1,103 @@
+{
+  "cenario": "servidor com full, dois fragmentos e uma falha no histórico",
+  "requisicao": {
+    "metodo": "GET",
+    "caminho": "/erp/backup/status",
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 200,
+    "corpo": {
+      "planoPermiteBackup": true,
+      "motivoBloqueio": null,
+      "codigoBloqueio": null,
+      "limiteDiario": 4,
+      "enviadosHoje": 3,
+      "tamanhoMaximoBytes": 5368709120,
+      "cicloCorrente": "<ciclo-corrente>",
+      "fullDoCicloConfirmado": true,
+      "envioEmAndamento": null,
+      "corrente": [
+        {
+          "tipo": "FULL",
+          "sequencia": 0,
+          "tamanhoBytes": 20000,
+          "geradoEm": "<data-iso>",
+          "hwid": "HWID-SERVIDOR-1",
+          "chave": "clientes/<uuid>/<uuid>/ciclos/<ciclo-corrente>/full.zip",
+          "codigoConteudo": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        },
+        {
+          "tipo": "FRAGMENTO",
+          "sequencia": 1,
+          "tamanhoBytes": 20000,
+          "geradoEm": "<data-iso>",
+          "hwid": "HWID-SERVIDOR-1",
+          "chave": "clientes/<uuid>/<uuid>/ciclos/<ciclo-corrente>/frag-001.zip",
+          "codigoConteudo": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        },
+        {
+          "tipo": "FRAGMENTO",
+          "sequencia": 2,
+          "tamanhoBytes": 20000,
+          "geradoEm": "<data-iso>",
+          "hwid": "HWID-SERVIDOR-1",
+          "chave": "clientes/<uuid>/<uuid>/ciclos/<ciclo-corrente>/frag-002.zip",
+          "codigoConteudo": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+        }
+      ],
+      "historicoEventos": [
+        {
+          "tipo": "FRAGMENTO",
+          "ciclo": "<ciclo-corrente>",
+          "sequencia": 3,
+          "status": "FALHOU",
+          "origem": "AUTOMATICO",
+          "tamanhoBytes": 20000,
+          "hwid": "HWID-SERVIDOR-1",
+          "emitidoEm": "<data-iso>",
+          "confirmadoEm": null,
+          "erro": "sem internet"
+        },
+        {
+          "tipo": "FRAGMENTO",
+          "ciclo": "<ciclo-corrente>",
+          "sequencia": 2,
+          "status": "CONFIRMADO",
+          "origem": "AUTOMATICO",
+          "tamanhoBytes": 20000,
+          "hwid": "HWID-SERVIDOR-1",
+          "emitidoEm": "<data-iso>",
+          "confirmadoEm": "<data-iso>",
+          "erro": null
+        },
+        {
+          "tipo": "FRAGMENTO",
+          "ciclo": "<ciclo-corrente>",
+          "sequencia": 1,
+          "status": "CONFIRMADO",
+          "origem": "AUTOMATICO",
+          "tamanhoBytes": 20000,
+          "hwid": "HWID-SERVIDOR-1",
+          "emitidoEm": "<data-iso>",
+          "confirmadoEm": "<data-iso>",
+          "erro": null
+        },
+        {
+          "tipo": "FULL",
+          "ciclo": "<ciclo-corrente>",
+          "sequencia": 0,
+          "status": "CONFIRMADO",
+          "origem": "AUTOMATICO",
+          "tamanhoBytes": 20000,
+          "hwid": "HWID-SERVIDOR-1",
+          "emitidoEm": "<data-iso>",
+          "confirmadoEm": "<data-iso>",
+          "erro": null
+        }
+      ]
+    }
+  }
+}

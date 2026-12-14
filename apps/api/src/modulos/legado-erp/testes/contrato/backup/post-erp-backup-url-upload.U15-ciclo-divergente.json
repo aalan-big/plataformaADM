@@ -1,0 +1,27 @@
+{
+  "cenario": "ciclo diferente do corrente",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/backup/url-upload",
+    "corpo": {
+      "hwid": "HWID-SERVIDOR-1",
+      "tipo": "full",
+      "ciclo": "2020-01-06",
+      "tamanhoBytes": 30000,
+      "codigoConteudo": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "origem": "AUTOMATICO"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 409,
+    "corpo": {
+      "statusCode": 409,
+      "path": "/erp/backup/url-upload",
+      "message": "O ciclo corrente é <ciclo-corrente>, não 2020-01-06. Releia o /status antes de enviar.",
+      "codigo": "BACKUP_CICLO_DIVERGENTE"
+    }
+  }
+}

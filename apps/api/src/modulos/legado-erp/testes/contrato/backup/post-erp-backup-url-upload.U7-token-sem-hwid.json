@@ -1,0 +1,27 @@
+{
+  "cenario": "token sem hwid",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/backup/url-upload",
+    "corpo": {
+      "hwid": "HWID-SERVIDOR-1",
+      "tipo": "full",
+      "ciclo": "<ciclo-corrente>",
+      "tamanhoBytes": 30000,
+      "codigoConteudo": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "origem": "AUTOMATICO"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 403,
+    "corpo": {
+      "statusCode": 403,
+      "path": "/erp/backup/url-upload",
+      "message": "O token não tem a identificação da máquina.",
+      "codigo": "BACKUP_HWID_AUSENTE"
+    }
+  }
+}

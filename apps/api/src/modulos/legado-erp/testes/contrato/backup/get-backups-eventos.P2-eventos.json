@@ -1,0 +1,45 @@
+{
+  "cenario": "histórico de uma licença (um full confirmado e uma falha)",
+  "requisicao": {
+    "metodo": "GET",
+    "caminho": "/backups/00000001-0000-4000-8000-000000000005/eventos",
+    "cabecalhos": {
+      "authorization": "<token-admin>"
+    }
+  },
+  "resposta": {
+    "status": 200,
+    "corpo": {
+      "licencaId": "<uuid>",
+      "prefixo": "clientes/<uuid>/<uuid>/",
+      "eventos": [
+        {
+          "id": "<uuid>",
+          "tipo": "FRAGMENTO",
+          "ciclo": "<ciclo-corrente>",
+          "sequencia": 1,
+          "status": "FALHOU",
+          "origem": "AUTOMATICO",
+          "tamanhoBytes": 20000,
+          "hwid": "HWID-SERVIDOR-1",
+          "emitidoEm": "<data-iso>",
+          "confirmadoEm": null,
+          "erro": "Falha reportada pelo ERP."
+        },
+        {
+          "id": "<uuid>",
+          "tipo": "FULL",
+          "ciclo": "<ciclo-corrente>",
+          "sequencia": 0,
+          "status": "CONFIRMADO",
+          "origem": "AUTOMATICO",
+          "tamanhoBytes": 20000,
+          "hwid": "HWID-SERVIDOR-1",
+          "emitidoEm": "<data-iso>",
+          "confirmadoEm": "<data-iso>",
+          "erro": null
+        }
+      ]
+    }
+  }
+}

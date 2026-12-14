@@ -1,0 +1,27 @@
+{
+  "cenario": "bucket sem credenciais",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/backup/url-upload",
+    "corpo": {
+      "hwid": "HWID-SERVIDOR-1",
+      "tipo": "full",
+      "ciclo": "<ciclo-corrente>",
+      "tamanhoBytes": 30000,
+      "codigoConteudo": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "origem": "AUTOMATICO"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 503,
+    "corpo": {
+      "statusCode": 503,
+      "path": "/erp/backup/url-upload",
+      "message": "Backup em nuvem não está configurado neste servidor.",
+      "codigo": "BACKUP_NAO_CONFIGURADO"
+    }
+  }
+}

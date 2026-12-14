@@ -1,0 +1,27 @@
+{
+  "cenario": "codigoConteudo igual ao do último confirmado",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/backup/url-upload",
+    "corpo": {
+      "hwid": "HWID-SERVIDOR-1",
+      "tipo": "fragmento",
+      "ciclo": "<ciclo-corrente>",
+      "tamanhoBytes": 5000,
+      "codigoConteudo": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "origem": "AUTOMATICO"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 201,
+    "corpo": {
+      "acao": "PULAR",
+      "motivo": "Nada mudou desde o último envio confirmado.",
+      "chave": "clientes/<uuid>/<uuid>/ciclos/<ciclo-corrente>/full.zip",
+      "ultimoEm": "<data-iso>"
+    }
+  }
+}

@@ -24,11 +24,32 @@ export async function hwidEstaRevogado(licencaId: string, hwid: string) {
 }
 
 /**
+ * Licença antiga, sem servidor registrado (LIC-05, D-33): grava `hwid` como
+ * servidor SÓ se o campo ainda estiver vazio, e devolve quem ficou gravado.
+ *
+ * O `updateMany` com a condição `hwidServidor: null` é feito pelo banco num
+ * passo só: se duas chamadas chegarem juntas, só a primeira grava, e a segunda
+ * recebe de volta o hwid da primeira (e é tratada pela regra normal).
+ */
+export async function assumirServidorSeVazio(licencaId: string, hwid: string): Promise<string | null> {
+  await prisma.licenca.updateMany({
+    // Vazio é nulo ou texto vazio: os dois contam como "sem servidor".
+    where: { id: licencaId, OR: [{ hwidServidor: null }, { hwidServidor: '' }] },
+    data:  { hwidServidor: hwid },
+  })
+  const licenca = await prisma.licenca.findUnique({
+    where:  { id: licencaId },
+    select: { hwidServidor: true },
+  })
+  return licenca?.hwidServidor ?? null
+}
+
+/**
  * Grava `hwidNovo` como servidor da licença, num passo só.
  *
  * Com `hwidAntigo` (troca de servidor): ele vai para a lista de revogados e a
- * sessão dele é apagada, liberando a vaga. Só o servidor antigo — os caixas são
- * os mesmos computadores e continuam na loja nova. `hwidNovo` sai da lista, se
+ * sessão dele é apagada, liberando a vaga. Desde a LIC-09, as sessões dos caixas
+ * também saem (todas menos a do servidor novo). `hwidNovo` sai da lista, se
  * estava nela: o dono decidiu voltar para aquele computador.
  */
 export async function assumirServidorDaLicenca(licencaId: string, hwidNovo: string, hwidAntigo: string | null) {
@@ -44,7 +65,12 @@ export async function assumirServidorDaLicenca(licencaId: string, hwidNovo: stri
         update: { revogadoEm: new Date() },
         create: { licencaId, hwid: hwidAntigo },
       }),
-      prisma.licencaSessao.deleteMany({ where: { licencaId, hwid: hwidAntigo } }),
+      // LIC-09 (F17): a API não sabe quais caixas eram de qual servidor (a
+      // sessão guarda só o HWID). Na troca, TODAS as sessões da licença saem,
+      // menos a do servidor novo; os caixas da loja nova entram de novo pelo
+      // login deles. Antes saía só a do servidor antigo, e os caixas da loja
+      // antiga continuavam ocupando vaga.
+      prisma.licencaSessao.deleteMany({ where: { licencaId, hwid: { not: hwidNovo } } }),
     )
   }
 

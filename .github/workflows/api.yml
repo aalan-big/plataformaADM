@@ -1,0 +1,63 @@
+# ============================================================================
+# CI do sistema novo (apps/api) — PLAT-06; acordo da plataforma D-22.
+# Roda a cada push e pull request que mexa no sistema novo ou no que ele usa.
+# Nada vai para a VPS com este CI vermelho (plano §8).
+# ============================================================================
+name: api
+
+on:
+  push:
+    paths: ['apps/api/**', 'packages/**', 'prisma/**', '.github/workflows/api.yml', 'package-lock.json', 'package.json']
+  pull_request:
+    paths: ['apps/api/**', 'packages/**', 'prisma/**', '.github/workflows/api.yml', 'package-lock.json', 'package.json']
+
+jobs:
+  api:
+    runs-on: ubuntu-24.04
+    services:
+      # PostgreSQL descartável, só para os testes de integração. Some quando o job termina.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: teste
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-retries 10
+    env:
+      # "localhost" é um dos hosts que o banco descartável aceita (PLAT-02).
+      TESTE_DATABASE_URL: postgresql://postgres:teste@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+          cache: npm
+
+      # Instala exatamente o package-lock (achado S7). O npm 10 que vem com o Node faz "npm ci" sem problema.
+      - run: npm ci
+
+      # O legado e os testes de contrato usam o Prisma Client (o postinstall já gera; aqui garante).
+      - run: npx prisma generate
+
+      - name: Tipos (strict)
+        run: npm run typecheck --workspace=apps/api
+
+      - name: Regras de fronteira
+        run: npm run fronteiras --workspace=apps/api
+
+      - name: OpenAPI em dia
+        run: npm run openapi:conferir --workspace=apps/api
+
+      - name: Testes (unidade + integração)
+        run: npm test --workspace=apps/api
+
+      - name: Build
+        run: npm run build --workspace=apps/api
+
+      # Vulnerabilidade alta ou crítica nas dependências de produção QUEBRA o CI (PLAT-12; achado S7).
+      # Era só aviso até a PLAT-12 atualizar o Nest, o Zod e o que eles trazem nos dois lados.
+      - name: npm audit
+        run: npm audit --workspace=apps/api --omit=dev --audit-level=high

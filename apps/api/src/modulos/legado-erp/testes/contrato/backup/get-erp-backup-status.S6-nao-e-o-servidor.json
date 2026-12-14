@@ -1,0 +1,19 @@
+{
+  "cenario": "o caixa pede o status: 403",
+  "requisicao": {
+    "metodo": "GET",
+    "caminho": "/erp/backup/status",
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 403,
+    "corpo": {
+      "statusCode": 403,
+      "path": "/erp/backup/status",
+      "message": "Esta máquina não é mais o servidor desta licença. O backup só é aceito do servidor atual.",
+      "codigo": "BACKUP_MAQUINA_REVOGADA"
+    }
+  }
+}

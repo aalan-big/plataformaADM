@@ -1,0 +1,27 @@
+{
+  "cenario": "já são 4 envios hoje",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/backup/url-upload",
+    "corpo": {
+      "hwid": "HWID-SERVIDOR-1",
+      "tipo": "fragmento",
+      "ciclo": "<ciclo-corrente>",
+      "tamanhoBytes": 5000,
+      "codigoConteudo": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "origem": "AUTOMATICO"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 429,
+    "corpo": {
+      "statusCode": 429,
+      "path": "/erp/backup/url-upload",
+      "message": "Limite de 4 envios por dia já atingido nesta licença. Tente amanhã.",
+      "codigo": "BACKUP_LIMITE_DIARIO"
+    }
+  }
+}

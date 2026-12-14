@@ -1,0 +1,27 @@
+{
+  "cenario": "outra máquina emitiu um envio há 5 minutos",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/backup/url-upload",
+    "corpo": {
+      "hwid": "HWID-SERVIDOR-1",
+      "tipo": "full",
+      "ciclo": "<ciclo-corrente>",
+      "tamanhoBytes": 30000,
+      "codigoConteudo": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "origem": "AUTOMATICO"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 201,
+    "corpo": {
+      "acao": "AGUARDANDO_OUTRO_TERMINAL",
+      "desde": "<data-iso>",
+      "hwid": "HWID-CAIXA-2",
+      "motivo": "Outro terminal já está enviando o backup de hoje."
+    }
+  }
+}

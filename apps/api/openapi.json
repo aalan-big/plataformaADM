@@ -1,0 +1,1432 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/v2/saude": {
+      "get": {
+        "operationId": "SaudeController_verificar",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaDaSaude"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Saude"
+        ]
+      }
+    },
+    "/v2/saude/versao": {
+      "get": {
+        "operationId": "SaudeVersaoController_verificarVersao",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaDaVersao"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "SaudeVersao"
+        ]
+      }
+    },
+    "/v2/erp/backups/status": {
+      "get": {
+        "operationId": "ErpBackupsController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusDoBackup"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "backup (ERP)"
+        ]
+      }
+    },
+    "/v2/erp/backups/envios": {
+      "post": {
+        "operationId": "ErpBackupsController_pedirEnvio",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoDeEnvioDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaDoEnvioSemCriar"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaDoEnvio"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "backup (ERP)"
+        ]
+      }
+    },
+    "/v2/erp/backups/envios/{uploadId}/confirmar": {
+      "post": {
+        "operationId": "ErpBackupsController_confirmar",
+        "parameters": [
+          {
+            "name": "uploadId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmacaoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaDaConfirmacao"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "backup (ERP)"
+        ]
+      }
+    },
+    "/v2/erp/backups/restauracoes": {
+      "post": {
+        "operationId": "ErpBackupsController_restaurar",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoDeRestauracaoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaDaRestauracao"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "backup (ERP)"
+        ]
+      }
+    },
+    "/v2/backups": {
+      "get": {
+        "operationId": "BackupsController_painel",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PainelDeBackups"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "backup (painel)"
+        ]
+      }
+    },
+    "/v2/backups/{licencaId}/eventos": {
+      "get": {
+        "operationId": "BackupsController_eventos",
+        "parameters": [
+          {
+            "name": "licencaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventosDoBackup"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "backup (painel)"
+        ]
+      }
+    },
+    "/v2/backups/{licencaId}/downloads": {
+      "post": {
+        "operationId": "BackupsController_baixar",
+        "parameters": [
+          {
+            "name": "licencaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoDeDownloadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadDoSuporte"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "backup (painel)"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "plataformaADM — API v2",
+    "description": "Contrato do sistema novo (apps/api). Sucesso em { data }; erro em { erro: { codigo, mensagem, detalhes } }.",
+    "version": "0.1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "schemas": {
+      "RespostaDaSaude": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ok"
+                ]
+              },
+              "banco": {
+                "type": "string",
+                "enum": [
+                  "ok"
+                ]
+              }
+            },
+            "required": [
+              "status",
+              "banco"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "RespostaDaVersao": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "versao": {
+                "type": "string"
+              },
+              "servidor": {
+                "type": "string",
+                "enum": [
+                  "api-nova"
+                ]
+              }
+            },
+            "required": [
+              "versao",
+              "servidor"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "StatusDoBackup": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "planoPermiteBackup": {
+                "type": "boolean"
+              },
+              "motivoBloqueio": {
+                "type": "string",
+                "nullable": true
+              },
+              "codigoBloqueio": {
+                "description": "TRIAL_BACKUP_USADO, LICENCA_<STATUS> ou LICENCA_VENCIDA",
+                "type": "string",
+                "nullable": true
+              },
+              "limiteDiario": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "enviadosHoje": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "tamanhoMaximoBytes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "cicloCorrente": {
+                "type": "string"
+              },
+              "fullDoCicloConfirmado": {
+                "type": "boolean"
+              },
+              "envioEmAndamento": {
+                "type": "object",
+                "properties": {
+                  "hwid": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "desde": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  }
+                },
+                "required": [
+                  "hwid",
+                  "desde"
+                ],
+                "nullable": true
+              },
+              "corrente": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "type": "string",
+                      "enum": [
+                        "FULL",
+                        "FRAGMENTO"
+                      ]
+                    },
+                    "sequencia": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "tamanhoBytes": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "geradoEm": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "hwid": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "chave": {
+                      "type": "string"
+                    },
+                    "codigoConteudo": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "sequencia",
+                    "tamanhoBytes",
+                    "geradoEm",
+                    "hwid",
+                    "chave",
+                    "codigoConteudo"
+                  ]
+                }
+              },
+              "historicoEventos": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "type": "string",
+                      "enum": [
+                        "FULL",
+                        "FRAGMENTO"
+                      ]
+                    },
+                    "ciclo": {
+                      "type": "string"
+                    },
+                    "sequencia": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "EMITIDO",
+                        "CONFIRMADO",
+                        "FALHOU",
+                        "REMOVIDO"
+                      ]
+                    },
+                    "origem": {
+                      "type": "string"
+                    },
+                    "tamanhoBytes": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "hwid": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "emitidoEm": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "confirmadoEm": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                      "nullable": true
+                    },
+                    "erro": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "ciclo",
+                    "sequencia",
+                    "status",
+                    "origem",
+                    "tamanhoBytes",
+                    "hwid",
+                    "emitidoEm",
+                    "confirmadoEm",
+                    "erro"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "planoPermiteBackup",
+              "motivoBloqueio",
+              "codigoBloqueio",
+              "limiteDiario",
+              "enviadosHoje",
+              "tamanhoMaximoBytes",
+              "cicloCorrente",
+              "fullDoCicloConfirmado",
+              "envioEmAndamento",
+              "corrente",
+              "historicoEventos"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PedidoDeEnvioDto": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "full",
+              "fragmento"
+            ]
+          },
+          "ciclo": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+          },
+          "tamanhoBytes": {
+            "type": "integer",
+            "minimum": 1024,
+            "maximum": 5368709120
+          },
+          "codigoConteudo": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "origem": {
+            "default": "AUTOMATICO",
+            "type": "string",
+            "enum": [
+              "AUTOMATICO",
+              "MANUAL"
+            ]
+          }
+        },
+        "required": [
+          "tipo",
+          "ciclo",
+          "tamanhoBytes",
+          "codigoConteudo"
+        ]
+      },
+      "RespostaDoEnvioSemCriar": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "acao": {
+                    "type": "string",
+                    "enum": [
+                      "ENVIAR"
+                    ]
+                  },
+                  "uploadId": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "chave": {
+                    "type": "string"
+                  },
+                  "ciclo": {
+                    "type": "string"
+                  },
+                  "sequencia": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "metodo": {
+                    "type": "string",
+                    "enum": [
+                      "PUT"
+                    ]
+                  },
+                  "headers": {
+                    "type": "object",
+                    "properties": {
+                      "Content-Type": {
+                        "type": "string"
+                      },
+                      "Content-Length": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "Content-Type",
+                      "Content-Length"
+                    ]
+                  },
+                  "expiraEm": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  }
+                },
+                "required": [
+                  "acao",
+                  "uploadId",
+                  "url",
+                  "chave",
+                  "ciclo",
+                  "sequencia",
+                  "metodo",
+                  "headers",
+                  "expiraEm"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "acao": {
+                    "type": "string",
+                    "enum": [
+                      "PULAR"
+                    ]
+                  },
+                  "motivo": {
+                    "type": "string"
+                  },
+                  "chave": {
+                    "type": "string"
+                  },
+                  "ultimoEm": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  }
+                },
+                "required": [
+                  "acao",
+                  "motivo",
+                  "chave",
+                  "ultimoEm"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "acao": {
+                    "type": "string",
+                    "enum": [
+                      "AGUARDANDO_OUTRO_TERMINAL"
+                    ]
+                  },
+                  "desde": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  "hwid": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "motivo": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "acao",
+                  "desde",
+                  "hwid",
+                  "motivo"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "RespostaDoEnvio": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "acao": {
+                    "type": "string",
+                    "enum": [
+                      "ENVIAR"
+                    ]
+                  },
+                  "uploadId": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "chave": {
+                    "type": "string"
+                  },
+                  "ciclo": {
+                    "type": "string"
+                  },
+                  "sequencia": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "metodo": {
+                    "type": "string",
+                    "enum": [
+                      "PUT"
+                    ]
+                  },
+                  "headers": {
+                    "type": "object",
+                    "properties": {
+                      "Content-Type": {
+                        "type": "string"
+                      },
+                      "Content-Length": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "Content-Type",
+                      "Content-Length"
+                    ]
+                  },
+                  "expiraEm": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  }
+                },
+                "required": [
+                  "acao",
+                  "uploadId",
+                  "url",
+                  "chave",
+                  "ciclo",
+                  "sequencia",
+                  "metodo",
+                  "headers",
+                  "expiraEm"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "acao": {
+                    "type": "string",
+                    "enum": [
+                      "PULAR"
+                    ]
+                  },
+                  "motivo": {
+                    "type": "string"
+                  },
+                  "chave": {
+                    "type": "string"
+                  },
+                  "ultimoEm": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  }
+                },
+                "required": [
+                  "acao",
+                  "motivo",
+                  "chave",
+                  "ultimoEm"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "acao": {
+                    "type": "string",
+                    "enum": [
+                      "AGUARDANDO_OUTRO_TERMINAL"
+                    ]
+                  },
+                  "desde": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  "hwid": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "motivo": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "acao",
+                  "desde",
+                  "hwid",
+                  "motivo"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ConfirmacaoDto": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "erro": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "RespostaDaConfirmacao": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "confirmado": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "uploadId": {
+                    "type": "string"
+                  },
+                  "tamanhoBytes": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "confirmadoEm": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  }
+                },
+                "required": [
+                  "confirmado",
+                  "uploadId",
+                  "tamanhoBytes",
+                  "confirmadoEm"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "confirmado": {
+                    "type": "boolean",
+                    "enum": [
+                      false
+                    ]
+                  },
+                  "motivo": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "confirmado",
+                  "motivo"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PedidoDeRestauracaoDto": {
+        "type": "object",
+        "properties": {
+          "ciclo": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+          }
+        }
+      },
+      "RespostaDaRestauracao": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "ciclo": {
+                "type": "string"
+              },
+              "arquivos": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "type": "string",
+                      "enum": [
+                        "FULL",
+                        "FRAGMENTO"
+                      ]
+                    },
+                    "sequencia": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "chave": {
+                      "type": "string"
+                    },
+                    "tamanhoBytes": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "geradoEm": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "sequencia",
+                    "url",
+                    "chave",
+                    "tamanhoBytes",
+                    "geradoEm"
+                  ]
+                }
+              },
+              "indisponiveis": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "description": "Sequências registradas que não estão mais na nuvem"
+              },
+              "cadeiaCompleta": {
+                "type": "boolean"
+              },
+              "restauraAte": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "nullable": true
+              },
+              "totalBytes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "expiraEm": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            },
+            "required": [
+              "ciclo",
+              "arquivos",
+              "indisponiveis",
+              "cadeiaCompleta",
+              "restauraAte",
+              "totalBytes",
+              "expiraEm"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PainelDeBackups": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "resumo": {
+                "type": "object",
+                "properties": {
+                  "elegiveis": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "emDia": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "atrasados": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "nunca": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "bytesTotal": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "horasAteAtrasado": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "elegiveis",
+                  "emDia",
+                  "atrasados",
+                  "nunca",
+                  "bytesTotal",
+                  "horasAteAtrasado"
+                ]
+              },
+              "itens": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "licencaId": {
+                      "type": "string"
+                    },
+                    "clienteId": {
+                      "type": "string"
+                    },
+                    "nomeCliente": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "plano": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "statusLicenca": {
+                      "type": "string"
+                    },
+                    "isTrial": {
+                      "type": "boolean"
+                    },
+                    "nomeDispositivo": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "elegivel": {
+                      "type": "boolean"
+                    },
+                    "situacao": {
+                      "type": "string",
+                      "enum": [
+                        "EM_DIA",
+                        "ATRASADO",
+                        "NUNCA",
+                        "NAO_ELEGIVEL"
+                      ]
+                    },
+                    "horasDesdeUltimo": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "nullable": true
+                    },
+                    "falhas7Dias": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "prefixo": {
+                      "type": "string"
+                    },
+                    "ciclo": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "full": {
+                      "type": "object",
+                      "properties": {
+                        "tamanhoBytes": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "geradoEm": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "hwid": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "chave": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "tamanhoBytes",
+                        "geradoEm",
+                        "hwid",
+                        "chave"
+                      ],
+                      "nullable": true
+                    },
+                    "corrente": {
+                      "type": "object",
+                      "properties": {
+                        "elos": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "bytes": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "ultimaSequencia": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "lista": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "sequencia": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "bytes": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "geradoEm": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              }
+                            },
+                            "required": [
+                              "sequencia",
+                              "bytes",
+                              "geradoEm"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "elos",
+                        "bytes",
+                        "ultimaSequencia",
+                        "lista"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "licencaId",
+                    "clienteId",
+                    "nomeCliente",
+                    "email",
+                    "plano",
+                    "statusLicenca",
+                    "isTrial",
+                    "nomeDispositivo",
+                    "elegivel",
+                    "situacao",
+                    "horasDesdeUltimo",
+                    "falhas7Dias",
+                    "prefixo",
+                    "ciclo",
+                    "full",
+                    "corrente"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "resumo",
+              "itens"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "EventosDoBackup": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "licencaId": {
+                "type": "string"
+              },
+              "prefixo": {
+                "type": "string"
+              },
+              "eventos": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tipo": {
+                      "type": "string",
+                      "enum": [
+                        "FULL",
+                        "FRAGMENTO"
+                      ]
+                    },
+                    "ciclo": {
+                      "type": "string"
+                    },
+                    "sequencia": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "EMITIDO",
+                        "CONFIRMADO",
+                        "FALHOU",
+                        "REMOVIDO"
+                      ]
+                    },
+                    "origem": {
+                      "type": "string"
+                    },
+                    "tamanhoBytes": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "hwid": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "emitidoEm": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "confirmadoEm": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                      "nullable": true
+                    },
+                    "erro": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tipo",
+                    "ciclo",
+                    "sequencia",
+                    "status",
+                    "origem",
+                    "tamanhoBytes",
+                    "hwid",
+                    "emitidoEm",
+                    "confirmadoEm",
+                    "erro",
+                    "id"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "licencaId",
+              "prefixo",
+              "eventos"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PedidoDeDownloadDto": {
+        "type": "object",
+        "properties": {
+          "ciclo": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+          },
+          "sequencia": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "DownloadDoSuporte": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "chave": {
+                "type": "string"
+              },
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "FULL",
+                  "FRAGMENTO"
+                ]
+              },
+              "ciclo": {
+                "type": "string"
+              },
+              "sequencia": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "tamanhoBytes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "geradoEm": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "expiraEm": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "nomeArquivo": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "url",
+              "chave",
+              "tipo",
+              "ciclo",
+              "sequencia",
+              "tamanhoBytes",
+              "geradoEm",
+              "expiraEm",
+              "nomeArquivo"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      }
+    }
+  }
+}

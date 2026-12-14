@@ -1,0 +1,23 @@
+{
+  "cenario": "sem token",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/backup/url-upload",
+    "corpo": {
+      "hwid": "HWID-SERVIDOR-1",
+      "tipo": "full",
+      "ciclo": "<ciclo-corrente>",
+      "tamanhoBytes": 30000,
+      "codigoConteudo": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "origem": "AUTOMATICO"
+    }
+  },
+  "resposta": {
+    "status": 401,
+    "corpo": {
+      "statusCode": 401,
+      "path": "/erp/backup/url-upload",
+      "message": "Token de licença não fornecido."
+    }
+  }
+}

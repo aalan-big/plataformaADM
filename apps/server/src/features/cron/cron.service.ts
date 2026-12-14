@@ -20,6 +20,7 @@ import {
   marcarLicencasVencidasBatch,
   findLicencasExpirandoOuVencidas,
   deletarSessoesInativas,
+  MINUTOS_SESSAO_VIVA,
   findBackupsDeLicencasMortas,
   findBackupsPendentesExpirados,
   findCiclosSuperados,
@@ -89,13 +90,32 @@ export class CronService {
   constructor(
     private readonly emailService:  EmailService,
     private readonly storage:       StorageService,
-  ) {}
+  ) {
+    // Uma linha a cada boot com o estado da chave, para o "pm2 logs" mostrar a
+    // situação sem depender da ausência de uma linha (backup SPEC-06).
+    this.logger.log(
+      this.tarefasDeBackupNoLegado
+        ? '[backup] tarefas de backup LIGADAS no legado (BACKUP_TAREFAS_NO_LEGADO ausente ou diferente de "false").'
+        : '[backup] tarefas de backup DESLIGADAS no legado (BACKUP_TAREFAS_NO_LEGADO=false): o sistema novo cuida delas.',
+    )
+  }
+
+  /// Desliga as rotinas de backup do legado na virada para o sistema novo (backup SPEC-07).
+  /// Só o texto "false" desliga: variável ausente, vazia ou com erro de digitação mantém LIGADO,
+  /// porque desligar sem querer deixaria o bucket sem limpeza nenhuma.
+  /// O aviso de retenção por e-mail NÃO é afetado: ele fica no legado até a fase 2.
+  /// É um "getter" (lido a cada uso) para valer o valor atual da variável de ambiente.
+  private get tarefasDeBackupNoLegado(): boolean {
+    return process.env.BACKUP_TAREFAS_NO_LEGADO !== 'false'
+  }
 
   @Cron('*/10 * * * *') // A cada 10 minutos
   async handleGarbageCollector() {
     this.logger.debug('Executando Garbage Collector de Sessões Inativas...')
     try {
-      const result = await deletarSessoesInativas(35) // 35 minutos
+      // Mesmo prazo da contagem das vagas (LIC-09, D-10). O cron só limpa as
+      // linhas: a sessão morta já tinha deixado de ocupar vaga na contagem.
+      const result = await deletarSessoesInativas(MINUTOS_SESSAO_VIVA)
       if (result.count > 0) {
         this.logger.log(`[GC] ${result.count} sessão(ões) órfã(s) liberada(s) por inatividade.`)
       }
@@ -106,7 +126,8 @@ export class CronService {
     // Junto do GC, e não só de madrugada: enquanto o upload fica pendurado ele
     // ocupa uma vaga da cota do cliente. Esperar até 01:00 para liberar deixaria
     // quem teve uma queda de internet travado o dia inteiro.
-    await this.fecharBackupsPendurados()
+    // Desligado na virada (BACKUP_TAREFAS_NO_LEGADO=false): o sistema novo faz isto.
+    if (this.tarefasDeBackupNoLegado) await this.fecharBackupsPendurados()
   }
 
   @Cron('0 1 * * *') // Executa todo dia às 01:00 AM
@@ -190,20 +211,27 @@ export class CronService {
     // 3. Avisar quem está prestes a perder o backup
     await this.avisarRetencaoDeBackup()
 
-    // 4. Retenção dos backups na nuvem
-    // A verificação vem ANTES de qualquer limpeza, de propósito: ela é a única
-    // rotina que olha o estado real da nuvem, e queremos o retrato de antes de
-    // apagar coisa nenhuma.
-    await this.verificarIntegridadeDeBackups()
+    // 4 e 5 só rodam aqui enquanto o backup não virou para o sistema novo.
+    // Rotação e retenção APAGAM arquivos do bucket: nunca podem rodar nos dois
+    // sistemas ao mesmo tempo (backup SPEC-06, acordo D-18).
+    if (this.tarefasDeBackupNoLegado) {
+      // 4. Retenção dos backups na nuvem
+      // A verificação vem ANTES de qualquer limpeza, de propósito: ela é a única
+      // rotina que olha o estado real da nuvem, e queremos o retrato de antes de
+      // apagar coisa nenhuma.
+      await this.verificarIntegridadeDeBackups()
 
-    // A rotação vem ANTES da retenção por licença morta: uma trabalha sobre
-    // ciclos superados de cliente ativo, a outra sobre o prefixo inteiro de quem
-    // não paga mais. Rodar a barata primeiro deixa menos objeto para a segunda.
-    await this.rotacionarCiclosDeBackup()
-    await this.aplicarRetencaoDeBackups()
+      // A rotação vem ANTES da retenção por licença morta: uma trabalha sobre
+      // ciclos superados de cliente ativo, a outra sobre o prefixo inteiro de quem
+      // não paga mais. Rodar a barata primeiro deixa menos objeto para a segunda.
+      await this.rotacionarCiclosDeBackup()
+      await this.aplicarRetencaoDeBackups()
 
-    // 5. Varrer arquivos sem dono no bucket
-    await this.removerBackupsOrfaos()
+      // 5. Varrer arquivos sem dono no bucket
+      await this.removerBackupsOrfaos()
+    } else {
+      this.logger.log('[backup] tarefas desligadas no legado (BACKUP_TAREFAS_NO_LEGADO=false): o sistema novo cuida delas.')
+    }
 
     this.logger.log('Rotinas diárias concluídas.')
   }

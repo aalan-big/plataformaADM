@@ -1,0 +1,39 @@
+{
+  "cenario": "tamanhoBytes: 10",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/backup/url-upload",
+    "corpo": {
+      "hwid": "HWID-SERVIDOR-1",
+      "tipo": "full",
+      "ciclo": "<ciclo-corrente>",
+      "tamanhoBytes": 10,
+      "codigoConteudo": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "origem": "AUTOMATICO"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 400,
+    "corpo": {
+      "statusCode": 400,
+      "path": "/erp/backup/url-upload",
+      "message": "Dados inválidos",
+      "codigo": "BACKUP_DADOS_INVALIDOS",
+      "detalhes": [
+        {
+          "origin": "number",
+          "code": "too_small",
+          "minimum": 1024,
+          "inclusive": true,
+          "path": [
+            "tamanhoBytes"
+          ],
+          "message": "Arquivo pequeno demais para ser um backup válido."
+        }
+      ]
+    }
+  }
+}

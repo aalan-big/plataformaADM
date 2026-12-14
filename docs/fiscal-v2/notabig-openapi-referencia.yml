@@ -1,0 +1,1949 @@
+# REFERÊNCIA — cópia do OpenAPI da NotaBig (11/12/2026) para as specs do módulo fiscal.
+# Dados do emitente de teste, host de teste e chave de exemplo foram TROCADOS por valores fictícios.
+# Não contém token nem chave de teste. A fonte oficial é o arquivo recebido da NotaBig.
+# NotaBig API v1 — Especificação OpenAPI 3.1.0 completa
+# Mescla oficial de notabig-api-v1-openapi.pdf (11/12/2026) com os cabeçalhos,
+# limites e dados atualizados de homologação de notabig-teste-andre.yml.
+#
+# Segurança: NÃO salve NOTABIG_CHAVE_TESTE nem NOTABIG_TOKEN em código ou git.
+# Use variáveis de ambiente ao importar/testar no Swagger UI, Postman, Insomnia ou Scalar.
+openapi: 3.1.0
+info:
+  title: NotaBig API v1
+  version: 1.0.0
+  summary: Emissor fiscal da StartBig — NF-e (modelo 55) e NFC-e (modelo 65) direto com a Sefaz.
+  description: |
+    Emissor fiscal da StartBig para NF-e (modelo 55) e NFC-e (modelo 65), comunicando-se diretamente com a Sefaz.
+    Fonte oficial: `docs/api/v1.md` do repositório NotaBig (11/12/2026), mesclada com os cabeçalhos e parâmetros atualizados do ambiente de homologação/testes (`notabig-teste-andre.yml`).
+
+    ### Como funciona (diferente da Focus)
+    - Não existe cadastro de empresa (`/empresas`) nem token por loja. Há um token da plataforma com permissões por rota, e os dados do emitente são enviados em cada nota.
+    - O certificado A1 é enviado uma vez por CNPJ (`POST /certificados`) e fica armazenado no cofre do NotaBig.
+    - O ambiente vai no corpo de cada pedido: `ambiente: 1` = produção, `ambiente: 2` = homologação (sem valor fiscal; no ambiente de teste, produção está travada).
+    - Não há CSC: a NFC-e utiliza o QR Code versão 3 (NT 2025.001).
+    - O corpo da nota é o mesmo que o ERP monta para a Focus (mesmos nomes de campo).
+    - **Atenção a zeros à esquerda:** CNPJ, inscrição estadual, número e CEP devem ser sempre enviados como `string` entre aspas (ex.: `"123456789"`), evitando perda de zero à esquerda.
+
+    ### Cabeçalhos (mesclados e atualizados)
+    - `X-Chave-Teste`: **obrigatório no ambiente de teste/homologação** (`${NOTABIG_CHAVE_TESTE}`, enviado à parte; manter em variável de ambiente, nunca no código/git). Se ausente ou incorreto, a API retorna **404**.
+    - `Authorization`: `Bearer ${NOTABIG_TOKEN}` no formato `<id>|nbk_<aleatório>`. Gerado no servidor do NotaBig, mostrado uma única vez e válido por até 90 dias (na troca, o token antigo vale por mais 24h).
+    - `Accept`: `application/json` (ou `application/xml` / `application/pdf` nas rotas de download de arquivos).
+    - `Content-Type`: `application/json` nas rotas com corpo JSON.
+    - `X-Request-Id`: UUID recomendado em todo pedido; retorna idêntico no cabeçalho da resposta e fica registrado nos logs e auditoria.
+
+    ### Permissões do Token
+    `nfe:emitir`, `nfe:consultar`, `nfe:cancelar`, `nfe:corrigir`, `nfe:inutilizar`, `certificados:gerir`.
+    - Sem token, token inválido, vencido ou revogado → `401`.
+    - Token sem a permissão exigida pela rota (ou cliente desativado) → `403`.
+
+    ### Limites de Requisição (Rate Limit)
+    - **Ambiente de teste/homologação (atualizado):** 60 pedidos por minuto.
+    - **Produção:** 300 pedidos por minuto por cliente; `POST /nfe` possui também limite de 30 pedidos por minuto por CNPJ do emitente.
+    - Ao exceder o limite, retorna `429` com o cabeçalho `Retry-After` (segundos).
+    - As respostas trazem `X-RateLimit-Limit` e `X-RateLimit-Remaining`.
+
+    ### Padrão de Erros
+    - Todos os erros retornam sempre `{"message": "..."}`.
+    - Validação de campo → `422` com `errors` por campo.
+    - Recusa da conferência → `422` com `camada` (`"conta"` ou `"regras"`).
+    - Recusa da Sefaz → `422` com `camada: "sefaz"` e `codigo_sefaz` / `motivo` como a Sefaz mandou.
+
+    ### Regra de Versionamento
+    Mudanças que quebram compatibilidade vão para `/api/v2`; na `v1` apenas campos opcionais são acrescentados.
+
+    ### Dados do Ambiente de Teste (Homologação)
+    - Acesso de teste válido até **19/12/2026** (`ambiente: 2`, produção travada).
+    - Prefixo de `ref` nos testes: `andre-` (ex.: `andre-0001`).
+    - Primeira rota recomendada para conferir token e conectividade: `GET /eu`.
+    - Certificado A1 do CNPJ de teste `11222333000181` já está no cofre do NotaBig (não precisa subir; **não usar** `DELETE /certificados/11222333000181`, pois o mesmo `.pfx` não entra novamente).
+x-notabig-teste:
+  valido_ate: "2026-12-19"
+  api:
+    base_url: "https://notabig-teste.exemplo/api/v1"
+    cabecalhos:
+      X-Chave-Teste: "${NOTABIG_CHAVE_TESTE}"
+      Authorization: "Bearer ${NOTABIG_TOKEN}"
+      Accept: application/json
+      Content-Type: application/json
+      X-Request-Id: "<uuid-v4>"
+    limite: "60 pedidos por minuto (passou: 429)"
+  teste:
+    ambiente: 2
+    prefixo_ref: andre-
+    primeira_rota: GET /eu
+  emitente:
+    cnpj: "11222333000181"
+    razao_social: EMPRESA TESTE LTDA
+    inscricao_estadual: "123456789"
+    codigo_regime_tributario: 4
+    endereco:
+      logradouro: Rua Exemplo
+      numero: "100"
+      bairro: Centro
+      cidade: Fortaleza
+      uf: CE
+      cep: "60000000"
+  certificado:
+    situacao: o A1 deste CNPJ já está no cofre do NotaBig; não precisa subir
+    aviso: "não usar DELETE /certificados/11222333000181: o mesmo .pfx não entra de novo"
+  erros_comuns:
+    "404": senha X-Chave-Teste faltando ou errada (ou recurso não encontrado)
+    "401": token errado ou vencido
+    "403": "o token não tem a permissão da rota (ex.: certificados)"
+    "422": a nota não passou na conferência; o motivo vem em message
+    "429": passou de 60 pedidos por minuto (teste) / 300 por minuto (produção)
+servers:
+  - url: "https://notabig-teste.exemplo/api/v1"
+    description: Acesso de teste / homologação (requer cabeçalho X-Chave-Teste; válido até 19/12/2026; limite 60 req/min; produção travada)
+  - url: "http://127.0.0.1:8081/api/v1"
+    description: Produção (somente de dentro da VPS; pedidos de fora recebem 404; limite 300 req/min e 30/min por CNPJ em POST /nfe)
+security:
+  - BearerAuth: []
+    ChaveTesteAuth: []
+  - BearerAuth: []
+tags:
+  - name: Acesso
+    description: Saúde do serviço e validação do token de acesso.
+  - name: Certificados
+    description: "Gestão de certificados digitais A1 por CNPJ (permissão `certificados:gerir`)."
+  - name: NF-e e NFC-e
+    description: "Conferência prévia, emissão e consulta de NF-e (modelo 55) e NFC-e (modelo 65)."
+  - name: Eventos
+    description: "Cancelamento, carta de correção (CC-e) e inutilização de numeração."
+  - name: Arquivos
+    description: "Download de XMLs (procNFe, procEventoNFe) e PDFs (DANFE, DANFCE e CC-e). Permissão `nfe:consultar`."
+paths:
+  /saude:
+    get:
+      tags:
+        - Acesso
+      operationId: getSaude
+      summary: Saúde do serviço (sem token)
+      description: |
+        Verifica a disponibilidade do serviço NotaBig e da conexão com o banco de dados.
+        Não exige token Bearer. No ambiente de teste/homologação, o cabeçalho `X-Chave-Teste` continua sendo exigido pelo proxy (sem ele retorna 404).
+      security:
+        - ChaveTesteAuth: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/XRequestId"
+      responses:
+        "200":
+          description: Tudo certo
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Saude"
+              example:
+                status: ok
+                servico: NotaBig
+                api: v1
+                banco: ok
+                horario: "2026-11-30T12:00:00+00:00"
+        "404":
+          $ref: "#/components/responses/ChaveTesteOuNaoEncontrado"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          description: "Banco não respondeu (`status = degradado`)"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Saude"
+              example:
+                status: degradado
+                servico: NotaBig
+                api: v1
+                banco: erro
+                horario: "2026-11-30T12:00:00+00:00"
+  /eu:
+    get:
+      tags:
+        - Acesso
+      operationId: getEu
+      summary: "Confere o token (de quem é, permissões, vencimento)"
+      description: |
+        Não exige permissão específica além de um token válido.
+        É a primeira rota recomendada para testar se o `Authorization: Bearer` e o `X-Chave-Teste` estão funcionando.
+        Use `token_vence_em` para avisar a equipe antes de vencer (máximo 90 dias).
+      parameters:
+        - $ref: "#/components/parameters/XRequestId"
+      responses:
+        "200":
+          description: Dados do token
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Eu"
+              example:
+                id: 1
+                nome: plataforma-startbig
+                permissoes:
+                  - "nfe:emitir"
+                  - "nfe:consultar"
+                token_vence_em: "2027-03-11T12:00:00+00:00"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/ChaveTesteOuNaoEncontrado"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /certificados:
+    post:
+      tags:
+        - Certificados
+      operationId: postCertificado
+      summary: Cadastra ou troca (renovação) o certificado A1 do CNPJ
+      description: |
+        Permissão exigida: `certificados:gerir`.
+        O `.pfx` vai em base64 dentro do JSON (nunca é gravado em disco). Nenhuma resposta devolve o `.pfx` nem a senha.
+        Um certificado já cadastrado antes (mesma impressão digital), mesmo revogado, não entra de novo.
+      parameters:
+        - $ref: "#/components/parameters/XRequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CadastroCertificado"
+      responses:
+        "201":
+          description: Cadastrado
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Certificado"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/ChaveTesteOuNaoEncontrado"
+        "422":
+          description: "Arquivo acima de 50 KB, senha errada ou arquivo não é `.pfx`, outro CNPJ ou sem CNPJ, vencido ou ainda não vale, ou já cadastrado antes"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  "/certificados/{cnpj}":
+    get:
+      tags:
+        - Certificados
+      operationId: getCertificado
+      summary: Dados do certificado ativo
+      description: "Permissão exigida: `certificados:gerir`. Retorna os metadados do certificado A1 ativo para o CNPJ informado."
+      parameters:
+        - $ref: "#/components/parameters/XRequestId"
+        - $ref: "#/components/parameters/CnpjPath"
+      responses:
+        "200":
+          description: Certificado ativo
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Certificado"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Certificado não encontrado (ou `X-Chave-Teste` faltando/errada no ambiente de teste)"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    delete:
+      tags:
+        - Certificados
+      operationId: deleteCertificado
+      summary: Revoga o certificado ativo (para de assinar na hora)
+      description: |
+        Permissão exigida: `certificados:gerir`.
+        Irreversível para o mesmo arquivo; o mesmo `.pfx` não pode ser cadastrado de novo.
+        **Aviso (ambiente de teste):** não usar `DELETE /certificados/11222333000181`, pois o mesmo `.pfx` não entra novamente.
+      parameters:
+        - $ref: "#/components/parameters/XRequestId"
+        - $ref: "#/components/parameters/CnpjPath"
+      responses:
+        "200":
+          description: Revogado
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevogacaoCertificado"
+              example:
+                revogado: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Certificado não encontrado (ou `X-Chave-Teste` faltando/errada no ambiente de teste)"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /nfe/conferir:
+    post:
+      tags:
+        - NF-e e NFC-e
+      operationId: conferirNfe
+      summary: "Confere a nota sem emitir (não grava, não reserva número, não fala com a Sefaz)"
+      description: |
+        Permissão exigida: `nfe:emitir`.
+        Duas camadas:
+        1. **conta** — compara centavo a centavo os valores do pedido com a conta do NotaBig;
+        2. **regras** — monta o XML, confere o schema (XSD) e as regras da Sefaz checáveis antes (pagamentos × total, CFOP, CSOSN do MEI; na NFC-e também 725, 716, 707, 717, 786-788, 780, 391, 392, 904).
+      parameters:
+        - $ref: "#/components/parameters/XRequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PedidoNota"
+            examples:
+              homologacaoMei:
+                $ref: "#/components/examples/PedidoNotaHomologacaoMei"
+      responses:
+        "200":
+          description: "Tudo confere. `xml` é a nota sem assinatura (na NFC-e já com QR Code); a chave muda a cada chamada."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conferencia"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/ChaveTesteOuNaoEncontrado"
+        "422":
+          description: "Conta diverge, regra da Sefaz falharia, tributação recusada ou campo faltando"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recusa"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /nfe:
+    post:
+      tags:
+        - NF-e e NFC-e
+      operationId: emitirNfe
+      summary: Emite NF-e (modelo 55) ou NFC-e (modelo 65)
+      description: |
+        Permissão exigida: `nfe:emitir`. `ref` obrigatória (nos testes usar prefixo `andre-`, ex.: `andre-0001`).
+        Ordem:
+        - Mesma `ref` já emitida (e não rejeitada) → devolve a mesma nota com `ja_existia: true`, sem ir à Sefaz. Repetir é seguro.
+        - Mesma conferência do `/nfe/conferir`; recusou → `422` com o mesmo corpo.
+        - `ambiente: 1` só para CNPJ liberado para produção naquele modelo (no servidor de teste, produção está travada).
+        - Assina, grava como `processando` e envia à Sefaz.
+        - Nota (55) e cupom (65) têm numeração separada.
+      parameters:
+        - $ref: "#/components/parameters/XRequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PedidoNotaEmissao"
+            examples:
+              homologacaoMei:
+                $ref: "#/components/examples/PedidoNotaHomologacaoMei"
+      responses:
+        "200":
+          description: Autorizada
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Nota"
+        "202":
+          description: "A Sefaz não respondeu a tempo (`situacao = processando`). Não mande com outra `ref`; repita com a mesma ou consulte `GET /nfe/{ref}`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Nota"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/ChaveTesteOuNaoEncontrado"
+        "409":
+          description: "A mesma `ref` está sendo emitida agora por outro pedido; repita em alguns segundos"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "422":
+          description: "Rejeitada/denegada pela Sefaz (`camada: \"sefaz\"`, corpo da nota + `message`); recusa da conferência (`camada: \"conta\"` ou `\"regras\"`); número já usado; CNPJ sem certificado ativo; produção não liberada. Rejeitada: corrija e mande de novo com a mesma `ref` e o mesmo número."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/Recusa"
+                  - $ref: "#/components/schemas/RecusaSefaz"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  "/nfe/{ref}":
+    get:
+      tags:
+        - NF-e e NFC-e
+      operationId: consultarNfe
+      summary: A nota como está no NotaBig (não fala com a Sefaz)
+      description: |
+        Permissão exigida: `nfe:consultar`.
+        Nota em `processando`: o NotaBig consulta a Sefaz sozinho a cada minuto; repita o `GET` até sair de `processando`.
+        Se a Sefaz não recebeu (217), vira `rejeitada` 5 minutos após o envio.
+      parameters:
+        - $ref: "#/components/parameters/XRequestId"
+        - $ref: "#/components/parameters/RefPath"
+        - $ref: "#/components/parameters/CnpjQuery"
+      responses:
+        "200":
+          description: "A nota, em qualquer situação"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Nota"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Não encontrado (ou `X-Chave-Teste` faltando/errada no ambiente de teste)"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "409":
+          description: "A `ref` existe em mais de um CNPJ e o `cnpj` não veio"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  "/nfe/{ref}/cancelamento":
+    post:
+      tags:
+        - Eventos
+      operationId: cancelarNfe
+      summary: Cancela a nota autorizada
+      description: |
+        Permissão exigida: `nfe:cancelar`.
+        O prazo quem decide é a Sefaz (fora do prazo → 501, repassado).
+        Pedir de novo devolve o mesmo cancelamento (`ja_estava_cancelada: true`) sem ir à Sefaz.
+      parameters:
+        - $ref: "#/components/parameters/XRequestId"
+        - $ref: "#/components/parameters/RefPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PedidoCancelamento"
+      responses:
+        "200":
+          description: "Cancelada (agora ou antes). `codigo_sefaz`, `motivo` e `protocolo` de fora são os da autorização."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotaCancelada"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Não encontrado (ou `X-Chave-Teste` faltando/errada no ambiente de teste)"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "409":
+          description: "A `ref` existe em mais de um CNPJ e o `cnpj` não veio"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "422":
+          description: "Sefaz recusou (`camada: \"sefaz\"`; a nota continua autorizada), nota não autorizada, justificativa inválida ou sem certificado"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/RecusaSefaz"
+                  - $ref: "#/components/schemas/Erro"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          description: "Sefaz não respondeu; repita o pedido (se já registrou, o NotaBig busca e devolve 200)"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+  "/nfe/{ref}/carta-correcao":
+    post:
+      tags:
+        - Eventos
+      operationId: enviarCartaCorrecao
+      summary: "Carta de correção (CC-e), só NF-e"
+      description: |
+        Permissão exigida: `nfe:corrigir`.
+        Cupom (65) não aceita (784): cancele e emita outro.
+        Sequência 1 a 20; a carta mais recente substitui as anteriores, então mande todas as correções nela.
+        Não corrige valores, imposto, remetente/destinatário nem datas.
+      parameters:
+        - $ref: "#/components/parameters/XRequestId"
+        - $ref: "#/components/parameters/RefPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PedidoCartaCorrecao"
+      responses:
+        "200":
+          description: "Registrada (corpo da nota + `carta_correcao`)"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotaCartaCorrecao"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Não encontrado (ou `X-Chave-Teste` faltando/errada no ambiente de teste)"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "409":
+          description: "A `ref` existe em mais de um CNPJ e o `cnpj` não veio"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "422":
+          description: "Sefaz recusou (sequência não é gasta), nota não autorizada, já tem 20 cartas, texto inválido, cupom ou sem certificado"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/RecusaSefaz"
+                  - $ref: "#/components/schemas/Erro"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          description: Sefaz não respondeu; repita o pedido
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+  /nfe/inutilizacao:
+    post:
+      tags:
+        - Eventos
+      operationId: inutilizarNumeracao
+      summary: Inutiliza uma faixa de números de uma série
+      description: |
+        Permissão exigida: `nfe:inutilizar`.
+        Número que já virou nota no NotaBig é recusado antes da Sefaz (número de nota rejeitada pode).
+        Pedir de novo a mesma faixa devolve a mesma inutilização.
+      parameters:
+        - $ref: "#/components/parameters/XRequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PedidoInutilizacao"
+      responses:
+        "200":
+          description: Inutilizada
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Inutilizacao"
+              example:
+                cnpj: "11222333000181"
+                ambiente: 2
+                modelo: 55
+                ano: 2026
+                serie: 1
+                numero_inicial: 20
+                numero_final: 25
+                justificativa: Numeros pulados por falha no sistema
+                ja_estava_inutilizada: false
+                codigo_sefaz: "102"
+                motivo: Inutilizacao de numero homologado
+                protocolo: "323260000500001"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/ChaveTesteOuNaoEncontrado"
+        "422":
+          description: "Sefaz recusou (`camada: \"sefaz\"`), faixa com nota emitida (`numeros_usados`), pedido inválido, sem certificado ou produção não liberada"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErroInutilizacao"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          description: "Sefaz não respondeu; ao repetir, pode vir 563, 256 ou 206 (já inutilizada)"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+  "/nfe/{ref}/xml":
+    get:
+      tags:
+        - Arquivos
+      operationId: baixarXmlNfe
+      summary: "XML autorizado (procNFe), anexo {chave}-procNFe.xml"
+      description: "Permissão exigida: `nfe:consultar`. Retorna o XML `procNFe` (nota assinada + protocolo)."
+      parameters:
+        - $ref: "#/components/parameters/XRequestId"
+        - $ref: "#/components/parameters/RefPath"
+        - $ref: "#/components/parameters/CnpjQuery"
+      responses:
+        "200":
+          description: "procNFe (nota assinada + protocolo), anexo `{chave}-procNFe.xml`"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+          content:
+            application/xml:
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Não encontrado (ou `X-Chave-Teste` faltando/errada no ambiente de teste)"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "409":
+          description: "Nota sem XML autorizado (`processando`, `rejeitada`, `denegada`) ou `ref` em mais de um CNPJ"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          description: "XML guardado não confere com o sha256: avise o suporte"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+  "/nfe/{ref}/danfe":
+    get:
+      tags:
+        - Arquivos
+      operationId: baixarDanfeNfe
+      summary: "DANFE em PDF (A4); no cupom, DANFCE em bobina de 80 mm"
+      description: |
+        Permissão exigida: `nfe:consultar`.
+        Vale para nota autorizada ou cancelada. Homologação sai com "SEM VALOR FISCAL"; cancelada sai marcada.
+      parameters:
+        - $ref: "#/components/parameters/XRequestId"
+        - $ref: "#/components/parameters/RefPath"
+        - $ref: "#/components/parameters/CnpjQuery"
+      responses:
+        "200":
+          description: "PDF (`danfe-{ref}.pdf` ou `danfce-{ref}.pdf`)"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Não encontrado (ou `X-Chave-Teste` faltando/errada no ambiente de teste)"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "409":
+          description: "Nota sem XML autorizado ou `ref` em mais de um CNPJ"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          description: "XML guardado não confere com o sha256: avise o suporte"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+  "/nfe/{ref}/cancelamento/xml":
+    get:
+      tags:
+        - Arquivos
+      operationId: baixarXmlCancelamento
+      summary: XML do cancelamento (procEventoNFe)
+      description: "Permissão exigida: `nfe:consultar`. Retorna `{chave}-cancelamento-procEventoNFe.xml`."
+      parameters:
+        - $ref: "#/components/parameters/XRequestId"
+        - $ref: "#/components/parameters/RefPath"
+        - $ref: "#/components/parameters/CnpjQuery"
+      responses:
+        "200":
+          description: "`{chave}-cancelamento-procEventoNFe.xml`"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+          content:
+            application/xml:
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Nota não existe ou não foi cancelada (ou `X-Chave-Teste` faltando/errada no ambiente de teste)"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "409":
+          description: "Sefaz não devolveu o comprovante, ou `ref` em mais de um CNPJ"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          description: "XML não confere com o sha256: avise o suporte"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+  "/nfe/{ref}/carta-correcao/{sequencia}/xml":
+    get:
+      tags:
+        - Arquivos
+      operationId: baixarXmlCartaCorrecao
+      summary: XML da carta de correção (procEventoNFe)
+      description: "Permissão exigida: `nfe:consultar`. Retorna `{chave}-cce-{sequencia}-procEventoNFe.xml`."
+      parameters:
+        - $ref: "#/components/parameters/XRequestId"
+        - $ref: "#/components/parameters/RefPath"
+        - $ref: "#/components/parameters/SequenciaPath"
+        - $ref: "#/components/parameters/CnpjQuery"
+      responses:
+        "200":
+          description: "`{chave}-cce-{sequencia}-procEventoNFe.xml`"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+          content:
+            application/xml:
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Nota não existe ou não tem essa carta (ou `X-Chave-Teste` faltando/errada no ambiente de teste)"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "409":
+          description: "Sefaz não devolveu o comprovante, ou `ref` em mais de um CNPJ"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          description: "XML não confere com o sha256: avise o suporte"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+  "/nfe/{ref}/carta-correcao/{sequencia}/pdf":
+    get:
+      tags:
+        - Arquivos
+      operationId: baixarPdfCartaCorrecao
+      summary: PDF da carta de correção (A4)
+      description: "Permissão exigida: `nfe:consultar`. Retorna `cce-{sequencia}-{ref}.pdf`."
+      parameters:
+        - $ref: "#/components/parameters/XRequestId"
+        - $ref: "#/components/parameters/RefPath"
+        - $ref: "#/components/parameters/SequenciaPath"
+        - $ref: "#/components/parameters/CnpjQuery"
+      responses:
+        "200":
+          description: "`cce-{sequencia}-{ref}.pdf`"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/XRateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/XRateLimitRemaining"
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Nota não existe ou não tem essa carta (ou `X-Chave-Teste` faltando/errada no ambiente de teste)"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "409":
+          description: "Sefaz não devolveu o comprovante, ou `ref` em mais de um CNPJ"
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Erro"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: "<id>|nbk_<aleatorio>"
+      description: |
+        Token da plataforma (`Authorization: Bearer ${NOTABIG_TOKEN}`) no formato `<id>|nbk_<aleatório>`.
+        Gerado no servidor do NotaBig, mostrado uma vez só e vence em até 90 dias (na troca, o antigo vale mais 24h).
+    ChaveTesteAuth:
+      type: apiKey
+      in: header
+      name: X-Chave-Teste
+      description: |
+        Senha de acesso ao ambiente de teste/homologação (`${NOTABIG_CHAVE_TESTE}`), enviada à parte.
+        Guardar em variável de ambiente, nunca no código ou git. Se faltando ou errada, o servidor retorna `404`.
+  parameters:
+    XRequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: UUID enviado em todo pedido; volta igual na resposta e fica nos logs e na auditoria.
+      schema:
+        type: string
+        format: uuid
+        examples:
+          - 550e8400-e29b-41d4-a716-446655440000
+    CnpjPath:
+      name: cnpj
+      in: path
+      required: true
+      description: "CNPJ do emitente (somente dígitos como string, preservando zeros à esquerda)."
+      schema:
+        type: string
+        examples:
+          - "11222333000181"
+          - "11222333000181"
+    RefPath:
+      name: ref
+      in: path
+      required: true
+      description: "A `ref` mandada na emissão (única por CNPJ; nos testes usar prefixo `andre-`, ex.: `andre-0001`)."
+      schema:
+        type: string
+        examples:
+          - andre-0001
+    SequenciaPath:
+      name: sequencia
+      in: path
+      required: true
+      description: Número sequencial da carta de correção (1 a 20).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 20
+        examples:
+          - 1
+    CnpjQuery:
+      name: cnpj
+      in: query
+      required: false
+      description: "Só quando a mesma `ref` existe em mais de um CNPJ (com ou sem pontuação)."
+      schema:
+        type: string
+        examples:
+          - "11222333000181"
+  headers:
+    XRequestId:
+      description: "Mesmo UUID enviado no cabeçalho `X-Request-Id` do pedido."
+      schema:
+        type: string
+        format: uuid
+    XRateLimitLimit:
+      description: Limite de pedidos por minuto (60/min em homologação; 300/min em produção).
+      schema:
+        type: integer
+    XRateLimitRemaining:
+      description: Quantidade de pedidos restantes na janela atual.
+      schema:
+        type: integer
+    RetryAfter:
+      description: Quantidade de segundos para aguardar antes de repetir o pedido (em respostas 429).
+      schema:
+        type: integer
+  responses:
+    Unauthorized:
+      description: "Sem token, token inválido, vencido ou revogado"
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erro"
+    Forbidden:
+      description: "Token sem a permissão da rota (ex.: certificados), ou cliente desativado"
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erro"
+    ChaveTesteOuNaoEncontrado:
+      description: "Senha `X-Chave-Teste` faltando ou errada (no ambiente de teste), acesso externo à VPS de produção, ou recurso não encontrado"
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erro"
+    TooManyRequests:
+      description: "Passou do limite de pedidos por minuto (60/min em teste; 300/min ou 30/min por CNPJ em produção); espere os segundos de `Retry-After`"
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+        X-RateLimit-Limit:
+          $ref: "#/components/headers/XRateLimitLimit"
+        X-RateLimit-Remaining:
+          $ref: "#/components/headers/XRateLimitRemaining"
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Erro"
+          example:
+            message: Muitos pedidos. Tente de novo em 42 segundo(s).
+  examples:
+    PedidoNotaHomologacaoMei:
+      summary: Emissão em homologação com emitente MEI de teste (notabig-teste-andre.yml)
+      description: "Utiliza `ambiente: 2`, prefixo `andre-` e o emitente MEI de teste (CRT 4: CSOSN `\"102\"`, PIS/COFINS CST `\"49\"` zerado, sem IBS/CBS)."
+      value:
+        ref: andre-0001
+        ambiente: 2
+        modelo: 65
+        numero: 1
+        serie: 1
+        natureza_operacao: VENDA DE MERCADORIA
+        consumidor_final: 1
+        presenca_comprador: 1
+        modalidade_frete: 9
+        tipo_documento: 1
+        finalidade_emissao: 1
+        emitente:
+          cnpj: "11222333000181"
+          razao_social: EMPRESA TESTE LTDA
+          inscricao_estadual: "123456789"
+          codigo_regime_tributario: 4
+          endereco:
+            logradouro: Rua Exemplo
+            numero: "100"
+            bairro: Centro
+            cidade: Fortaleza
+            uf: CE
+            cep: "60000000"
+        items:
+          - numero_item: 1
+            codigo_produto: "001"
+            descricao: NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL
+            ncm: "22021000"
+            cfop: "5102"
+            unidade_comercial: UN
+            quantidade_comercial: 1
+            valor_unitario_comercial: 10.0
+            valor_bruto: 10.0
+            codigo_barras_comercial: SEM GTIN
+            icms_origem: 0
+            icms_situacao_tributaria: "102"
+            pis_situacao_tributaria: "49"
+            pis_base_calculo: 0
+            pis_aliquota_porcentual: 0
+            pis_valor: 0
+            cofins_situacao_tributaria: "49"
+            cofins_base_calculo: 0
+            cofins_aliquota_porcentual: 0
+            cofins_valor: 0
+        formas_pagamento:
+          - forma_pagamento: "01"
+            valor_pagamento: 10.0
+  schemas:
+    Saude:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+            - degradado
+          examples:
+            - ok
+        servico:
+          type: string
+          examples:
+            - NotaBig
+        api:
+          type: string
+          examples:
+            - v1
+        banco:
+          type: string
+          examples:
+            - ok
+        horario:
+          type: string
+          format: date-time
+          examples:
+            - "2026-11-30T12:00:00+00:00"
+    Erro:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+        errors:
+          type: object
+          description: "Só na validação de campos (422), uma lista de mensagens por campo."
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    Eu:
+      type: object
+      properties:
+        id:
+          type: integer
+          examples:
+            - 1
+        nome:
+          type: string
+          examples:
+            - plataforma-startbig
+        permissoes:
+          type: array
+          items:
+            type: string
+          examples:
+            -
+              - "nfe:emitir"
+              - "nfe:consultar"
+        token_vence_em:
+          type: string
+          format: date-time
+    CadastroCertificado:
+      type: object
+      required:
+        - cnpj
+        - certificado
+        - senha
+      properties:
+        cnpj:
+          type: string
+          description: CNPJ como string (preserva zeros à esquerda).
+          examples:
+            - "11222333000181"
+        certificado:
+          type: string
+          format: byte
+          description: "Conteúdo do `.pfx` em base64 (até 50 KB)."
+        senha:
+          type: string
+          format: password
+          description: Senha do certificado A1.
+    Certificado:
+      type: object
+      properties:
+        cnpj:
+          type: string
+          examples:
+            - "11222333000181"
+        titular:
+          type: string
+          examples:
+            - "EMPRESA LTDA:11222333000181"
+        numero_serie:
+          type: string
+        impressao_digital:
+          type: string
+          description: "sha256, 64 caracteres."
+        valido_de:
+          type: string
+          format: date-time
+        valido_ate:
+          type: string
+          format: date-time
+        vence_em_dias:
+          type: integer
+          examples:
+            - 365
+    RevogacaoCertificado:
+      type: object
+      properties:
+        revogado:
+          type: boolean
+          examples:
+            - true
+    PedidoNota:
+      type: object
+      description: |
+        O mesmo pedido que o ERP monta hoje para a Focus, mais `ambiente`. Campos fora da lista passam (nada é descartado em silêncio).
+        Números aceitos como número ou texto; mais casas do que o campo permite (2 valores, 4 alíquotas e quantidade, 10 valor unitário) → `422`, nunca arredondado.
+        Do pedido o NotaBig usa só as decisões (CRT, CST/CSOSN, alíquotas, ST, DIFAL) e refaz a conta; os valores servem só para conferir.
+        Data de emissão, município (IBGE, por cidade+uf), IBS/CBS (alíquotas e valores) e `vTotTrib` (tabela IBPT) são do NotaBig.
+      additionalProperties: true
+      required:
+        - ambiente
+        - modelo
+        - numero
+        - serie
+        - natureza_operacao
+        - consumidor_final
+        - presenca_comprador
+        - modalidade_frete
+        - emitente
+        - items
+        - formas_pagamento
+      properties:
+        ref:
+          type: string
+          description: "Obrigatória no `POST /nfe`. Identificador da venda no ERP; repetir é seguro. Nos testes usar prefixo `andre-`."
+          examples:
+            - andre-0001
+        ambiente:
+          type: integer
+          enum:
+            - 1
+            - 2
+          description: "1 = produção, 2 = homologação (sem valor fiscal)."
+          examples:
+            - 2
+        modelo:
+          type: integer
+          enum:
+            - 55
+            - 65
+          description: "55 = NF-e, 65 = NFC-e."
+        numero:
+          type: integer
+        serie:
+          type: integer
+          minimum: 0
+          maximum: 889
+        natureza_operacao:
+          type: string
+        consumidor_final:
+          type: integer
+          description: indFinal
+        presenca_comprador:
+          type: integer
+          description: "indPres (NFC-e: só 1 ou 4)"
+        modalidade_frete:
+          type: integer
+          description: modFrete
+        tipo_documento:
+          type: integer
+          default: 1
+        finalidade_emissao:
+          type: integer
+          default: 1
+        local_destino:
+          type: integer
+          description: "Padrão: pelo 1º dígito do CFOP do item 1."
+        emitente:
+          $ref: "#/components/schemas/Emitente"
+        destinatario:
+          $ref: "#/components/schemas/Destinatario"
+        items:
+          type: array
+          description: "Em ordem (`numero_item` 1, 2, 3...)."
+          items:
+            $ref: "#/components/schemas/Item"
+        formas_pagamento:
+          type: array
+          items:
+            $ref: "#/components/schemas/Pagamento"
+        valor_troco:
+          type: number
+        transportador:
+          type: object
+          additionalProperties: true
+          description: "Obrigatório na NFC-e com entrega (`presenca_comprador` 4)."
+        notas_referenciadas:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        informacoes_adicionais_contribuinte:
+          type: string
+          description: infCpl
+        informacoes_adicionais_fisco:
+          type: string
+          description: infAdFisco
+        totais:
+          type: object
+          additionalProperties: true
+          description: "Opcional; quando vem, é conferido centavo a centavo."
+    PedidoNotaEmissao:
+      description: "Esquema `PedidoNota` com `ref` obrigatória para emissão via `POST /nfe`."
+      allOf:
+        - $ref: "#/components/schemas/PedidoNota"
+        - type: object
+          required:
+            - ref
+    Endereco:
+      type: object
+      additionalProperties: true
+      required:
+        - logradouro
+        - numero
+        - bairro
+        - cidade
+        - uf
+      properties:
+        logradouro:
+          type: string
+          examples:
+            - Rua Exemplo
+        numero:
+          type: string
+          description: Enviar entre aspas como string.
+          examples:
+            - "100"
+        complemento:
+          type: string
+        bairro:
+          type: string
+          examples:
+            - Centro
+        cidade:
+          type: string
+          description: "O NotaBig acha o código do IBGE; cidade que não existe na UF → `422`."
+          examples:
+            - Fortaleza
+        uf:
+          type: string
+          examples:
+            - CE
+        cep:
+          type: string
+          description: Enviar entre aspas como string.
+          examples:
+            - "60000000"
+        codigo_municipio:
+          type: string
+          description: "Opcional; se vier, é usado."
+    Emitente:
+      type: object
+      additionalProperties: true
+      required:
+        - cnpj
+        - razao_social
+        - inscricao_estadual
+        - codigo_regime_tributario
+        - endereco
+      properties:
+        cnpj:
+          type: string
+          description: Enviar entre aspas como string.
+          examples:
+            - "11222333000181"
+        razao_social:
+          type: string
+          examples:
+            - EMPRESA TESTE LTDA
+        nome_fantasia:
+          type: string
+        inscricao_estadual:
+          type: string
+          description: "Enviar entre aspas como string para não cortar zero à esquerda (ex.: `\"123456789\"`)."
+          examples:
+            - "123456789"
+        telefone:
+          type: string
+        codigo_regime_tributario:
+          type: integer
+          enum:
+            - 1
+            - 2
+            - 3
+            - 4
+          description: "CRT 1 e 4 (MEI) usam CSOSN; 2 e 3, CST. No CRT 4 (MEI): itens com CSOSN (ex.: 102), PIS/COFINS CST 49 zerado, sem IBS/CBS."
+          examples:
+            - 4
+        endereco:
+          $ref: "#/components/schemas/Endereco"
+    Destinatario:
+      type: object
+      additionalProperties: true
+      description: "Obrigatório na NF-e (55). Na NFC-e (65), opcional (consumidor não identificado)."
+      properties:
+        cnpj:
+          type: string
+        cpf:
+          type: string
+        nome:
+          type: string
+        indicador_ie:
+          type: integer
+          default: 9
+        inscricao_estadual:
+          type: string
+        email:
+          type: string
+          format: email
+        endereco:
+          $ref: "#/components/schemas/Endereco"
+    Item:
+      type: object
+      additionalProperties: true
+      required:
+        - numero_item
+        - codigo_produto
+        - descricao
+        - ncm
+        - cfop
+        - unidade_comercial
+        - quantidade_comercial
+        - valor_unitario_comercial
+        - icms_situacao_tributaria
+        - pis_situacao_tributaria
+        - cofins_situacao_tributaria
+      properties:
+        numero_item:
+          type: integer
+        codigo_produto:
+          type: string
+        descricao:
+          type: string
+        ncm:
+          type: string
+        cest:
+          type: string
+        cfop:
+          type: string
+        unidade_comercial:
+          type: string
+        quantidade_comercial:
+          type: number
+        valor_unitario_comercial:
+          type: number
+        valor_bruto:
+          type: number
+        codigo_barras_comercial:
+          type: string
+          default: SEM GTIN
+        valor_frete:
+          type: number
+        valor_seguro:
+          type: number
+        valor_outras_despesas_acessorias:
+          type: number
+        valor_desconto:
+          type: number
+        icms_origem:
+          type: integer
+          default: 0
+        icms_situacao_tributaria:
+          type: string
+          description: "CST ou CSOSN como texto (`\"00\"`, `\"102\"`)."
+        icms_base_calculo:
+          type: number
+        icms_aliquota:
+          type: number
+        icms_valor:
+          type: number
+        codigo_beneficio_fiscal:
+          type: string
+          description: cBenef
+        pis_situacao_tributaria:
+          type: string
+        pis_base_calculo:
+          type: number
+        pis_aliquota_porcentual:
+          type: number
+        pis_valor:
+          type: number
+        cofins_situacao_tributaria:
+          type: string
+        cofins_base_calculo:
+          type: number
+        cofins_aliquota_porcentual:
+          type: number
+        cofins_valor:
+          type: number
+        ibs_cbs_situacao_tributaria:
+          type: string
+          description: "CRT 3: obrigatório (CST 000, 200 ou 410). CRT 1, 2 e 4: não mandar (422)."
+        ibs_cbs_classificacao_tributaria:
+          type: string
+          description: "cClassTrib (6 dígitos), sempre junto do CST."
+    Pagamento:
+      type: object
+      additionalProperties: true
+      required:
+        - forma_pagamento
+        - valor_pagamento
+      properties:
+        forma_pagamento:
+          type: string
+          examples:
+            - "01"
+        valor_pagamento:
+          type: number
+        tipo_integracao:
+          type: integer
+          enum:
+            - 1
+            - 2
+          description: "1 TEF, 2 POS. NFC-e: obrigatório em cartão (03, 04) e PIX (17)."
+        cnpj_credenciadora:
+          type: string
+          description: Obrigatório com TEF.
+        bandeira_operadora:
+          type: string
+        numero_autorizacao:
+          type: string
+          description: Obrigatório com TEF.
+    Conferencia:
+      type: object
+      properties:
+        confere:
+          type: boolean
+        modelo:
+          type: integer
+        itens:
+          type: integer
+        totais:
+          type: object
+          additionalProperties: true
+        chave:
+          type: string
+        xml:
+          type: string
+          description: NF-e sem assinatura.
+    Recusa:
+      type: object
+      description: "Recusa da conferência (sem ir à Sefaz). Também vem só com `message` (tributação recusada, campo faltando) ou com `errors`."
+      properties:
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        confere:
+          type: boolean
+        camada:
+          type: string
+          enum:
+            - conta
+            - regras
+        divergencias:
+          type: array
+          description: "Camada `conta`."
+          items:
+            type: object
+            additionalProperties: true
+        problemas:
+          type: array
+          description: "Camada `regras`."
+          items:
+            type: object
+            additionalProperties: true
+        totais:
+          type: object
+          additionalProperties: true
+    Nota:
+      type: object
+      properties:
+        ref:
+          type: string
+        situacao:
+          type: string
+          enum:
+            - processando
+            - autorizada
+            - rejeitada
+            - denegada
+            - cancelada
+        codigo_sefaz:
+          type:
+            - string
+            - "null"
+          examples:
+            - "100"
+        motivo:
+          type:
+            - string
+            - "null"
+          examples:
+            - Autorizado o uso da NF-e
+        chave:
+          type: string
+          examples:
+            - "23261211222333000181550010000000011341069524"
+        serie:
+          type: integer
+        numero:
+          type: integer
+        protocolo:
+          type:
+            - string
+            - "null"
+        modelo:
+          type: integer
+        ja_existia:
+          type: boolean
+          description: "Só no `POST /nfe`."
+        qrcode:
+          type: string
+          description: "Só NFC-e (versão 3, sem CSC)."
+        url_consulta:
+          type: string
+          description: Só NFC-e.
+    RecusaSefaz:
+      description: "Rejeitada ou denegada pela Sefaz; `codigo_sefaz` e `motivo` como a Sefaz mandou."
+      allOf:
+        - $ref: "#/components/schemas/Nota"
+        - type: object
+          properties:
+            message:
+              type: string
+            camada:
+              type: string
+              examples:
+                - sefaz
+    Evento:
+      type: object
+      additionalProperties: true
+      properties:
+        codigo_sefaz:
+          type: string
+          examples:
+            - "135"
+        motivo:
+          type: string
+          examples:
+            - Evento registrado e vinculado a NF-e
+        protocolo:
+          type: string
+        justificativa:
+          type: string
+    PedidoCancelamento:
+      type: object
+      required:
+        - justificativa
+      properties:
+        justificativa:
+          type: string
+          minLength: 15
+          maxLength: 255
+          examples:
+            - Venda cancelada pelo cliente
+        cnpj:
+          type: string
+          description: "Só quando a `ref` existe em mais de um CNPJ."
+    NotaCancelada:
+      allOf:
+        - $ref: "#/components/schemas/Nota"
+        - type: object
+          properties:
+            ja_estava_cancelada:
+              type: boolean
+            cancelamento:
+              $ref: "#/components/schemas/Evento"
+    PedidoCartaCorrecao:
+      type: object
+      required:
+        - correcao
+      properties:
+        correcao:
+          type: string
+          minLength: 15
+          maxLength: 1000
+          examples:
+            - "Onde se lê Rua A, leia-se Rua B, número 100."
+        cnpj:
+          type: string
+          description: "Só quando a `ref` existe em mais de um CNPJ."
+    NotaCartaCorrecao:
+      allOf:
+        - $ref: "#/components/schemas/Nota"
+        - type: object
+          properties:
+            carta_correcao:
+              $ref: "#/components/schemas/Evento"
+    PedidoInutilizacao:
+      type: object
+      required:
+        - cnpj
+        - uf
+        - ambiente
+        - serie
+        - numero_inicial
+        - numero_final
+        - justificativa
+      properties:
+        cnpj:
+          type: string
+          examples:
+            - "11222333000181"
+        uf:
+          type: string
+          examples:
+            - CE
+        ambiente:
+          type: integer
+          enum:
+            - 1
+            - 2
+        modelo:
+          type: integer
+          enum:
+            - 55
+            - 65
+          default: 55
+        serie:
+          type: integer
+          minimum: 0
+          maximum: 889
+        numero_inicial:
+          type: integer
+          minimum: 1
+          maximum: 999999999
+        numero_final:
+          type: integer
+          minimum: 1
+          maximum: 999999999
+        ano:
+          type: integer
+          minimum: 2006
+          description: "Padrão: o atual (2006 até o atual)."
+        justificativa:
+          type: string
+          minLength: 15
+          maxLength: 255
+    Inutilizacao:
+      type: object
+      properties:
+        cnpj:
+          type: string
+          examples:
+            - "11222333000181"
+        ambiente:
+          type: integer
+          enum:
+            - 1
+            - 2
+        modelo:
+          type: integer
+          enum:
+            - 55
+            - 65
+        ano:
+          type: integer
+          examples:
+            - 2026
+        serie:
+          type: integer
+          examples:
+            - 1
+        numero_inicial:
+          type: integer
+          examples:
+            - 20
+        numero_final:
+          type: integer
+          examples:
+            - 25
+        justificativa:
+          type: string
+          examples:
+            - Numeros pulados por falha no sistema
+        ja_estava_inutilizada:
+          type: boolean
+        codigo_sefaz:
+          type: string
+          examples:
+            - "102"
+        motivo:
+          type: string
+          examples:
+            - Inutilizacao de numero homologado
+        protocolo:
+          type: string
+          examples:
+            - "323260000500001"
+    ErroInutilizacao:
+      allOf:
+        - $ref: "#/components/schemas/Erro"
+        - type: object
+          properties:
+            camada:
+              type: string
+              examples:
+                - sefaz
+            codigo_sefaz:
+              type:
+                - string
+                - "null"
+            motivo:
+              type:
+                - string
+                - "null"
+            numeros_usados:
+              type: array
+              description: Números dentro da faixa que já viraram nota no NotaBig.
+              items:
+                type: integer

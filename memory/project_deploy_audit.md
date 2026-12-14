@@ -12,7 +12,7 @@ Auditoria realizada em 2026-05-20 antes do primeiro deploy para VPS.
 1. ✅ JWT_SECRET: fallback só em dev via `core/config/secrets.ts` (getJwtSecret); `validarSegredosProducao()` derruba o boot em produção se faltar. VPS agora tem JWT_SECRET forte + NODE_ENV=production no apps/server/.env
 2. ✅ CORS restrito por `CORS_ORIGINS` em produção (main.ts) — VPS usa `https://admin.startbig.com.br`
 3. ✅ PORT lido do ambiente (fallback 3001) — main.ts
-4. ✅ `ecosystem.config.js` (PM2) criado — MAS a VPS usa processos PM2 próprios chamados `api` e `web` (não o ecosystem novo); NODE_ENV vem do .env via dotenv override
+4. ✅ PM2: o antigo arquivo da raiz (nomes `startbig-*`) foi removido na PLAT-11; a fonte agora é `infra/pm2.config.js`, com os nomes da VPS (`api`, `web`) e o `api-nova`
 5. ✅ `build` da raiz agora builda web + server
 6. ✅ Helmet instalado e ativo (main.ts)
 

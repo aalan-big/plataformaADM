@@ -1,0 +1,18 @@
+{
+  "cenario": "eventos de licença que não existe: 404 sem código",
+  "requisicao": {
+    "metodo": "GET",
+    "caminho": "/backups/00000001-0000-4000-8000-000000000999/eventos",
+    "cabecalhos": {
+      "authorization": "<token-admin>"
+    }
+  },
+  "resposta": {
+    "status": 404,
+    "corpo": {
+      "statusCode": 404,
+      "path": "/backups/<uuid>/eventos",
+      "message": "Licença não encontrada."
+    }
+  }
+}

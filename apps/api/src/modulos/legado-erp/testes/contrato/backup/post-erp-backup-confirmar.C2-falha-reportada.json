@@ -1,0 +1,22 @@
+{
+  "cenario": "ERP avisa que o envio falhou",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/backup/confirmar",
+    "corpo": {
+      "uploadId": "00000005-0000-4000-8000-000000000351",
+      "hwid": "HWID-SERVIDOR-1",
+      "ok": false
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 201,
+    "corpo": {
+      "confirmado": false,
+      "motivo": "Falha registrada."
+    }
+  }
+}

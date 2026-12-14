@@ -9,18 +9,22 @@
   "scripts": {
     "dev": "npm run dev --workspace=apps/web",
     "dev:server": "npm run dev --workspace=apps/server",
-    "build": "npm run build --workspace=apps/web && npm run build --workspace=apps/server",
+    "dev:api": "npm run dev --workspace=apps/api",
+    "test:api": "npm test --workspace=apps/api",
+    "build": "npm run build --workspace=apps/web && npm run build --workspace=apps/server && npm run build --workspace=apps/api",
     "start": "npm run start --workspace=apps/web",
     "lint": "npm run lint --workspace=apps/web",
     "postinstall": "prisma generate",
-    "db:push": "dotenv -e apps/server/.env -- prisma db push",
+    "db:push": "dotenv -e apps/server/.env -- node scripts/recusar-em-producao.mjs && dotenv -e apps/server/.env -- prisma db push",
+    "db:migrar": "dotenv -e apps/server/.env -- prisma migrate deploy",
     "db:generate": "prisma generate",
     "db:seed": "dotenv -e apps/server/.env -- tsx prisma/seed.ts",
     "test:r2": "dotenv -e apps/server/.env -- tsx scripts/testar-backup-r2.ts",
     "backup:simular": "dotenv -e apps/server/.env -- tsx scripts/simular-limpeza-backup.ts",
     "backup:testar-email": "dotenv -e apps/server/.env -- tsx scripts/testar-email-retencao.ts",
     "fiscal:censo": "dotenv -e apps/server/.env -- tsx scripts/censo-fiscal.ts",
-    "deploy": "git pull && npm install && npm run db:push && npm run build && pm2 restart api web --update-env"
+    "licenca:testar-corrida": "dotenv -e apps/server/.env -- tsx scripts/testar-corrida-vagas.ts",
+    "deploy": "bash infra/deploy.sh"
   },
   "prisma": {
     "seed": "dotenv -e apps/server/.env -- tsx prisma/seed.ts"

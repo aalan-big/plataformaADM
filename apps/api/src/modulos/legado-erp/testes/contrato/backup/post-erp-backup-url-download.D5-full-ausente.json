@@ -1,0 +1,22 @@
+{
+  "cenario": "o full sumiu do bucket: 404",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/backup/url-download",
+    "corpo": {
+      "hwid": "HWID-SERVIDOR-1"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 404,
+    "corpo": {
+      "statusCode": 404,
+      "path": "/erp/backup/url-download",
+      "message": "O backup registrado não está mais disponível na nuvem.",
+      "codigo": "BACKUP_INEXISTENTE"
+    }
+  }
+}
