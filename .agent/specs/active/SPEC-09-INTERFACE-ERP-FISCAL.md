@@ -9,6 +9,10 @@
 | Bloqueia     | Ponte `legado-erp` do fiscal (agora **FIS-13**, ver Revisão 6 do índice), FIS-10 (franquia/cota: precisa da licença resolvida aqui) |
 | Referência   | [`api-contract`](../../rules/api-contract.md) §1 a §6 e §10; [`docs/erp-cabecalho-versao.md`](../../../docs/erp-cabecalho-versao.md); [`docs/fiscal-v2/10`](../../../docs/fiscal-v2/10-pendencias-e-divergencias-notabig.md) U1; [`docs/fiscal-v2/02`](../../../docs/fiscal-v2/02-planejamento-nfe-mvp.md) §2.5 (porta de direitos com adaptador em `infra/legado/`); controller de referência `apps/api/src/modulos/backup/http/erp-backups.controller.ts` |
 
+> **Revisão 1 (2026-12-14) — o teste de conformidade muda de pasta (decisão do usuário):** a spec mandava criar `plataforma/seguranca/testes/rotas-do-erp-padrao.test.ts` subindo os módulos `backup` e `fiscal`. Isso é **impossível**: a regra `plataforma-nao-conhece-modulos` do dependency-cruiser proíbe qualquer arquivo de `src/plataforma/` (testes inclusive) de importar `src/modulos/` (confirmado com um arquivo de prova: `npm run fronteiras` falha com 1 violação). O teste passa a ficar em **`apps/api/testes/rotas-do-erp-padrao.test.ts`**, fora do `src/` (onde já moram `testes/contrato`, `testes/fronteiras` e `testes/mutacao`) e dentro do projeto `integracao` do Vitest (`testes/**/*.test.ts`), que precisa de PostgreSQL. Os casos P4 e P5 não mudam. A listagem das rotas (`DiscoveryService`) fica dentro do próprio teste (nenhum arquivo novo de produção). O teste do decorator (P1 a P3) continua em `plataforma/seguranca/testes/`, porque não importa módulo nenhum. Nada em `vitest.config.ts` nem em `.dependency-cruiser.cjs` mudou.
+>
+> **Revisão 2 (2026-12-14) — o decorator devolve `hwid`, o backup chama de `hwidDoToken`:** §6.A.2 dizia que `licencaDoToken(req)` "vira `licenca`". Mas os casos de uso do backup recebem o campo `hwidDoToken`, e o decorator devolve `hwid` (§6.A.1). O controller do backup ganhou uma conversão de uma linha (`entradaDa(licenca)`), só de nome. Nenhuma resposta, guard ou esquema mudou.
+
 ## 1. Objetivo
 
 O ERP da loja já tem uma "porta de entrada" padronizada no sistema novo: `/v2/erp/*`, com token RS256 da licença, `X-ERP-Versao` obrigatório, sucesso em `{ data }` e erro em `{ erro: { codigo, mensagem, detalhes } }`. O **backup** usa isso. O **fiscal não tem nenhuma rota assim** (só admin). Esta spec faz duas coisas:
@@ -39,7 +43,7 @@ Em uma frase: **o ERP pede, a plataforma decide o CNPJ e o ambiente**, com as me
 |---------|------|-------|
 | `apps/api/src/plataforma/seguranca/licenca-do-erp.decorator.ts` | criar | Decorator de parâmetro `@LicencaDoErp()`: devolve `{ licencaId, hwid }` do `req.erp` |
 | `apps/api/src/plataforma/seguranca/testes/licenca-do-erp.decorator.test.ts` | criar | Casos P1 a P3 |
-| `apps/api/src/plataforma/seguranca/testes/rotas-do-erp-padrao.test.ts` | criar | Conformidade: toda rota `/v2/erp/*` é `@RotaDoErp()` e toda `@RotaDoErp()` está em `/v2/erp/*` (casos P4 e P5) |
+| `apps/api/testes/rotas-do-erp-padrao.test.ts` | criar | Conformidade: toda rota `/v2/erp/*` é `@RotaDoErp()` e toda `@RotaDoErp()` está em `/v2/erp/*` (casos P4 e P5). **Fora do `src/`** (Revisão 1) |
 | `apps/api/src/modulos/backup/http/erp-backups.controller.ts` | alterar | Remove a função `licencaDoToken`; usa `@LicencaDoErp()`. **Nenhuma resposta muda** |
 | `docs/erp-v2-padrao.md` | criar | A página de referência do padrão (§6.A.3) |
 | `apps/api/src/modulos/fiscal/dominio/direito-fiscal.ts` | criar | Regra pura: a licença pode usar o fiscal? |
@@ -170,7 +174,7 @@ export const LicencaDoErp = createParamDecorator(
 4. Quem decide o quê: **licença, CNPJ, ambiente e servidor vêm do token e da base, nunca do corpo**.
 5. Checklist "criei uma rota do ERP" (o do `api-contract` §10, só a parte do ERP) e a lista das rotas do backup e do fiscal.
 
-**6.A.4. Teste de conformidade** (`rotas-do-erp-padrao.test.ts`). Sobe o app de teste com os módulos `backup` e `fiscal`, lê as rotas registradas (o `DiscoveryService` do Nest lista controllers e métodos) e confere por reflexão: (a) toda rota cujo caminho começa com `v2/erp/` tem o carimbo `erp`; (b) todo método com carimbo `erp` está sob `v2/erp/`. É o mesmo espírito do `conferir-rotas-no-boot`: o padrão deixa de ser combinado e vira verificação.
+**6.A.4. Teste de conformidade** (`apps/api/testes/rotas-do-erp-padrao.test.ts`, ver a Revisão 1). Sobe o app de teste com os módulos `backup` e `fiscal`, lê as rotas registradas (o `DiscoveryService` do Nest lista controllers e métodos) e confere por reflexão: (a) toda rota cujo caminho começa com `v2/erp/` tem o carimbo `erp`; (b) todo método com carimbo `erp` está sob `v2/erp/`. É o mesmo espírito do `conferir-rotas-no-boot`: o padrão deixa de ser combinado e vira verificação.
 
 ### 6.B. Parte B — o fiscal
 
@@ -266,7 +270,7 @@ async emitir(
 ## 9. Critérios de aceite
 
 - [ ] `@LicencaDoErp()` existe, falha alto sem `@RotaDoErp()`, e o backup o usa; os testes do backup e as 50 gravações de contrato (`legado-erp`) continuam verdes, e o `openapi.json` do backup não muda
-- [ ] O teste de conformidade falha de propósito se uma rota `/v2/erp/*` perder o `@RotaDoErp()` (prova com um controller de teste)
+- [ ] O teste de conformidade (`apps/api/testes/rotas-do-erp-padrao.test.ts`) falha de propósito se uma rota `/v2/erp/*` perder o `@RotaDoErp()` (prova com um controller de teste)
 - [ ] `docs/erp-v2-padrao.md` existe e as rotas do backup e do fiscal estão listadas
 - [ ] As 12 rotas `/v2/erp/fiscal/*` respondem como a §4, com `{ data }`/`{ erro }` e os códigos da §4.3
 - [ ] Sem `X-ERP-Versao` → 400 `ERP_VERSAO_AUSENTE`; sem token → 401; máquina revogada → 401 `LICENCA_HWID_REVOGADO` (mesmo com o corpo errado)
@@ -285,7 +289,7 @@ async emitir(
 2. P2: `hwid` ausente no token vem `null` (não texto vazio).
 3. P3: sem `req.erp`, lança o erro de programação.
 
-**`plataforma/seguranca/testes/rotas-do-erp-padrao.test.ts`**
+**`apps/api/testes/rotas-do-erp-padrao.test.ts`** (projeto `integracao`; Revisão 1)
 4. P4: todas as rotas `v2/erp/*` do app (backup + fiscal) têm o carimbo `erp`.
 5. P5: todo método com carimbo `erp` está sob `v2/erp/`; um controller de teste fora do padrão faz o teste falhar.
 

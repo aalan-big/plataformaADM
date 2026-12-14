@@ -5,11 +5,12 @@
 // estão no domínio. O pipe global já validou o corpo; a plataforma embrulha a
 // resposta em { data } e transforma os erros em { erro }.
 // ============================================================================
-import { Body, Controller, Get, HttpCode, Param, Post, Req, Res, UseGuards } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, Param, Post, Res, UseGuards } from '@nestjs/common'
 import { ApiTags } from '@nestjs/swagger'
-import type { Request, Response } from 'express'
+import type { Response } from 'express'
 import { RespostaV2 } from '../../../plataforma/http/openapi'
 import { RotaDoErp } from '../../../plataforma/seguranca/decorators'
+import { LicencaDoErp, type LicencaDoToken } from '../../../plataforma/seguranca/licenca-do-erp.decorator'
 import { ConfirmarEnvio } from '../aplicacao/confirmar-envio'
 import { ConsultarStatus } from '../aplicacao/consultar-status'
 import { SolicitarEnvio } from '../aplicacao/solicitar-envio'
@@ -20,10 +21,10 @@ import {
 } from './esquemas'
 import { MaquinaNaoRevogadaGuard } from './maquina-nao-revogada.guard'
 
-// Quem é a licença e a máquina, lidos do token pelo guard global (o corpo nunca decide isso).
-function licencaDoToken(req: Request) {
-  return { licencaId: req.erp?.licencaId ?? '', hwidDoToken: req.erp?.hwid ?? null }
-}
+// Quem é a licença e a máquina vem do decorator @LicencaDoErp() (lido do token pelo guard global:
+// o corpo nunca decide isso). Os casos de uso do backup chamam o hwid de "hwidDoToken"; esta conversão
+// só troca esse nome e não "pesca" mais nada da requisição (padrão comum do ERP, FIS-09 parte A).
+const entradaDa = (licenca: LicencaDoToken) => ({ licencaId: licenca.licencaId, hwidDoToken: licenca.hwid })
 
 @ApiTags('backup (ERP)') // agrupa as rotas na documentação OpenAPI
 @Controller('v2/erp/backups')
@@ -40,18 +41,18 @@ export class ErpBackupsController {
   @Get('status')
   @RotaDoErp() // token RS256 da licença + X-ERP-Versao
   @RespostaV2(respostaDoStatus, 'StatusDoBackup')
-  status(@Req() req: Request) {
-    return this.consultarStatus.executar(licencaDoToken(req))
+  status(@LicencaDoErp() licenca: LicencaDoToken) {
+    return this.consultarStatus.executar(entradaDa(licenca))
   }
 
   @Post('envios')
   @RotaDoErp()
   @RespostaV2(respostaDoEnvio, 'RespostaDoEnvio', 201)
   @RespostaV2(respostaDoEnvio, 'RespostaDoEnvioSemCriar', 200)
-  async pedirEnvio(@Req() req: Request, @Body() corpo: PedidoDeEnvioDto, @Res({ passthrough: true }) res: Response) {
+  async pedirEnvio(@LicencaDoErp() licenca: LicencaDoToken, @Body() corpo: PedidoDeEnvioDto, @Res({ passthrough: true }) res: Response) {
     // "passthrough" deixa a plataforma continuar cuidando da resposta; só mudamos o status.
     const resposta = await this.solicitarEnvio.executar({
-      ...licencaDoToken(req),
+      ...entradaDa(licenca),
       tipo: corpo.tipo === 'full' ? 'FULL' : 'FRAGMENTO', // a API recebe em minúsculas; o domínio usa o nome do banco
       ciclo: corpo.ciclo,
       tamanhoBytes: corpo.tamanhoBytes,
@@ -67,15 +68,15 @@ export class ErpBackupsController {
   @HttpCode(200) // POST responde 201 por padrão; confirmar não cria nada
   @RotaDoErp()
   @RespostaV2(respostaDaConfirmacao, 'RespostaDaConfirmacao')
-  confirmar(@Req() req: Request, @Param() parametros: ParametroDoEnvioDto, @Body() corpo: ConfirmacaoDto) {
-    return this.confirmarEnvio.executar({ licencaId: licencaDoToken(req).licencaId, uploadId: parametros.uploadId, ok: corpo.ok, erro: corpo.erro })
+  confirmar(@LicencaDoErp() licenca: LicencaDoToken, @Param() parametros: ParametroDoEnvioDto, @Body() corpo: ConfirmacaoDto) {
+    return this.confirmarEnvio.executar({ licencaId: licenca.licencaId, uploadId: parametros.uploadId, ok: corpo.ok, erro: corpo.erro })
   }
 
   @Post('restauracoes')
   @HttpCode(200) // só gera links de download; nada é criado
   @RotaDoErp()
   @RespostaV2(respostaDaRestauracao, 'RespostaDaRestauracao')
-  restaurar(@Req() req: Request, @Body() corpo: PedidoDeRestauracaoDto) {
-    return this.solicitarRestauracao.executar({ ...licencaDoToken(req), ciclo: corpo.ciclo })
+  restaurar(@LicencaDoErp() licenca: LicencaDoToken, @Body() corpo: PedidoDeRestauracaoDto) {
+    return this.solicitarRestauracao.executar({ ...entradaDa(licenca), ciclo: corpo.ciclo })
   }
 }
