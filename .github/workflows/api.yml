@@ -57,9 +57,7 @@ jobs:
       - name: Build
         run: npm run build --workspace=apps/api
 
-      # AVISO, ainda não bloqueia: as vulnerabilidades de hoje estão em pacotes que o legado
-      # também usa (Express do Nest, multer, zod). A correção conjunta é a PLAT-12, e o audit
-      # verde é obrigatório antes da virada do backup (backup SPEC-07).
-      - name: npm audit (aviso até a PLAT-12)
-        continue-on-error: true
+      # Vulnerabilidade alta ou crítica nas dependências de produção QUEBRA o CI (PLAT-12; achado S7).
+      # Era só aviso até a PLAT-12 atualizar o Nest, o Zod e o que eles trazem nos dois lados.
+      - name: npm audit
         run: npm audit --workspace=apps/api --omit=dev --audit-level=high

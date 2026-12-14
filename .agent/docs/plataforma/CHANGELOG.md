@@ -1,5 +1,20 @@
 # Plataforma — Histórico de alterações
 
+## 2026-12-09 — PLAT-12 Atualização de segurança das dependências
+
+**Módulos afetados:** plataforma (legado e sistema novo)
+**Onde:** `apps/api/package.json`, `apps/server/package.json`, `packages/schemas/package.json`, `package-lock.json`, `.github/workflows/api.yml`, `apps/api/src/plataforma/http/traduzir-erros-do-zod.ts`
+
+### Alterado
+- Nest 11.1.19 → **11.2.12** e Zod 4.4.3 → **4.6.7**, com versão fixa nos dois lados (o legado e o `packages/schemas` tinham `"*"`, achado S7).
+- Pacotes indiretos corrigidos: `proxy-addr` 2.0.8, `body-parser` 2.4.0, `qs` 6.17.1, `multer` 2.5.0. `npm audit` de produção do `apps/api`: **0 vulnerabilidades**.
+- O `npm audit` do CI passou a **bloquear** (sai o `continue-on-error`).
+- Tradutor de erros do `/v2` usa `z.locales.ptBR()`: no Zod 4.6 o `pt` virou português de Portugal.
+- `openapi.json` regerado (o `datetime()` do Zod 4.6 exige segundos).
+
+### Verificado
+- 50 gravações de contrato do backup iguais (legado e adaptador); legado 309 testes e `tsc` sem erro; sistema novo 307 testes.
+
 ## 2026-12-02 — PLAT-11 nginx, PM2 e deploy com CI verde
 
 **Módulos afetados:** plataforma (infra)

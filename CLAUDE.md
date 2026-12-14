@@ -124,7 +124,7 @@ já carregado chamaria o `db:push`, que agora recusa produção e pararia o depl
 O nginx da VPS decide quem responde cada rota com os arquivos de `infra/nginx/` (hoje: `/v2/` no sistema novo, todo o resto no
 legado). Virar e voltar uma rota está em `infra/nginx/README.md`; mexer no nginx de produção é decisão do usuário.
 Há CI só para o sistema novo (`.github/workflows/api.yml`: tipos, fronteiras, OpenAPI, testes com PostgreSQL, build e `npm audit`
-como aviso até a PLAT-12); o legado e o painel ainda não têm.
+bloqueante desde a PLAT-12); o legado e o painel ainda não têm.
 
 ## Idioma
 

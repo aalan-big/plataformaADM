@@ -5,7 +5,7 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "dependencies": {
-    "zod": "*"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "*",
