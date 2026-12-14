@@ -2,6 +2,18 @@
 
 > Acumulado, mais recente no topo. Uma entrada por spec concluída (ou por mudança de comportamento na trilha leve). Skill `doc` §7.2.
 
+## 2026-12-14 — Correção: corrida da mesma ref com a numeração semeada (achada no CI do PR #9)
+
+**Módulos afetados:** fiscal
+**Onde:** apps/api
+
+### Corrigido
+- Duas emissões **simultâneas** da mesma ref, com `numero` informado e o contador da série já semeado, davam 409 `NUMERO_JA_USADO` para a segunda (a trava `FOR UPDATE` a fazia ler o número já com a nota da primeira, que tem a mesma ref). Agora a segunda recebe 409 `REF_EM_PROCESSAMENTO`, como sem contador. Ajuste em `RegistroDeNotasPrisma.reservarNumeroECriar`; a versão em memória já se comportava assim.
+- Testes de integração do fiscal limpam também `fiscal.numeracao` e `fiscal.inutilizacao` antes de cada teste: o banco de teste é o mesmo para todos os arquivos, e um contador deixado por outro arquivo mudava o caminho do teste 11 (a ordem dos arquivos no CI não é a da máquina local). Teste novo 11b cobre a corrida com o contador.
+
+### Verificação (resultado real, 2026-12-14)
+- Sem a correção, o 11b falha com o mesmo erro do CI; com ela, passa. `typecheck` sem erros, `fronteiras` sem violações, `openapi:conferir` em dia, `npm run test:api`: **86 arquivos, 825 testes, todos verdes**.
+
 ## 2026-12-14 — FIS-07 Numeração, inutilização e reconciliação (segunda série concluída)
 
 **Módulos afetados:** fiscal (+ `plataforma/config` com 2 variáveis e uma migração do `apps/api`)

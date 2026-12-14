@@ -21,10 +21,15 @@ beforeAll(() => {
   registro = new RegistroDeNotasPrisma(prisma)
 })
 afterAll(async () => { await prisma.onModuleDestroy() })
-// Cada teste começa com a tabela do módulo vazia (só fiscal.nota, nunca o public).
+// Cada teste começa com as tabelas do módulo vazias (só o schema fiscal, nunca o public).
+// O banco de teste é o MESMO para todos os arquivos de integração: sem limpar a numeracao e a
+// inutilizacao, um contador deixado por outro arquivo mudava o caminho da emissão aqui (a ordem
+// dos arquivos no CI não é a mesma da máquina local).
 beforeEach(async () => {
   await prisma.eventoDaNota.deleteMany({}) // FIS-05: os eventos apontam para a nota (RESTRICT): saem primeiro
   await prisma.nota.deleteMany({})
+  await prisma.inutilizacao.deleteMany({}) // FIS-07: faixas inutilizadas
+  await prisma.numeracao.deleteMany({}) //    FIS-07: contadores das séries
 })
 
 const novo = (mudar: Record<string, unknown> = {}) => ({
@@ -83,7 +88,8 @@ describe('RegistroDeNotasPrisma', () => {
 
 // Critério 11: duas emissões simultâneas da mesma ref nova, com o banco de verdade.
 describe('EmitirNota com o registro no banco (corrida da mesma ref)', () => {
-  it('11. um registro só; uma chamada cria (201) e a outra recebe 409 REF_EM_PROCESSAMENTO sem chamar a NotaBig', async () => {
+  // A corrida em si; os dois "it" abaixo a rodam sem e com o contador da série.
+  async function corridaDaMesmaRef(): Promise<void> {
     // "Barreira": segura cada busca até as DUAS chegarem. Assim as duas emissões veem "não existe"
     // e disputam a criação de verdade no banco (sem depender da sorte do agendamento).
     let liberar!: () => void
@@ -107,5 +113,18 @@ describe('EmitirNota com o registro no banco (corrida da mesma ref)', () => {
     expect((recusou[0] as PromiseRejectedResult).reason).toMatchObject({ codigo: 'REF_EM_PROCESSAMENTO', tipo: 'CONFLITO' })
     expect(emissor.emissoes).toHaveLength(1) // só quem criou chamou a NotaBig
     expect(await prisma.nota.count()).toBe(1)
+  }
+
+  it('11. um registro só; uma chamada cria (201) e a outra recebe 409 REF_EM_PROCESSAMENTO sem chamar a NotaBig', async () => {
+    await corridaDaMesmaRef() // sem contador: quem resolve é a unicidade (cnpj, ref) do banco
+  })
+
+  it('11b. o mesmo com a numeração da série semeada: a segunda NÃO recebe NUMERO_JA_USADO pela nota da primeira', async () => {
+    // Com o contador, a trava FOR UPDATE enfileira as duas: a segunda vê o número 1 já com a nota
+    // da primeira (mesma ref). Antes da correção isso virava 409 NUMERO_JA_USADO (falhou no CI).
+    await prisma.numeracao.create({ data: { cnpjEmitente: '11222333000181', ambiente: 2, modelo: 55, serie: 1, numeroInicial: 1, proximoNumero: 1 } })
+    await corridaDaMesmaRef()
+    // O contador avançou uma vez só (a segunda não gravou nada).
+    expect((await prisma.numeracao.findFirstOrThrow()).proximoNumero).toBe(2)
   })
 })

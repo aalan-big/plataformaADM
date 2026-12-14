@@ -24,6 +24,10 @@ afterAll(async () => { await prisma.onModuleDestroy() })
 beforeEach(async () => {
   await prisma.eventoDaNota.deleteMany({})
   await prisma.nota.deleteMany({})
+  // O banco de teste é compartilhado entre os arquivos: limpa também o que a FIS-07 grava
+  // (faixas e contadores), para nenhum resto de outro arquivo mudar o caminho destes testes.
+  await prisma.inutilizacao.deleteMany({})
+  await prisma.numeracao.deleteMany({})
 })
 
 // Cria uma nota direto no banco, na situação e com o atualizadaEm escolhidos.

@@ -57,6 +57,12 @@ export class RegistroDeNotasPrisma implements RegistroDeNotas {
         const precisaSaber = contador !== null && numeroInformado !== null && numeroInformado < contador.proximoNumero
         const situacao = precisaSaber ? await this.situacaoDoNumero(tx, novo, numeroInformado as number) : null
 
+        // 2b. Corrida da MESMA ref com número informado: a trava do passo 1 faz a segunda chamada esperar
+        //     a primeira terminar; quando ela lê o número, ele já está com a nota da primeira, que tem a
+        //     MESMA ref. Isso não é "número ocupado por outra nota": é a mesma emissão em andamento, então
+        //     a resposta certa é REF_EM_USO (vira 409 REF_EM_PROCESSAMENTO), como sem contador.
+        if (situacao?.livre === false && situacao.refQueUsa === novo.ref) return { tipo: 'REF_EM_USO' } as const
+
         // 3. A decisão é do domínio.
         const decisao = decidirNumero(contador, numeroInformado, situacao)
         if (decisao.tipo !== 'USAR') return decisao // nada foi gravado: a transação termina sem mudanças
