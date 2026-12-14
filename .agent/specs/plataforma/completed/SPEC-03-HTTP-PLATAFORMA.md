@@ -9,6 +9,8 @@
 | Bloqueia     | PLAT-04; backup SPEC-03 e SPEC-05 |
 | Referência   | [acordo](../../../docs/plataforma/ACORDO.md) D-08, D-09, D-10, D-11, D-12; regra `api-contract` §4, §5 e §7; fatos F4, F11, F12 |
 
+> **Revisão 2 (2026-12-09) — PLAT-12:** com o Zod 4.6, o tradutor usa `z.locales.ptBR()` (o `pt` virou português de Portugal). Os exemplos desta spec com "Muito pequeno: esperado que number fosse >=1024" passam a ser "Pequeno demais: esperava que o número fosse >= 1024".
+>
 > **Revisão 1 (2026-12-01) — implementação:**
 > - A resposta documentada no OpenAPI usa o decorator `@RespostaV2(schema, 'Nome', status)` de `plataforma/http/openapi.ts`, que já embrulha o schema em `{ data }`, em vez de `@ZodResponse` + helper. O `@ZodResponse` validaria a saída sem o envelope e exigiria um interceptor a mais.
 > - O tipo `REQUISICAO_INVALIDA` (400) entrou na tabela, junto com os outros 8.

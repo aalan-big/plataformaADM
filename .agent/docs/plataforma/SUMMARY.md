@@ -1,10 +1,10 @@
 # Plataforma — Resumo da implementação
 
-_Última atualização: 2026-12-02 (PLAT-01 a PLAT-11)_
+_Última atualização: 2026-12-09 (PLAT-01 a PLAT-12, série completa)_
 
 ## Onde o módulo está
 
-**Blocos 1 e 2 concluídos, menos a PLAT-12.** O `apps/api` existe, compila em `strict`, sobe na porta 3002 e tem CI verde no GitHub. Nenhuma rota de produção usa o sistema novo ainda. Do Portão A, o legado registra as chamadas (PLAT-08), tem o aviso de versão mínima (PLAT-09) e migrações de verdade (PLAT-10); a infraestrutura da VPS (nginx por rota, PM2 com três processos, deploy com CI verde) está pronta no repositório (PLAT-11), **aplicada na VPS só quando o usuário seguir os roteiros**. Falta a atualização de segurança das dependências (PLAT-12).
+**Blocos 1 e 2 concluídos (PLAT-01 a PLAT-12).** O `apps/api` existe, compila em `strict`, sobe na porta 3002 e tem CI verde no GitHub. Nenhuma rota de produção usa o sistema novo ainda. Do Portão A, o legado registra as chamadas (PLAT-08), tem o aviso de versão mínima (PLAT-09) e migrações de verdade (PLAT-10); a infraestrutura da VPS (nginx por rota, PM2 com três processos, deploy com CI verde) está pronta no repositório (PLAT-11), **aplicada na VPS só quando o usuário seguir os roteiros**. As dependências de produção estão sem vulnerabilidade alta, e o CI bloqueia se aparecer outra (PLAT-12).
 
 ## O que está pronto
 
@@ -21,6 +21,7 @@ _Última atualização: 2026-12-02 (PLAT-01 a PLAT-11)_
 | Legado | `426 ERP_DESATUALIZADO` com `ERP_VERSAO_MINIMA` | PLAT-09 |
 | Legado | Migração de base (`prisma migrate deploy`); `db:push` recusa produção | PLAT-10 |
 | Infra | `infra/nginx/` (rota por rota), `infra/pm2.config.js` (`api`, `web`, `api-nova`), `infra/deploy.sh` | PLAT-11 |
+| Dependências | Nest 11.2.12 e Zod 4.6.7 fixos nos dois lados; `npm audit` bloqueante no CI | PLAT-12 |
 
 ## Arquivos principais
 
@@ -41,7 +42,7 @@ _Última atualização: 2026-12-02 (PLAT-01 a PLAT-11)_
 
 ## Pendências conhecidas
 
-- **PLAT-12** (segurança das dependências, legado e novo): a partir de 2026-12-09 (lembrete agendado); até lá o `npm audit` do CI é só aviso.
 - **Na VPS, antes do primeiro `npm run deploy` novo (usuário):** seguir `docs/migracao-de-base-legado.md` (o deploy cancela sem isso); `SERVER_URL=https://api.startbig.com.br` no `apps/web/.env`; `apps/api/.env` criado a partir do `.env.example`; `pm2 install pm2-logrotate`; aplicar `infra/nginx/` conforme o README (guardar o `server { }` atual antes). Nessa primeira vez, `git pull` e depois `bash infra/deploy.sh` (o `npm run deploy` antigo pararia no `db:push`).
 - ERP desktop: cabeçalho `X-ERP-Versao` pela próxima versão (`docs/erp-cabecalho-versao.md`).
+- Zod 4.6: o `datetime()` exige segundos; conferir antes de validar data vinda do ERP (aprendizado em `docs/_shared/learn/`).
 - Instalar dependências com o npm 11 (aprendizado em `docs/_shared/learn/`).

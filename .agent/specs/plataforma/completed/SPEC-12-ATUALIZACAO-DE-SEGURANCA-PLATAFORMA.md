@@ -2,12 +2,19 @@
 
 | Campo        | Valor |
 |--------------|-------|
-| Status       | Backlog |
+| Status       | Concluída (2026-12-09) |
 | Lugar        | Legado (`apps/server`) + sistema novo (`apps/api`) + `package-lock.json` |
 | Fase         | 0 · Fundação — bloco 2 |
 | Dependências | Só começa a partir de **2026-12-09** (o NestJS 11.2.12, que corrige o `multer`, foi publicado em 2026-11-25 e precisa de duas semanas) |
 | Bloqueia     | backup SPEC-01 (as gravações devem ser feitas com as versões corrigidas) e backup SPEC-07 (virada exige audit verde) |
 | Referência   | Decisão do usuário em 2026-12-01 (PLAT-06); achado **S7** do code review; regra `legacy-server` §1 (atualizar dependência por vulnerabilidade é permitido no legado) |
+
+> **Revisão 1 (2026-12-09) — implementação e decisões do usuário:**
+> - **Decisões do usuário (lote de 2026-12-09):** branch nova `fix/seguranca-dependencias` a partir da `develop`; **Nest 11.2.12 + Zod 4.6.7** (a 4.6.7 é a correção da 4.6.6, publicada um dia depois); versões fixas nos dois lados; gravação que mudar só no texto de `detalhes` pode ser regravada sem perguntar (outras diferenças param).
+> - **Nenhuma gravação mudou:** `legado-confere` e `adaptador-confere` passaram com as 50 gravações do backup.
+> - **O Zod 4.6 trouxe duas mudanças** ([aprendizado](../../../docs/_shared/learn/2026-12-09-zod-4-6-muda-portugues-e-datas.md)): o idioma `pt` virou português de Portugal, então o tradutor do sistema novo passou para `z.locales.ptBR()` (o texto do 422 em `/v2` muda de "Muito pequeno: esperado que number fosse >=1024" para "Pequeno demais: esperava que o número fosse >= 1024"; nenhuma rota `/v2` está no ar); e `datetime()` passou a exigir os segundos, sem efeito hoje (detalhes no aprendizado). O `openapi.json` foi regerado por causa disso.
+> - O `npm update` dos pacotes indiretos também mudou `iconv-lite` 0.7.3, `type-is` 2.1.0 e `content-type` 2.1.0 (todos com mais de duas semanas) e removeu 7 pacotes que as versões antigas do Nest e do `multer` puxavam.
+>
 
 ## 1. Objetivo
 
@@ -61,11 +68,11 @@ Instalar com o npm 11 (`docs/_shared/learn/2026-12-01-npm-10-quebra-com-vitest.m
 
 ## 9. Critérios de aceite
 
-- [ ] `npm audit --workspace=apps/api --omit=dev --audit-level=high` sai com 0
-- [ ] `npm test --workspace=apps/server` e `npx tsc --noEmit -p apps/server/tsconfig.json` sem erro novo
-- [ ] `npm run test:api`, `typecheck` e `fronteiras` verdes
-- [ ] O passo de audit do CI sem `continue-on-error`, e o CI verde
-- [ ] Nenhuma versão no `apps/server/package.json` com `"*"` para os pacotes desta spec
+- [x] `npm audit --workspace=apps/api --omit=dev --audit-level=high` sai com 0
+- [x] `npm test --workspace=apps/server` e `npx tsc --noEmit -p apps/server/tsconfig.json` sem erro novo
+- [x] `npm run test:api`, `typecheck` e `fronteiras` verdes
+- [x] O passo de audit do CI sem `continue-on-error`, e o CI verde
+- [x] Nenhuma versão no `apps/server/package.json` com `"*"` para os pacotes desta spec
 
 ## 10. Casos de teste
 
