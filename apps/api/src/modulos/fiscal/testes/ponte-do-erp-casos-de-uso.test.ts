@@ -135,7 +135,8 @@ describe('InutilizarParaOErpAntigo (caso 14 para a faixa)', () => {
   const resposta = { inutilizacao: { cnpj: '11222333000181', ambiente: 2, modelo: 55, serie: 1, ano: 2026, numeroInicial: 20, numeroFinal: 25, jaEstavaInutilizada: false, codigoSefaz: '102', motivo: 'ok', protocolo: 'p1' }, criadaAgora: true, registro: null }
 
   it('usa o CNPJ e o ambiente da ficha, a UF do corpo e o modelo 55; devolve o resultado neutro', async () => {
-    const executar = vi.fn(async () => resposta)
+    // O mock recebe o argumento (o pedido do caso de uso antigo) para podermos inspecioná-lo abaixo.
+    const executar = vi.fn(async (_entrada: { pedido: Record<string, unknown> }) => resposta)
     const caso = new InutilizarParaOErpAntigo({ executar } as never, new IdempotenciaEmMemoria())
     await expect(caso.executar(pedido)).resolves.toEqual({ ambiente: 2, serie: 1, ano: 2026, numeroInicial: 20, numeroFinal: 25, codigoSefaz: '102', motivo: 'ok', protocolo: 'p1' })
     expect(executar.mock.calls[0]![0].pedido).toMatchObject({ cnpj: '11222333000181', uf: 'CE', ambiente: 2, modelo: 55, ano: null })

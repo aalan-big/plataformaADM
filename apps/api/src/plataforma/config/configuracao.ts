@@ -109,6 +109,9 @@ export const esquemaDaConfiguracao = z.object({
     .default(30),
   // "true" preenche o campo "registro" das respostas de emissão e consulta (só em teste). Padrão false.
   FISCAL_ANEXAR_REGISTRO: booleano,
+  // Segredo das URLs assinadas dos arquivos da nota nas rotas antigas do ERP (fiscal FIS-13 §6.6).
+  // Mínimo de 32 caracteres; obrigatório quando a NotaBig está configurada (conferido logo abaixo).
+  FISCAL_URL_ASSINADA_SEGREDO: textoOpcional,
   // Liga a tarefa que fecha notas paradas em ENVIANDO/PROCESSANDO (fiscal FIS-07 parte c). Nasce
   // DESLIGADA (padrão false), como as tarefas do backup. A linha vazia do .env também conta como false.
   FISCAL_RECONCILIACAO_ATIVA: z.preprocess(vazioViraAusente, booleano),
@@ -150,6 +153,11 @@ export function lerConfiguracao(ambiente: NodeJS.ProcessEnv = process.env): Conf
   // é erro de digitação, não escolha. A mensagem cita os NOMES, nunca o valor.
   if (Boolean(dados.NOTABIG_URL_BASE) !== Boolean(dados.NOTABIG_TOKEN))
     throw new Error('Configuração inválida — a API não sobe:\n- NOTABIG_URL_BASE e NOTABIG_TOKEN devem ser preenchidas juntas')
+
+  // Fiscal (FIS-13 §5.2): com a NotaBig ligada, as rotas antigas do ERP devolvem URLs assinadas de arquivo;
+  // sem o segredo (ou com um segredo curto) a nota sairia SEM PDF e XML. Por isso a API não sobe. Só o NOME aparece.
+  if (dados.NOTABIG_URL_BASE && (dados.FISCAL_URL_ASSINADA_SEGREDO ?? '').length < 32)
+    throw new Error('Configuração inválida — a API não sobe:\n- FISCAL_URL_ASSINADA_SEGREDO é obrigatória (mínimo 32 caracteres) quando a NotaBig está configurada')
 
   // Fiscal (FIS-07 §6.3.2): a idade mínima da reconciliação tem de passar do tempo máximo de uma
   // chamada à NotaBig. Senão a tarefa poderia consultar uma nota que ainda está sendo emitida agora.

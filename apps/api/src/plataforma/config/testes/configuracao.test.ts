@@ -97,11 +97,25 @@ describe('lerConfiguracao — fiscal (NotaBig)', () => {
     expect(config.FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS).toBe(15)
   })
 
+  // Segredo falso das URLs assinadas (FIS-13): 32 caracteres, o mínimo.
+  const SEGREDO_DA_URL = 's'.repeat(32)
+
   it('1b. URL e token preenchidos juntos são aceitos; texto vazio conta como ausente', () => {
-    const config = lerConfiguracao({ ...ambienteValido(), NOTABIG_URL_BASE: URL_FALSA, NOTABIG_TOKEN: TOKEN_FALSO, NOTABIG_CHAVE_TESTE: '' })
+    const config = lerConfiguracao({ ...ambienteValido(), NOTABIG_URL_BASE: URL_FALSA, NOTABIG_TOKEN: TOKEN_FALSO, NOTABIG_CHAVE_TESTE: '', FISCAL_URL_ASSINADA_SEGREDO: SEGREDO_DA_URL })
     expect(config.NOTABIG_URL_BASE).toBe(URL_FALSA)
     expect(config.NOTABIG_CHAVE_TESTE).toBeUndefined()
     expect(lerConfiguracao({ ...ambienteValido(), NOTABIG_URL_BASE: '', NOTABIG_TOKEN: '' }).NOTABIG_URL_BASE).toBeUndefined()
+  })
+
+  it('1c. com a NotaBig configurada, o segredo das URLs assinadas é obrigatório (mínimo 32) e a mensagem cita só o NOME', () => {
+    const comNotabig = { ...ambienteValido(), NOTABIG_URL_BASE: URL_FALSA, NOTABIG_TOKEN: TOKEN_FALSO }
+    expect(() => lerConfiguracao(comNotabig)).toThrow(/FISCAL_URL_ASSINADA_SEGREDO é obrigatória/)
+    expect(() => lerConfiguracao({ ...comNotabig, FISCAL_URL_ASSINADA_SEGREDO: '' })).toThrow(/FISCAL_URL_ASSINADA_SEGREDO é obrigatória/)
+    expect(() => lerConfiguracao({ ...comNotabig, FISCAL_URL_ASSINADA_SEGREDO: 'curto' })).toThrow(/FISCAL_URL_ASSINADA_SEGREDO é obrigatória/)
+    expect(() => lerConfiguracao({ ...comNotabig, FISCAL_URL_ASSINADA_SEGREDO: 'curto' })).not.toThrow(/curto/) // o valor nunca aparece
+    expect(lerConfiguracao({ ...comNotabig, FISCAL_URL_ASSINADA_SEGREDO: SEGREDO_DA_URL }).FISCAL_URL_ASSINADA_SEGREDO).toBe(SEGREDO_DA_URL)
+    // Sem NotaBig o segredo é opcional (a API sobe como antes).
+    expect(lerConfiguracao(ambienteValido()).FISCAL_URL_ASSINADA_SEGREDO).toBeUndefined()
   })
 
   it('2. URL sem token (ou token sem URL) derruba o boot citando as duas variáveis', () => {

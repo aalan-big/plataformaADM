@@ -24,7 +24,7 @@ import { configuracaoDeTeste } from '../src/plataforma/seguranca/testes/apoio'
 import {
   ARMAZENAMENTO_NA_NUVEM, BACKUP_REPOSITORIO, BackupModule, LICENCAS_DO_BACKUP, REGISTRO_DE_AUDITORIA,
 } from '../src/modulos/backup/backup.module'
-import { FiscalModule, LICENCAS_DO_FISCAL, NUMERACAO, REGISTRO_DE_EVENTOS, REGISTRO_DE_INUTILIZACOES, REGISTRO_DE_NOTAS } from '../src/modulos/fiscal/fiscal.module'
+import { ASSINATURAS_DAS_NOTAS, FICHA_FISCAL, FiscalModule, IDEMPOTENCIA_DO_ERP, LICENCAS_DO_FISCAL, NUMERACAO, REGISTRO_DE_EVENTOS, REGISTRO_DE_INUTILIZACOES, REGISTRO_DE_NOTAS } from '../src/modulos/fiscal/fiscal.module'
 
 // Uma rota achada nos controllers: o caminho completo, o carimbo de segurança e onde ela está no código.
 type RotaAchada = { verbo: string; caminho: string; carimbo: unknown; onde: string }
@@ -96,6 +96,10 @@ async function descobrirRotasDosModulos() {
     .overrideProvider(REGISTRO_DE_INUTILIZACOES).useValue({})
     .overrideProvider(NUMERACAO).useValue({})
     .overrideProvider(LICENCAS_DO_FISCAL).useValue({}) // a leitura da licença (SQL do legado)
+    // FIS-13: as peças da ponte das rotas antigas (tabelas novas e a ficha do legado) também ficam vazias.
+    .overrideProvider(IDEMPOTENCIA_DO_ERP).useValue({})
+    .overrideProvider(ASSINATURAS_DAS_NOTAS).useValue({})
+    .overrideProvider(FICHA_FISCAL).useValue({})
     .compile()
   return listarRotas(modulo.get(DiscoveryService))
 }

@@ -16,7 +16,8 @@ import { RegistroDeRequisicaoMiddleware } from '../../../../plataforma/logs/regi
 import { conferirRotasNoBoot } from '../../../../plataforma/seguranca/conferir-rotas-no-boot'
 import { SegurancaModule } from '../../../../plataforma/seguranca/seguranca.module'
 import { configuracaoDeTeste, tokenDoAdmin } from '../../../../plataforma/seguranca/testes/apoio'
-import { FiscalModule, LICENCAS_DO_FISCAL, NUMERACAO, REGISTRO_DE_EVENTOS, REGISTRO_DE_INUTILIZACOES, REGISTRO_DE_NOTAS, RELOGIO } from '../../fiscal.module'
+import { ASSINATURAS_DAS_NOTAS, FICHA_FISCAL, FiscalModule, IDEMPOTENCIA_DO_ERP, LICENCAS_DO_FISCAL, NUMERACAO, REGISTRO_DE_EVENTOS, REGISTRO_DE_INUTILIZACOES, REGISTRO_DE_NOTAS, RELOGIO } from '../../fiscal.module'
+import { AssinaturasEmMemoria, FichaFiscalEmMemoria, IdempotenciaEmMemoria } from '../em-memoria/ponte-em-memoria'
 import { LicencasDoFiscalEmMemoria } from '../em-memoria/licencas-do-fiscal-em-memoria'
 import { RelogioParado } from '../em-memoria/portas-em-memoria'
 import { RegistroDeEventosEmMemoria } from '../em-memoria/registro-de-eventos-em-memoria'
@@ -44,6 +45,10 @@ function trocasPadrao(): Troca[] {
     [NUMERACAO, new NumeracaoEmMemoria(notas, faixas)],
     // FIS-09: a leitura da licença (SQL do legado) também fica em memória; os testes das rotas do ERP trocam por uma com licenças.
     [LICENCAS_DO_FISCAL, new LicencasDoFiscalEmMemoria()],
+    // FIS-13: idempotência, assinaturas e ficha da ponte das rotas antigas também ficam em memória (sem PostgreSQL).
+    [IDEMPOTENCIA_DO_ERP, new IdempotenciaEmMemoria()],
+    [ASSINATURAS_DAS_NOTAS, new AssinaturasEmMemoria()],
+    [FICHA_FISCAL, new FichaFiscalEmMemoria()],
   ]
 }
 
