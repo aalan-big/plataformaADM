@@ -1,6 +1,6 @@
 # ADR-002 — O fiscal ganha rotas `/v2/erp/fiscal/*` (interface do ERP) antes de o ERP poder usá-las
 
-- **Status:** Proposta (2026-12-14), aguardando aprovação do usuário
+- **Status:** Aceita em 2026-12-14 (texto aprovado pelo usuário)
 - **Módulos afetados:** `fiscal`; `plataforma` (um decorator de apoio, spec FIS-09 parte A); `backup` (refatoração sem mudar comportamento)
 - **Muda parcialmente:** [ADR-001 do fiscal](./ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), decisão 2.1 ("só rotas `/v2/fiscal/*` com `@RotaDoAdmin()`")
 

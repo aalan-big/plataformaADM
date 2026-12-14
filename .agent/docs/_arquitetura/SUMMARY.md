@@ -2,7 +2,7 @@
 
 > Reescrito (não acumulado) sempre que uma fase muda de situação, um módulo vira rota no nginx ou um portão é atravessado (skill `strangler` §7). O plano está em [`README.md`](./README.md).
 
-_Última atualização: 2026-12-12 (fase 3: série do fiscal FIS-01 a FIS-04 concluída; falta a verificação real em homologação)_
+_Última atualização: 2026-12-14 (fase 3: ADR-002 do fiscal aceita, FIS-09 aprovada; falta a verificação real em homologação)_
 
 ## Fase atual
 
@@ -16,7 +16,7 @@ _Última atualização: 2026-12-12 (fase 3: série do fiscal FIS-01 a FIS-04 con
 | Portão A | — | Fechado | — | |
 | 1 | `backup` | Construção completa em `apps/api` (antes do Portão A, [ADR-001](../backup/adr/ADR-001-CONSTRUIR-ANTES-DO-PORTAO-A.md)): domínio, infra, 7 rotas `/v2`, tarefas (desligadas), chave no legado e as 7 rotas antigas no `legado-erp` com 50 contratos verdes. Faltam BKP-07 (virada), 08 e 09 | 0 | Módulo modelo. Virada exige Portão A, acesso à VPS e contratos verdes no CI (LIC-05 dispensada, [ADR-003](../backup/adr/ADR-003-REPOSITORIO-E-UM-FORK-VIRADA-DEPOIS.md)). BKP-10 (logs da restauração) concluída |
 | 2 | `comunicacao` | Não iniciada | 0 | |
-| 3 | `fiscal` | Construção antecipada aprovada ([ADR-001 do fiscal](../fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), 2026-12-12): **em construção** desde 2026-12-12: 4 specs (FIS-01 a 04, NotaBig, só `/v2` de admin em homologação), as 4 concluídas (a FIS-01 criou a base Prisma do `apps/api`, que a backup SPEC-09 reaproveita; a FIS-04 tem a primeira migração dele, `fiscal.nota`). Falta a verificação real em homologação | 0 | Ligar o ERP e virar `/erp/fiscal/*` seguem a ordem das fases. Dependência Prisma aprovada (FIS-01) |
+| 3 | `fiscal` | Construção antecipada aprovada ([ADR-001 do fiscal](../fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), 2026-12-12): **em construção** desde 2026-12-12: 4 specs (FIS-01 a 04, NotaBig, só `/v2` de admin em homologação), as 4 concluídas (a FIS-01 criou a base Prisma do `apps/api`, que a backup SPEC-09 reaproveita; a FIS-04 tem a primeira migração dele, `fiscal.nota`). Falta a verificação real em homologação. **Ampliação aceita em 2026-12-14 ([ADR-002](../fiscal/adr/ADR-002-ROTAS-V2-DO-ERP-ANTES-DA-ORDEM.md)):** rotas `/v2/erp/fiscal/*` (interface do ERP) a construir pela FIS-09, ainda sem uso pelo ERP | 0 | Ligar o ERP e virar `/erp/fiscal/*` seguem a ordem das fases. Dependência Prisma aprovada (FIS-01) |
 | 4 | `identidade`, `catalogo` | Não iniciada | 0 | |
 | 5 | `licenca` | Não iniciada | 0 | |
 | 6 | `cobranca`, `parceiros` | Não iniciada | 0 | |

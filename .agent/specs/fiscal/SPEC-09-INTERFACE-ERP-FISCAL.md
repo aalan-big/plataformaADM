@@ -2,9 +2,9 @@
 
 | Campo        | Valor |
 |--------------|-------|
-| Status       | Backlog (proposta de 2026-12-14, aguardando aprovação) |
+| Status       | Backlog (aprovada em 2026-12-14 com as recomendações das perguntas Q-1 a Q-5; a ativar) |
 | Lugar        | Sistema novo (`apps/api/src/modulos/fiscal/`, `apps/api/src/plataforma/seguranca/`, `apps/api/src/modulos/backup/http/`); docs em `docs/` |
-| Fase         | 3 · Fiscal, construção antecipada ([ADR-001](../../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md)), **ampliada pela [ADR-002 do fiscal](../../docs/fiscal/adr/ADR-002-ROTAS-V2-DO-ERP-ANTES-DA-ORDEM.md) (Proposta: precisa ser aceita antes de ativar esta spec)** |
+| Fase         | 3 · Fiscal, construção antecipada ([ADR-001](../../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md)), **ampliada pela [ADR-002 do fiscal](../../docs/fiscal/adr/ADR-002-ROTAS-V2-DO-ERP-ANTES-DA-ORDEM.md) (aceita em 2026-12-14)** |
 | Dependências | FIS-01 a FIS-07 (concluídas), PLAT-04 (guard do ERP), backup BKP-03 (a interface que serve de modelo). Para o teste real: janela da NotaBig até 2026-12-19 e `.env` do usuário |
 | Bloqueia     | Ponte `legado-erp` do fiscal (agora **FIS-13**, ver Revisão 6 do índice), FIS-10 (franquia/cota: precisa da licença resolvida aqui) |
 | Referência   | [`api-contract`](../../rules/api-contract.md) §1 a §6 e §10; [`docs/erp-cabecalho-versao.md`](../../../docs/erp-cabecalho-versao.md); [`docs/fiscal-v2/10`](../../../docs/fiscal-v2/10-pendencias-e-divergencias-notabig.md) U1; [`docs/fiscal-v2/02`](../../../docs/fiscal-v2/02-planejamento-nfe-mvp.md) §2.5 (porta de direitos com adaptador em `infra/legado/`); controller de referência `apps/api/src/modulos/backup/http/erp-backups.controller.ts` |
