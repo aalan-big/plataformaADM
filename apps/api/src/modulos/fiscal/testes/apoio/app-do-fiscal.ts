@@ -16,7 +16,8 @@ import { RegistroDeRequisicaoMiddleware } from '../../../../plataforma/logs/regi
 import { conferirRotasNoBoot } from '../../../../plataforma/seguranca/conferir-rotas-no-boot'
 import { SegurancaModule } from '../../../../plataforma/seguranca/seguranca.module'
 import { configuracaoDeTeste, tokenDoAdmin } from '../../../../plataforma/seguranca/testes/apoio'
-import { FiscalModule, NUMERACAO, REGISTRO_DE_EVENTOS, REGISTRO_DE_INUTILIZACOES, REGISTRO_DE_NOTAS, RELOGIO } from '../../fiscal.module'
+import { FiscalModule, LICENCAS_DO_FISCAL, NUMERACAO, REGISTRO_DE_EVENTOS, REGISTRO_DE_INUTILIZACOES, REGISTRO_DE_NOTAS, RELOGIO } from '../../fiscal.module'
+import { LicencasDoFiscalEmMemoria } from '../em-memoria/licencas-do-fiscal-em-memoria'
 import { RelogioParado } from '../em-memoria/portas-em-memoria'
 import { RegistroDeEventosEmMemoria } from '../em-memoria/registro-de-eventos-em-memoria'
 import { NumeracaoEmMemoria } from '../em-memoria/numeracao-em-memoria'
@@ -41,6 +42,8 @@ function trocasPadrao(): Troca[] {
     [REGISTRO_DE_EVENTOS, new RegistroDeEventosEmMemoria()],
     [REGISTRO_DE_INUTILIZACOES, faixas],
     [NUMERACAO, new NumeracaoEmMemoria(notas, faixas)],
+    // FIS-09: a leitura da licença (SQL do legado) também fica em memória; os testes das rotas do ERP trocam por uma com licenças.
+    [LICENCAS_DO_FISCAL, new LicencasDoFiscalEmMemoria()],
   ]
 }
 

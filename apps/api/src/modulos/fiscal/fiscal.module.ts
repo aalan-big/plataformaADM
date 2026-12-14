@@ -1,5 +1,5 @@
 // ============================================================================
-// Módulo Nest do fiscal (fiscal FIS-01; FIS-02 a FIS-04 registram as peças
+// Módulo Nest do fiscal (fiscal FIS-01; as demais specs registram as peças
 // delas aqui): liga cada porta à implementação de verdade e monta os casos de uso.
 //
 // Os casos de uso são classes comuns (sem decorators do Nest): aqui eles são
@@ -9,6 +9,7 @@
 // ============================================================================
 import { Module, type Provider } from '@nestjs/common'
 import type { Logger } from 'pino'
+import { BancoDeDados } from '../../plataforma/banco/banco-de-dados'
 import { CONFIGURACAO, type Configuracao } from '../../plataforma/config/configuracao'
 import { LOGGER } from '../../plataforma/logs/logger'
 import { BaixarArquivo } from './aplicacao/baixar-arquivo'
@@ -17,6 +18,7 @@ import { CadastrarCertificado } from './aplicacao/certificado/cadastrar-certific
 import { ConferirCertificado } from './aplicacao/certificado/conferir-certificado'
 import { ConferirNota } from './aplicacao/conferir-nota'
 import { ConfirmarNota } from './aplicacao/confirmar-nota'
+import { ConsultarConfigFiscal } from './aplicacao/consultar-config-fiscal'
 import { ConsultarNota } from './aplicacao/consultar-nota'
 import { ConsultarToken } from './aplicacao/consultar-token'
 import { CorrigirNota } from './aplicacao/corrigir-nota'
@@ -25,16 +27,23 @@ import { InutilizarNumeros } from './aplicacao/inutilizar-numeros'
 import { ConsultarNumeracao } from './aplicacao/numeracao/consultar-numeracao'
 import { SemearNumeracao } from './aplicacao/numeracao/semear-numeracao'
 import type { OpcoesDoFiscal } from './aplicacao/opcoes-do-fiscal'
+import { ResolverEmitente } from './aplicacao/resolver-emitente'
 import { ResultadoDoEvento } from './aplicacao/resultado-do-evento'
 import { ReconciliarNotasPendentes } from './aplicacao/tarefas/reconciliar-notas-pendentes'
 import { ArquivosController } from './http/arquivos.controller'
 import { CertificadosController } from './http/certificados.controller'
+import { ErpFiscalController } from './http/erp-fiscal.controller'
+import { ErpFiscalGuard } from './http/erp-fiscal.guard'
+import { ErpNfeArquivosController } from './http/erp-nfe-arquivos.controller'
+import { ErpNfeEventosController } from './http/erp-nfe-eventos.controller'
+import { ErpNfeController } from './http/erp-nfe.controller'
 import { EuController } from './http/eu.controller'
 import { EventosController } from './http/eventos.controller'
 import { InutilizacaoController } from './http/inutilizacao.controller'
 import { NumeracaoController } from './http/numeracao.controller'
 import { NfeController } from './http/nfe.controller'
 import { DiarioPino } from './infra/diario-pino'
+import { LicencasDoFiscalSql } from './infra/legado/licencas-do-fiscal-sql'
 import { ArquivosNotabig } from './infra/notabig/arquivos-notabig'
 import { ClienteHttpNotabig } from './infra/notabig/cliente-http'
 import { CofreNotabig } from './infra/notabig/cofre-notabig'
@@ -61,6 +70,7 @@ export const ARQUIVOS_FISCAIS = Symbol('ArquivosFiscais') // FIS-06: XML e PDF d
 export const REGISTRO_DE_EVENTOS = Symbol('RegistroDeEventos') // FIS-05: cancelamento e cartas
 export const REGISTRO_DE_INUTILIZACOES = Symbol('RegistroDeInutilizacoes') // FIS-07 parte b
 export const NUMERACAO = Symbol('Numeracao') // FIS-07 parte a: o contador de cada série
+export const LICENCAS_DO_FISCAL = Symbol('LicencasDoFiscal') // FIS-09: a licença e a ficha fiscal, lidas do legado
 
 // Atalho: "para criar <Classe>, chame new Classe(...) com estas dependências, nesta ordem".
 function casoDeUso<T>(Classe: new (...args: never[]) => T, dependencias: (symbol | Function)[]): Provider {
@@ -102,6 +112,8 @@ const portas: Provider[] = [
   { provide: REGISTRO_DE_INUTILIZACOES, useClass: RegistroDeInutilizacoesPrisma },
   // O contador de números de cada série, em fiscal.numeracao (FIS-07 parte a).
   { provide: NUMERACAO, useClass: NumeracaoPrisma },
+  // A licença e a ficha fiscal, lidas (só leitura) das tabelas do legado (FIS-09). Na fase 5 vira licenca.obterDireitos.
+  { provide: LICENCAS_DO_FISCAL, useFactory: (banco: BancoDeDados) => new LicencasDoFiscalSql(banco), inject: [BancoDeDados] },
   // O diário dos casos de uso escreve no log da API (pino).
   { provide: DIARIO, useFactory: (logger: Logger) => new DiarioPino(logger), inject: [LOGGER] },
 ]
@@ -125,13 +137,21 @@ const casosDeUso: Provider[] = [
   casoDeUso(SemearNumeracao, [NUMERACAO, OPCOES_DO_FISCAL]),
   // Inutilização de faixas (FIS-07 parte b).
   casoDeUso(InutilizarNumeros, [EMISSOR_FISCAL, REGISTRO_DE_NOTAS, REGISTRO_DE_INUTILIZACOES, RELOGIO, DIARIO, OPCOES_DO_FISCAL]),
+  // Interface do ERP (FIS-09): quem é o emitente (pela licença) e a config. A config nem recebe a NotaBig.
+  casoDeUso(ResolverEmitente, [LICENCAS_DO_FISCAL, RELOGIO]),
+  casoDeUso(ConsultarConfigFiscal, [RELOGIO, OPCOES_DO_FISCAL]),
   // Tarefa de reconciliação de notas pendentes (FIS-07 parte c).
   casoDeUso(ReconciliarNotasPendentes, [REGISTRO_DE_NOTAS, EMISSOR_FISCAL, CONSULTA_DO_TOKEN, ConfirmarNota, RELOGIO, DIARIO, OPCOES_DO_FISCAL]),
 ]
 
 @Module({
-  controllers: [EuController, CertificadosController, NfeController, ArquivosController, EventosController, InutilizacaoController, NumeracaoController],
+  controllers: [
+    EuController, CertificadosController, NfeController, ArquivosController, EventosController, InutilizacaoController, NumeracaoController,
+    // As rotas do ERP (FIS-09): /v2/erp/fiscal/*.
+    ErpFiscalController, ErpNfeController, ErpNfeEventosController, ErpNfeArquivosController,
+  ],
   // TarefasAgendadasDoFiscal liga (ou remove) a agenda da reconciliação no boot (FIS-07 §6.3.6).
-  providers: [...portas, ...casosDeUso, TarefasAgendadasDoFiscal],
+  // ErpFiscalGuard: o guard das rotas do ERP (o Nest o cria e entrega o ResolverEmitente a ele).
+  providers: [...portas, ...casosDeUso, TarefasAgendadasDoFiscal, ErpFiscalGuard],
 })
 export class FiscalModule {}

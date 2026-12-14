@@ -24,7 +24,7 @@ import { configuracaoDeTeste } from '../src/plataforma/seguranca/testes/apoio'
 import {
   ARMAZENAMENTO_NA_NUVEM, BACKUP_REPOSITORIO, BackupModule, LICENCAS_DO_BACKUP, REGISTRO_DE_AUDITORIA,
 } from '../src/modulos/backup/backup.module'
-import { FiscalModule, NUMERACAO, REGISTRO_DE_EVENTOS, REGISTRO_DE_INUTILIZACOES, REGISTRO_DE_NOTAS } from '../src/modulos/fiscal/fiscal.module'
+import { FiscalModule, LICENCAS_DO_FISCAL, NUMERACAO, REGISTRO_DE_EVENTOS, REGISTRO_DE_INUTILIZACOES, REGISTRO_DE_NOTAS } from '../src/modulos/fiscal/fiscal.module'
 
 // Uma rota achada nos controllers: o caminho completo, o carimbo de segurança e onde ela está no código.
 type RotaAchada = { verbo: string; caminho: string; carimbo: unknown; onde: string }
@@ -95,17 +95,19 @@ async function descobrirRotasDosModulos() {
     .overrideProvider(REGISTRO_DE_EVENTOS).useValue({})
     .overrideProvider(REGISTRO_DE_INUTILIZACOES).useValue({})
     .overrideProvider(NUMERACAO).useValue({})
+    .overrideProvider(LICENCAS_DO_FISCAL).useValue({}) // a leitura da licença (SQL do legado)
     .compile()
   return listarRotas(modulo.get(DiscoveryService))
 }
 
 describe('padrão das rotas do ERP (/v2/erp/*)', () => {
-  it('P4. toda rota v2/erp/* do app (backup + fiscal) tem o carimbo erp', async () => {
+  it('P4. toda rota v2/erp/* do app (backup + fiscal) tem o carimbo erp, e há rotas do ERP nos dois módulos', async () => {
     const rotas = await descobrirRotasDosModulos()
     const doErp = rotas.filter(r => r.caminho.startsWith('v2/erp/'))
 
     // Sanidade: o teste enxerga as rotas de verdade (se listasse zero, passaria sem provar nada).
     expect(doErp.some(r => r.caminho.startsWith('v2/erp/backups/'))).toBe(true)
+    expect(doErp.filter(r => r.caminho.startsWith('v2/erp/fiscal/'))).toHaveLength(12) // as 12 rotas da FIS-09
 
     // O que importa: nenhuma rota fora do padrão. Se falhar, a mensagem lista cada rota.
     expect(violacoesDoPadrao(rotas)).toEqual([])
