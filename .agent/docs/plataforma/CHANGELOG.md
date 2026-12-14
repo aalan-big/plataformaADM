@@ -1,5 +1,21 @@
 # Plataforma — Histórico de alterações
 
+## 2026-12-14 — Prisma 7.10.1 e `npm audit` verde de novo
+
+**Módulos afetados:** plataforma (dependências); o legado também usa a CLI do Prisma da raiz
+**Onde:** `apps/api/package.json`, `package.json` (raiz), `package-lock.json`
+
+### Alterado
+- `prisma`, `@prisma/client` e `@prisma/adapter-pg` do `apps/api`: **7.8.0 → 7.10.1** (versão exata). A CLI da raiz (`^7`) passou a resolver para a mesma 7.10.1. Tira do caminho as versões vulneráveis de `hono`, `@hono/node-server`, `fast-uri`, `mysql2`, `valibot` e `deepmerge-ts`.
+- `cross-spawn` (dependência interna da CLI do Prisma): 7.0.6 → 7.1.2, dentro da faixa já aceita.
+- **`overrides` novo na raiz: `effect` em 3.22.6.** O `@prisma/config` 7.10.1 fixa o `effect` em 3.20.0 (vulnerável: ReDoS, GHSA-7589-6fvf-x4pw), e nenhuma versão do Prisma 7 corrige isso. A 3.22.6 é a última da linha 3 (sem quebra de compatibilidade). **Tirar o override** quando um Prisma novo trouxer `effect` acima de 3.22.0.
+
+### Motivo
+- O passo `npm audit` do CI (bloqueante desde a PLAT-12) passou a falhar em todas as branches (`develop` inclusive) com 11 alertas publicados depois do merge do PR #7: 1 crítico, 7 altos. Todos vinham da CLI do Prisma.
+
+### Verificação (resultado real, 2026-12-14)
+- `npm audit --workspace=apps/api --omit=dev --audit-level=high`: **0 vulnerabilidades**. `npm ci` (npm 10) instala sem erro; `prisma validate` ok nos dois schemas; `typecheck`, `fronteiras`, `openapi:conferir` e build do `apps/api` ok; tipos do legado ok; `npm run test:api`: 86 arquivos, 825 testes verdes (a integração roda o `prisma migrate deploy` da 7.10.1 de verdade).
+
 ## 2026-12-13 — Guard de admin do `/v2` confere o papel ADMIN (DV-35)
 
 **Módulos afetados:** plataforma (segurança); fiscal e backup (as rotas deles passam a exigir ADMIN)
