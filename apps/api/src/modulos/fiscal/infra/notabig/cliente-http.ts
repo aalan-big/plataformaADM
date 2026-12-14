@@ -272,6 +272,21 @@ export class ClienteHttpNotabig {
   // A linha de log da chamada (§6.11). Nível: info no sucesso e nas recusas comuns;
   // warn quando o problema é nosso ou de limite (401, 403, 404, 429) ou num 5xx devolvido
   // (uma recusa definitiva, ex.: prazo de cancelamento); error quando é INCERTO.
+  // Lê uma resposta 2xx com o "mapper" da rota (ex.: lerConferencia). Se a NotaBig respondeu
+  // fora do formato, o mapper lança INCERTO com os campos que falharam; aqui isso vira UMA linha
+  // de ERRO no log, antes de o erro seguir para o caso de uso (que responde 503
+  // NOTABIG_RESPOSTA_INESPERADA). Sem isto, o log só mostrava "SUCESSO" e a causa se perdia.
+  lerResposta<T>(pedido: PedidoParaANotabig, resposta: RespostaDaNotabig, ler: () => T): T {
+    try {
+      return ler()
+    } catch (erro) {
+      if (erro instanceof ErroDoProvedor && erro.desfecho === 'INCERTO')
+        // "inicio" = agora: a duração da chamada já está na linha de SUCESSO; esta é só o diagnóstico.
+        this.registrar(pedido, resposta.status, 'INCERTO', performance.now(), { motivo: erro.message })
+      throw erro
+    }
+  }
+
   private registrar(pedido: PedidoParaANotabig, status: number | null, desfecho: string, inicio: number, mais: Record<string, unknown> = {}) {
     const extras = { ...pedido.extrasDoLog }
     if (typeof extras.cnpj === 'string') extras.cnpj = mascararCnpj(extras.cnpj)

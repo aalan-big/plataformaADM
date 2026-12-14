@@ -2,6 +2,15 @@
 
 > Acumulado, mais recente no topo. Uma entrada por spec concluída (ou por mudança de comportamento na trilha leve). Skill `doc` §7.2.
 
+## 2026-12-14 — Diagnóstico da resposta 2xx fora do formato (trilha leve)
+
+**Módulos afetados:** fiscal
+**Onde:** apps/api
+
+### Corrigido
+- Uma resposta de sucesso da NotaBig fora do formato esperado (relatado no `POST /v2/fiscal/nfe/conferir`) virava 503 `NOTABIG_RESPOSTA_INESPERADA` **sem nenhuma pista no log**: a linha da chamada dizia `SUCESSO` e os campos que falharam se perdiam. Agora sai uma linha de erro com o campo e o problema (`modelo: esperado number, veio string`), sem valores. Vale para todas as rotas do fiscal (`cliente-http.ts` `lerResposta`, `mapper-resposta.ts` `respostaForaDoFormato`).
+- Testes: `emissor-notabig.test.ts` (2b) e `rotas-v2.test.ts` (conferência com 200 fora do formato).
+
 ## 2026-12-14 — Correção: corrida da mesma ref com a numeração semeada (achada no CI do PR #9)
 
 **Módulos afetados:** fiscal

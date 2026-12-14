@@ -61,6 +61,22 @@ describe('EmissorNotabig.conferir', () => {
     expect([erro.desfecho, erro.statusHttp]).toEqual(['INCERTO', 200])
   })
 
+  it('2b. 200 fora do formato → INCERTO e UMA linha de erro no log com o campo e o problema (sem os valores)', async () => {
+    // A NotaBig respondeu 200, mas com "modelo" em texto e sem "chave": hoje isso virava 503 sem pista nenhuma.
+    falsa.responder = () => ({ status: 200, corpo: { ...respostaOk, modelo: '55', chave: undefined } })
+    const { emissor, log } = montar()
+    const erro = await erroDe(emissor.conferir({ ...contexto, pedido }))
+    expect([erro.desfecho, erro.statusHttp]).toEqual(['INCERTO', 200])
+    const linha = log.linhas().find(l => l.desfecho === 'INCERTO')
+    expect(linha).toMatchObject({ tipo: 'notabig', rota: '/nfe/conferir', status: 200, level: 50, idNaNotabig: contexto.idDaRequisicao })
+    // O motivo diz QUAL campo e O QUE veio (só o tipo): modelo veio texto, chave não veio.
+    expect(linha?.motivo).toMatch(/modelo: esperado number, veio string/)
+    expect(linha?.motivo).toMatch(/chave: esperado string, veio undefined/)
+    // Nenhum valor da resposta vai para o log.
+    expect(log.texto()).not.toContain(XML)
+    expect(log.texto()).not.toContain('"55"')
+  })
+
   it('3. 422 conta com errors e duas divergências → campos na ordem da §4.3', async () => {
     falsa.responder = () => ({
       status: 422,

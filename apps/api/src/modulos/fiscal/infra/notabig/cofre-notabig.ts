@@ -7,7 +7,7 @@
 // ============================================================================
 import type { Contexto } from '../../aplicacao/portas/consulta-do-token'
 import type { CertificadoAtivo, CofreDeCertificados, Segredo } from '../../aplicacao/portas/cofre-de-certificados'
-import type { ClienteHttpNotabig } from './cliente-http'
+import type { ClienteHttpNotabig, PedidoParaANotabig } from './cliente-http'
 import { erroDaNotabig } from './mapper-erros'
 import { lerCertificado } from './mapper-resposta'
 
@@ -21,7 +21,8 @@ export class CofreNotabig implements CofreDeCertificados {
   constructor(private readonly cliente: ClienteHttpNotabig) {}
 
   async cadastrar({ cnpj, certificado, senha, ...contexto }: Contexto & { cnpj: string; certificado: Segredo; senha: Segredo }): Promise<CertificadoAtivo> {
-    const resposta = await this.cliente.enviar({
+    // O pedido com nome: o mesmo objeto vai para o "lerResposta" (diagnóstico no log).
+    const pedidoHttp: PedidoParaANotabig = {
       metodo: 'POST',
       caminho: '/certificados',
       rotaParaOLog: '/certificados',
@@ -30,13 +31,15 @@ export class CofreNotabig implements CofreDeCertificados {
       ...contexto,
       extrasDoLog: { cnpj },
       extrasDaResposta: (status, corpo) => (status < 300 ? validadeParaOLog(corpo) : {}),
-    })
+    }
+    const resposta = await this.cliente.enviar(pedidoHttp)
     if (resposta.status >= 300) throw erroDaNotabig(resposta, contexto.idDaRequisicao)
-    return lerCertificado(resposta.status, resposta.corpo, contexto.idDaRequisicao)
+    return this.cliente.lerResposta(pedidoHttp, resposta, () => lerCertificado(resposta.status, resposta.corpo, contexto.idDaRequisicao))
   }
 
   async buscarAtivo({ cnpj, ...contexto }: Contexto & { cnpj: string }): Promise<CertificadoAtivo | null> {
-    const resposta = await this.cliente.enviar({
+    // O pedido com nome: o mesmo objeto vai para o "lerResposta" (diagnóstico no log).
+    const pedidoHttp: PedidoParaANotabig = {
       metodo: 'GET',
       caminho: `/certificados/${encodeURIComponent(cnpj)}`, // o CNPJ vai no caminho, codificado
       rotaParaOLog: '/certificados/{cnpj}', //                    no log, só o padrão da rota
@@ -45,9 +48,10 @@ export class CofreNotabig implements CofreDeCertificados {
       // 404: ou não há certificado ativo, ou a chave de teste está errada (FIS-02 §4.3). A dica vai
       // só para o log (a resposta fica limpa); o suporte confere com o GET /v2/fiscal/eu.
       extrasDaResposta: (status, corpo) => (status === 404 ? { possivelChaveDeTeste: true } : status < 300 ? validadeParaOLog(corpo) : {}),
-    })
+    }
+    const resposta = await this.cliente.enviar(pedidoHttp)
     if (resposta.status === 404) return null
     if (resposta.status >= 300) throw erroDaNotabig(resposta, contexto.idDaRequisicao)
-    return lerCertificado(resposta.status, resposta.corpo, contexto.idDaRequisicao)
+    return this.cliente.lerResposta(pedidoHttp, resposta, () => lerCertificado(resposta.status, resposta.corpo, contexto.idDaRequisicao))
   }
 }

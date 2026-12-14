@@ -231,6 +231,14 @@ const CONFERIR = '/v2/fiscal/nfe/conferir'
 describe('POST /v2/fiscal/nfe/conferir', () => {
   beforeEach(() => { falsa.responder = () => ({ status: 200, corpo: conferenciaDaNotabig }) })
 
+  it('200 da NotaBig fora do formato → 503 NOTABIG_RESPOSTA_INESPERADA e o log diz QUAL campo veio diferente', async () => {
+    falsa.responder = () => ({ status: 200, corpo: { ...conferenciaDaNotabig, modelo: '55', xml: null } })
+    const { status, corpo } = await chamar(comNotabig.url, CONFERIR, doAdmin(), umPedido())
+    expect([status, corpo.erro.codigo, corpo.erro.detalhes]).toEqual([503, 'NOTABIG_RESPOSTA_INESPERADA', null])
+    const linha = comNotabig.log.linhas().filter(l => l.rota === '/nfe/conferir' && l.desfecho === 'INCERTO').at(-1)
+    expect(linha?.motivo).toBe('resposta fora do formato: modelo: esperado number, veio string; xml: esperado string, veio null')
+  })
+
   it('1. corpo do exemplo → 200 com os 6 campos em camelCase (também dentro de itens e totais)', async () => {
     const { status, corpo } = await chamar(comNotabig.url, CONFERIR, doAdmin(), umPedido())
     expect(status).toBe(200)

@@ -35,6 +35,8 @@
 > - **`plataforma/banco/prisma.ts`:** `ClienteDoPrisma` estende o `PrismaClient` gerado (provider `ClienteDoPrisma` no `BancoModule`, global).
 > - **Fora da lista (arquivos de apoio de teste):** `modulos/fiscal/testes/apoio/notabig-falsa.ts` (a NotaBig falsa em `node:http`), `testes/apoio/log-capturado.ts` (logger que guarda as linhas) e `testes/em-memoria/portas-em-memoria.ts` (relógio parado, opções e `ConsultaDoToken` em memória). O `.gitignore` ficou em `apps/api/.gitignore` (novo).
 
+> **Revisão (2026-12-14) — diagnóstico da resposta 2xx fora do formato (trilha leve):** quando a NotaBig responde 2xx fora do formato esperado (§6.6), a linha de log da chamada já tinha saído como `SUCESSO` e os campos que falharam ficavam só na mensagem interna do `ErroDoProvedor`, descartada na tradução para `NOTABIG_RESPOSTA_INESPERADA`: o suporte não tinha como saber a causa. Agora o cliente HTTP lê a resposta pelo `lerResposta(pedido, resposta, ler)` e, se a leitura falha, escreve **uma linha de erro** (`desfecho: INCERTO`, mesmo `rota` e `idNaNotabig`) com `motivo` = cada campo e o problema, só com **tipos** e valores aceitos, nunca o valor recebido (ex.: `resposta fora do formato: modelo: esperado number, veio string`). Vale para todos os adaptadores (token, certificado, conferência, emissão, consulta, cancelamento, carta e inutilização). A resposta ao admin não muda.
+
 ## 1. Objetivo
 
 Criar o esqueleto do módulo `fiscal` no sistema novo e tudo o que as specs seguintes reaproveitam:

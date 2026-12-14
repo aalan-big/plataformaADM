@@ -24,11 +24,28 @@ const respostaDoEu = z.looseObject({
   token_vence_em: z.iso.datetime({ offset: true }), // data e hora ISO 8601 COM fuso
 })
 
+// Descreve UM problema do Zod em PT-BR, para o suporte saber o que a NotaBig mandou diferente.
+// Nunca usa o VALOR recebido (o Zod nem guarda): só o caminho do campo, o tipo esperado e o
+// tipo que veio (ex.: "modelo: esperado number, veio string"), ou a lista de valores aceitos.
+function descreverProblema(problema: z.core.$ZodIssue): string {
+  const campo = problema.path.join('.') || '(corpo)'
+  if (problema.code === 'invalid_type') {
+    // A mensagem padrão do Zod 4 é "Invalid input: expected number, received string": só tipos.
+    const veio = /received (\w+)/.exec(problema.message)?.[1] ?? 'outro tipo'
+    return `${campo}: esperado ${problema.expected}, veio ${veio}`
+  }
+  // Valor fora da lista (ex.: situação desconhecida): mostra só os valores ACEITOS.
+  if (problema.code === 'invalid_value') return `${campo}: valor fora da lista (aceitos: ${problema.values.map(String).join('|')})`
+  // Qualquer outro problema: só o tipo do problema (ex.: invalid_union, too_small), nunca a mensagem.
+  return `${campo}: ${problema.code}`
+}
+
 // Resposta fora do formato → INCERTO, que vira 503 NOTABIG_RESPOSTA_INESPERADA.
-// A mensagem leva só os CAMINHOS dos campos que falharam, nunca os valores recebidos.
+// A mensagem diz QUAL campo falhou e POR QUÊ (só tipos), e o cliente HTTP a grava no log
+// (lerResposta) para o suporte achar a causa. Nunca leva os valores recebidos.
 export function respostaForaDoFormato(erro: z.ZodError, status: number, id: string): ErroDoProvedor {
-  const caminhos = erro.issues.map(problema => problema.path.join('.') || '(corpo)')
-  return new ErroDoProvedor('INCERTO', `resposta fora do formato: ${[...new Set(caminhos)].join(', ')}`, status, [], {}, id)
+  const problemas = [...new Set(erro.issues.map(descreverProblema))]
+  return new ErroDoProvedor('INCERTO', `resposta fora do formato: ${problemas.join('; ')}`, status, [], {}, id)
 }
 
 // GET /eu: lê a resposta da NotaBig e devolve no NOSSO formato.
