@@ -10,7 +10,7 @@ O Plano de Refatoração (§7) pede um lugar onde ficam as decisões do projeto.
 |-----|---------|--------|
 | [ADR-001](../../.agent/docs/_arquitetura/adr/ADR-001-STRANGLER-FIG.md) | Substituição gradual (Strangler Fig) com adaptador para o ERP antigo | Aceita (2026-11-25) |
 | [ADR-002](../../.agent/docs/_arquitetura/adr/ADR-002-MONOLITO-MODULAR.md) | Monólito modular com fronteiras verificadas no CI | Aceita (2026-11-25) |
-| [ADR-003](../../.agent/docs/_arquitetura/adr/ADR-003-STACK.md) | Stack do sistema novo | Aceita (2026-11-25) |
+| [ADR-003](../../.agent/docs/fiscal/adr/ADR-003-PONTE-LEGADO-ERP-DO-FISCAL-NFE-PELA-NOTABIG.md) | Todo `/erp/fiscal/*` passa para a plataforma nova: só NF-e, pela NotaBig, sem a Focus; NFC-e e NFS-e viram 501; exceção de escrita na ficha; virada só depois da FIS-10, 11 e 12 | **Proposta** (2026-12-14) |
 | [ADR-004](../../.agent/docs/_arquitetura/adr/ADR-004-CONTRATOS-DO-PORTAO-A-POR-MODULO.md) | Testes de contrato do Portão A cumpridos por módulo | Aceita (2026-12-01) |
 | [ADR-005](../../.agent/docs/_arquitetura/adr/ADR-005-DOCKER-DEPOIS-DO-LEGADO.md) | Docker: avaliar depois que o legado sair | Proposta (2026-12-01) |
 | [ADR-006](../../.agent/docs/_arquitetura/adr/ADR-006-MIGRACOES-ANTIGAS-ARQUIVADAS.md) | Migrações antigas do legado arquivadas; histórico recomeça numa base única | Aceita (2026-12-01) |

@@ -1,60 +1,63 @@
-# ADR-003 — Ponte `legado-erp` do fiscal: as rotas antigas de NF-e passam a emitir pela NotaBig, loja a loja
+# ADR-003 — Todo o `/erp/fiscal/*` passa para a plataforma nova: só NF-e, pela NotaBig, sem a Focus
 
-- **Status:** **Proposta** (2026-12-14), aguardando aceite do usuário
-- **Módulos afetados:** `fiscal`; `legado-erp` (adaptador novo `legado-erp/fiscal/`); `plataforma` (uma variável de ambiente)
-- **Muda parcialmente:** [ADR-001 do fiscal](./ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), decisão 2.2 (a "ponte `legado-erp`" e o "emitir para as lojas pela NotaBig" esperavam a ordem das fases), e a [ADR-002](./ADR-002-ROTAS-V2-DO-ERP-ANTES-DA-ORDEM.md), decisão 2.2 (que repetiu isso)
+- **Status:** **Proposta** (2026-12-14, reescrita no mesmo dia depois da decisão do usuário), aguardando aceite
+- **Módulos afetados:** `fiscal`; `legado-erp` (adaptador novo `legado-erp/fiscal/`); `plataforma` (duas variáveis de ambiente)
+- **Muda parcialmente:** [ADR-001 do fiscal](./ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), decisão 2.2 (a "ponte `legado-erp`" e o "emitir para as lojas pela NotaBig" esperavam a ordem das fases), e a [ADR-002](./ADR-002-ROTAS-V2-DO-ERP-ANTES-DA-ORDEM.md), decisão 2.2
 
 ## 1. Contexto
 
-O ERP instalado nas lojas chama, hoje, `/erp/fiscal/nfe/{emitir,consultar,cancelar,inutilizar,carta-correcao}` e a plataforma emite pela **Focus NFe**. O pedido do usuário (2026-12-14) é **emitir essas mesmas chamadas pela NotaBig**, recebendo e devolvendo tudo **no formato que o ERP já lê**, sem mudar o ERP.
+O ERP instalado nas lojas chama `/erp/fiscal/*` e hoje a plataforma emite pela **Focus NFe**. **Decisão do usuário (2026-12-14):** a partir de agora só se emite **NF-e**, pela **NotaBig**, o ERP **não muda**, **toda** a rota `/erp/fiscal/` passa a ser atendida pela plataforma nova, e a **Focus deixa de ser paga**. Também decidido: a exigência "fase 2 pronta" da ADR-001 §2.2 está **dispensada** para esta rota; a produção só entra na FIS-11; a cota e a franquia entram na FIS-10 **antes** da virada; a virada é **de todas as lojas de uma vez**.
 
 Fatos que moldam a decisão (conferidos no código):
 
 | Fato | Onde está |
 |------|-----------|
 | O ERP não atualiza junto com este repositório: nenhuma resposta, status ou campo que ele lê pode mudar | `CLAUDE.md`; `.agent/rules/api-contract.md` §8 |
-| O pedido que o ERP monta é o **da Focus** (`{ ref, payload }`). A NotaBig aceita "o mesmo pedido que o ERP monta hoje para a Focus, mais `ambiente`" (mais `modelo`, `numero` e `serie`). A tradução do pedido é pequena | `notabig-openapi-referencia.yml`, schema `PedidoNota`; `packages/schemas/src/fiscal/fiscal.schema.ts:111` |
+| O pedido que o ERP monta é o **da Focus** (`{ ref, payload }`); a NotaBig aceita "o mesmo pedido da Focus, mais `ambiente`" (mais `modelo`, `numero`, `serie`): a tradução é pequena | `notabig-openapi-referencia.yml` (`PedidoNota`); `packages/schemas/src/fiscal/fiscal.schema.ts:111` |
 | A resposta que o ERP lê é o `ResultadoNota` da Focus (16 campos; `status` normalizado, `status_focus` cru, `url_pdf`/`url_xml` públicas) | `apps/server/src/features/fiscal/fiscal-comum.ts` (`mapResultado`) |
-| **O nginx decide pelo caminho, não pela loja.** Virar `/erp/fiscal/nfe/` para o `api-nova` vira para **todas** as lojas ao mesmo tempo | `infra/nginx/` |
-| O legado **não sabe falar com a NotaBig** e não pode aprender (legado congelado). Se a rota voltar ao legado, as notas já emitidas pela NotaBig ficam sem consulta nem cancelamento | `docs/fiscal-v2/02-planejamento-nfe-mvp.md` §2.4, problema 3 |
-| A franquia, a cota, o `emissao_log` e a idempotência do legado moram em tabelas do schema `public` (do legado). A cota e a franquia só barram em **produção** | `fiscal-emissao.service.ts`, `fiscal-cota.service.ts`, `fiscal-franquia.service.ts` |
-| A produção (`ambiente: 1`) continua fora (ADR-001, decisão 3) | ADR-001 |
-| NFC-e e NFS-e continuam na Focus: a NotaBig não faz NFS-e, e a NFC-e é a FIS-08 (não escrita) | decisão do usuário (2026-12-14) |
+| O ERP chama também `config`, `franquia`, `nfe/consumo`, `certificado`, `ativacao`, `csc`, e as rotas `nfce/*` e `nfse/*` | `apps/server/src/features/fiscal/fiscal.controller.ts`, `fiscal-nfse.controller.ts` |
+| A NotaBig (OpenAPI de referência) tem só: `/saude`, `/eu`, `/certificados`, `/nfe`, `/nfe/conferir`, `/nfe/{ref}` (+ eventos e arquivos), `/nfe/inutilizacao`. **Não há** cadastro de empresa, CSC, NFC-e nem NFS-e | `docs/fiscal-v2/notabig-openapi-referencia.yml` |
+| A **ficha fiscal** (`public.empresas_fiscal_config`: CNPJ, ambiente, certificado, CSC) é do legado, e o painel e o legado a leem. As rotas `certificado` e `ativacao` hoje a **gravam** | `fiscal-onboarding.service.ts`; `prisma/schema.prisma` (`EmpresaFiscalConfig`) |
+| A franquia, a cota e o `emissao_log` moram em tabelas do `public`; só barram em **produção** | `fiscal-emissao.service.ts`, `fiscal-cota.service.ts`, `fiscal-franquia.service.ts` |
+| O nginx decide pelo **caminho**: virar `/erp/fiscal/` vale para **todas** as lojas ao mesmo tempo | `infra/nginx/` |
+| O legado não sabe falar com a NotaBig (legado congelado) | `.agent/rules/legacy-server.md` |
 
 ## 2. Decisão (proposta)
 
-1. **Construir** a ponte no `apps/api`, em `legado-erp/fiscal/`, atendendo **só as 5 rotas de NF-e** no formato antigo: `POST /erp/fiscal/nfe/emitir`, `GET .../consultar`, `POST .../cancelar`, `POST .../inutilizar`, `POST .../carta-correcao`. Ela traduz o pedido da Focus para o da NotaBig, **reaproveita os casos de uso da NotaBig já prontos** (FIS-03 a FIS-07) e traduz a resposta para o `ResultadoNota`. Sem regra fiscal nova no adaptador.
-2. **Ficam no legado, sem mudança:** `/erp/fiscal/nfce/*` (NFC-e), `/erp/fiscal/nfse/*` (NFS-e), `/erp/fiscal/nfe/consumo`, `/erp/fiscal/{config,franquia,certificado,ativacao,csc}`. O nginx continua mandando essas rotas ao legado; só os 5 caminhos de NF-e podem ser virados (por caminho exato).
-3. **O provedor é escolhido por loja**, numa tabela do schema `fiscal` (`fiscal.provedor_da_loja`, padrão `FOCUS`), alterada só pelo admin (`/v2/fiscal/provedores/{licencaId}`):
-   - `FOCUS` (padrão): a ponte **repassa** a chamada, sem alterar nada, ao legado (HTTP interno para o `api` da porta 3001, com o mesmo cabeçalho `Authorization`) e devolve a resposta dele **como veio**. Para essas lojas nada muda.
-   - `NOTABIG`: a ponte traduz e emite pela NotaBig.
-4. **Quem emitiu a nota decide quem a consulta e a cancela.** `consultar`, `cancelar` e `carta-correcao` de uma `ref` que existe em `fiscal.nota` (do CNPJ da licença) vão para a NotaBig, **qualquer que seja o provedor atual da loja**; de uma `ref` que não existe lá, vão para o legado (se a loja é `FOCUS`) ou respondem "não encontrada na emissora" (se é `NOTABIG`). Isso resolve o "rollback": voltar uma loja para `FOCUS` não deixa suas notas da NotaBig órfãs.
-5. **Só homologação.** Uma loja só pode ser colocada em `NOTABIG` se a ficha dela estiver no ambiente liberado (`FISCAL_AMBIENTES_LIBERADOS`, hoje só `2`). A produção segue a decisão 3 da ADR-001 (FIS-11 e a ADR de troca de provedor). Por isso a ponte **não conta cota nem franquia** nesta fase (em homologação o legado também não conta).
-6. **A virada no nginx continua do usuário** e continua dependendo dos testes de contrato verdes contra o adaptador (regra `strangler-migration` §2) e do Portão A. **Pergunta ao usuário (Q-2 da FIS-13):** a exigência "fase 2 (`comunicacao`) pronta" da ADR-001 §2.2 é dispensada para esta rota?  Esta ADR **não a dispensa por conta própria**: se o usuário não responder, vale a ordem.
-7. Continuam **fora** (esperando a ordem ou outra ADR): produção, NFC-e, NFS-e, cota, franquia e excedente na NotaBig (FIS-10), semente da numeração a partir da Focus (FIS-12), remoção do fiscal do legado.
+1. A plataforma nova atende **todas** as rotas `/erp/fiscal/*`, no formato antigo, pelo adaptador `legado-erp/fiscal/`:
+   - **NF-e** (`nfe/emitir`, `consultar`, `cancelar`, `inutilizar`, `carta-correcao`): traduz o pedido da Focus, **reaproveita os casos de uso da NotaBig já prontos** (FIS-03 a FIS-07) e devolve o `ResultadoNota`. Spec **FIS-13**.
+   - **`config`, `certificado`, `ativacao`, `csc`:** reimplementadas pelo adaptador, com a NotaBig no lugar da Focus (FIS-13). O CSC e a NFC-e não existem mais: `csc` responde que o recurso não é suportado.
+   - **`franquia` e `nfe/consumo`:** vêm com a cota e a franquia na **FIS-10** (o contrato antigo delas é gravado lá).
+   - **`nfce/*` e `nfse/*`:** respondem, no formato antigo, **501** com `codigo: "DOCUMENTO_NAO_SUPORTADO"` e uma mensagem clara (o mesmo 501 com `codigo` que o ERP já recebe do legado quando um recurso "não está habilitado nesta plataforma").
+2. **Sem provedor por loja e sem repasse ao legado para as rotas ativas.** A plataforma nova é a única que emite. O legado fica no ar (o painel e o `cron` dele continuam) até a FIS-12, mas **não recebe mais** as rotas `/erp/fiscal/`.
+3. **Ordem e portões.** A FIS-13 **constrói** a ponte agora, em **homologação**. **A virada no nginx só acontece depois de:** FIS-10 (cota, franquia, `franquia` e `consumo`), FIS-11 (produção: `ambiente: 1`, a ADR de troca de provedor e a rotação do token), FIS-12 (semente da numeração a partir da última nota da Focus **e** certificado de cada loja no cofre da NotaBig), Portão A (ERP mandando `X-ERP-Versao`) e os testes de contrato verdes. Quem vira e quando é o usuário. A exigência "fase 2 pronta" está **dispensada** (decisão do usuário).
+4. **Exceção de escrita no `public` (precisa do seu aceite explícito).** Para `certificado` e `ativacao` continuarem funcionando e o painel continuar vendo a ficha, o fiscal passa a **gravar** em `public.empresas_fiscal_config`, num **único arquivo** (`fiscal/infra/legado/ficha-fiscal-sql.ts`), só estas colunas: `certificadoStatus`, `certificadoVencimento`, `cscConfigurado` (sempre `false`) e, na `ativacao`, a **criação** da linha (`cnpj`, `razaoSocial`, `inscricaoEstadual`, `ambiente`, `clienteId`). Nenhuma outra coluna, nenhuma outra tabela do `public`. Mesmo desenho da exceção do backup (ADR-002 do backup): vale até a ficha migrar para o schema `fiscal` (FIS-12).
+5. **Notas antigas da Focus.** Uma `ref` que **não** existe em `fiscal.nota` pode ser uma nota emitida pela Focus antes da virada. Responder "não encontrada na emissora" para ela é perigoso: o ERP concluiria que a nota não saiu e **emitiria de novo** (nota em duplicidade). Por isso, durante uma **janela de transição** (padrão 30 dias, definida pelo usuário), `consultar`, `cancelar` e `carta-correcao` de `ref` desconhecida são **repassados ao legado** (`FISCAL_LEGADO_URL`), que ainda tem o token da Focus. Fora da janela (variável vazia), a `ref` desconhecida responde o 404 `NOTA_NAO_ENCONTRADA_NA_EMISSORA`. A Focus só pode ser cancelada **depois** dessa janela e da semana de observação.
+6. **Ensaio sem virar nada.** O `apps/api` já atende as rotas antigas por si; o ensaio com a NotaBig de homologação chama o `api-nova` direto (porta 3002 ou um endereço de ensaio), sem tocar no nginx.
 
 ## 3. Alternativas consideradas
 
 | Alternativa | Por que foi descartada |
 |-------------|------------------------|
-| Virar a rota para **todas** as lojas de uma vez, sem escolha por loja | Sem piloto e sem rollback por loja: um erro afeta toda a base. O nginx não escolhe por loja. Fiscal é risco alto (regra `strangler-migration` §6: nota fiscal por último e com cuidado) |
-| A ponte falar com a **Focus** também (reimplementar `FocusNfeService` no `apps/api`) | Duplica uma integração grande que será removida (ADR de troca de provedor). O repasse ao legado reaproveita o código que já funciona, sem copiá-lo |
-| Ensinar o legado a falar com a NotaBig | Fere o legado congelado (funcionalidade nova) |
-| Escolher o provedor por **variável de ambiente** (todas as lojas) | Mesmo problema da primeira alternativa |
-| Escolher o provedor por **campo novo em `empresas_fiscal_config`** (schema `public`, legado) | Altera o schema do legado (regra `strangler-migration` §2.5). A tabela própria do fiscal evita isso |
+| Provedor por loja, com repasse ao legado para as lojas ainda na Focus (versão anterior desta ADR) | O usuário decidiu migrar todas de uma vez e deixar de pagar a Focus. O repasse permanente prenderia o contrato da Focus |
+| Virar só os 5 caminhos de NF-e e deixar o resto de `/erp/fiscal/` no legado | `config`, `certificado` e `ativacao` dependem da Focus: não deixaria de pagá-la |
+| Reimplementar a Focus no `apps/api` para NFC-e e NFS-e | Contraria a decisão de usar só NF-e; duplica uma integração que será removida |
+| Ensinar o legado a falar com a NotaBig | Fere o legado congelado |
+| Mover a ficha para o schema `fiscal` já na FIS-13 | Muda o painel e o legado ao mesmo tempo (migração de dados). Fica para a FIS-12 |
 
 ## 4. Consequências
 
 - **Aceitas:**
-  - O `apps/api` passa a **chamar o legado por HTTP** (repasse). É um padrão novo, restrito ao fiscal e provisório: some quando o fiscal sair do legado (FIS-12). Se o legado estiver fora do ar, as lojas `FOCUS` ficam sem emitir **pelo mesmo motivo que já ficariam**.
-  - Duas tabelas e uma coluna novas no schema `fiscal` (migração do `apps/api`): provedor da loja, idempotência do ERP e assinatura da nota (duplicidade). Nada no `public`.
-  - Nova variável de ambiente `FISCAL_LEGADO_URL` (endereço do legado para o repasse; padrão `http://127.0.0.1:3001`) e `FISCAL_URL_ASSINADA_SEGREDO` (assina as URLs de arquivo; **obrigatória** quando alguma loja usar `NOTABIG`).
-  - Lojas em `NOTABIG` perdem a tolerância do `ModuloGuard` legado a "token antigo sem módulos" (D-2 da FIS-09): a licença é lida da base a cada chamada.
-  - As notas emitidas pela NotaBig não aparecem no `emissao_log` (painel de saúde fiscal do legado) até a FIS-10.
-- **Efeitos em docs e regras (a aplicar na aceitação):** `docs/decisoes/README.md` (linha da ADR-003); `strangler-migration` §1 (acrescentar à exceção da fase 3 "e a ponte `legado-erp` de NF-e, sem virada"); ADR-001 e ADR-002: nota no topo apontando para esta; `docs/_arquitetura/SUMMARY.md`; `docs/erp-portas-de-entrada.md`.
+  - **NFC-e e NFS-e deixam de funcionar** para qualquer loja que as use (501 com mensagem clara). Antes da virada, rodar o censo (`scripts/censo-fiscal.ts`, que fala com o banco: **só o usuário** roda) para saber quantas lojas serão afetadas.
+  - Depois da janela de transição e do cancelamento da Focus, **não há volta** para o legado nas rotas fiscais. Por isso a ordem: virar, observar, só então cancelar a Focus.
+  - Uma exceção de escrita no `public` (decisão 4), num arquivo, com prazo (FIS-12).
+  - Duas tabelas novas no schema `fiscal` (idempotência do ERP e assinatura da nota) e duas variáveis de ambiente: `FISCAL_URL_ASSINADA_SEGREDO` e `FISCAL_LEGADO_URL` (esta só para a janela de transição).
+  - As notas emitidas pela NotaBig não entram no `emissao_log` do legado; o painel de saúde fiscal dele fica cego até a FIS-10 as trazer para o sistema novo.
+  - O ERP perde a tolerância do `ModuloGuard` a "token antigo sem módulos" (D-2 da FIS-09): a licença é lida da base a cada chamada.
+- **Efeitos em docs e regras (a aplicar na aceitação):** `docs/decisoes/README.md` (linha da ADR-003); `strangler-migration` §1 (exceção da fase 3 passa a incluir a ponte construída, sem virada); ADR-001 e ADR-002: nota no topo apontando para esta; `docs/_arquitetura/SUMMARY.md`; `docs/erp-portas-de-entrada.md`; specs `fiscal/README.md` (FIS-10, FIS-11 e FIS-12 ganham o papel de **portões da virada**).
 
 ## 5. Como reverter
 
-- **Uma loja:** `PUT /v2/fiscal/provedores/{licencaId}` com `FOCUS`. As notas já emitidas pela NotaBig continuam consultáveis e canceláveis pela ponte (decisão 4).
-- **Tudo:** manter (ou devolver) `/erp/fiscal/nfe/*` ao legado no nginx (`infra/nginx/README.md`). Antes de devolver, conferir se há lojas em `NOTABIG` com notas ainda `PROCESSANDO` ou que ainda precisem de cancelamento: depois da volta, o legado não as enxerga.
-- **Código:** remover `legado-erp/fiscal/` e as peças registradas no `fiscal.module.ts`. As tabelas novas podem ficar (vazias).
+- **Antes de cancelar a Focus:** devolver `/erp/fiscal/` ao legado no nginx (`infra/nginx/README.md`). Antes, conferir se há nota da NotaBig `PROCESSANDO` ou que ainda precise de cancelamento: o legado não as enxerga.
+- **Depois de cancelar a Focus:** não há volta para a Focus. O caminho é corrigir pela plataforma nova.
+- **Código:** remover `legado-erp/fiscal/` e as peças registradas no `fiscal.module.ts`; as tabelas novas podem ficar vazias.
