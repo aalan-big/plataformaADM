@@ -14,6 +14,8 @@ Primeira entrega fiscal no sistema novo, pela **NotaBig**: certificado A1, confe
 
 > **Revisão 5 (2026-12-14) — segunda série implementada:** FIS-06 (parte A e B), FIS-05 e FIS-07 (partes c, b e a) concluídas na `feat/fiscal`, na ordem do roteiro §7.2, testadas sem rede (NotaBig falsa, portas em memória e PostgreSQL local descartável). Decisões do usuário aplicadas: todas as D-x das três specs, com **U2 = a plataforma aloca o número** (DV-47 resolvida). As notas de revisão da FIS-07 §8 foram aplicadas na FIS-01 (Revisão 6), FIS-03 (Revisão 5) e FIS-04 (Revisões 4 e 5). A verificação real em homologação continua com o usuário ([ROTEIRO](./ROTEIRO-IMPLEMENTACAO.md) §7.7).
 
+> **Revisão 6 (2026-12-14) — interface do ERP no `/v2` proposta (FIS-09, Backlog):** pedido do usuário: padronizar as requisições do ERP e aplicá-las ao backup e ao fiscal. Escrita a [FIS-09](./SPEC-09-INTERFACE-ERP-FISCAL.md) (rotas `/v2/erp/fiscal/*` + padrão comum com o backup) e a [ADR-002 do fiscal](../../docs/fiscal/adr/ADR-002-ROTAS-V2-DO-ERP-ANTES-DA-ORDEM.md) (Proposta), porque a ADR-001 (decisão 2.1) só permite rotas de admin. A antiga "FIS-09 Ponte com o ERP (`/erp/fiscal/*`)" passa a **FIS-13** (§1.1), por depender da FIS-09 e da ordem das fases. Nada foi ativado nem implementado.
+
 ## 1. Mapa das specs
 
 | Spec | Arquivo | Lugar | Situação | O que entrega |
@@ -25,13 +27,14 @@ Primeira entrega fiscal no sistema novo, pela **NotaBig**: certificado A1, confe
 | FIS-05 | [`SPEC-05-EVENTOS-DA-NOTA-FISCAL.md`](./completed/SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) | Sistema novo (+ migração) | Concluída (2026-12-13) | Cancelamento e carta de correção; tabela `fiscal.evento_da_nota`; 501 da Sefaz traduzido para 409 próprio |
 | FIS-06 | [`SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md`](./completed/SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) | Sistema novo (sem migração) | Concluída (2026-12-13) | XML e DANFE da nota (parte A, independente) e arquivos dos eventos (parte B); proxy autenticado com buffer limitado |
 | FIS-07 | [`SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md`](./completed/SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md) | Sistema novo (+ migração, + 2 variáveis de ambiente) | Concluída (2026-12-14) | (a) contador atômico e `numero` opcional (U2: a plataforma aloca); (b) inutilização; (c) tarefa que reconcilia notas `ENVIANDO`/`PROCESSANDO` |
+| FIS-09 | [`SPEC-09-INTERFACE-ERP-FISCAL.md`](./SPEC-09-INTERFACE-ERP-FISCAL.md) | Sistema novo (+ `plataforma/seguranca`, + backup sem mudar resposta) | Backlog (2026-12-14; depende de aceitar a ADR-002) | Padrão único das rotas do ERP (`@LicencaDoErp()`, `docs/erp-v2-padrao.md`, teste de conformidade) e 12 rotas `/v2/erp/fiscal/*` (NF-e, NotaBig, homologação) com CNPJ e direitos vindos da licença |
 
 ### 1.1. Planejadas, ainda não escritas
 
 | Spec | Tema | O que deve cobrir (resumo, sem decisão tomada) |
 |------|------|------------------------------------------------|
 | FIS-08 | NFC-e (modelo 65) | Abrir o modelo 65 na conferência e na emissão; `qrcode` e `url_consulta`; regras de `presenca_comprador` e `tipo_integracao`; DANFCE pela rota da FIS-06 |
-| FIS-09 | Ponte com o ERP (`/erp/fiscal/*`) | Adaptador `legado-erp` com testes de contrato, tradução da `Nota` para o `ResultadoNota`, licença, idempotência por `X-Idempotency-Key`, duplicidade por hash, entrega dos arquivos ao ERP |
+| FIS-13 | Ponte `legado-erp` (`/erp/fiscal/*`; antes chamada FIS-09) | Adaptador `legado-erp` com testes de contrato, tradução da `Nota` para o `ResultadoNota`, licença, idempotência por `X-Idempotency-Key`, duplicidade por hash, entrega dos arquivos ao ERP |
 | FIS-10 | Franquia, cota e excedente | `consumo_fiscal`, `emissao_log`, `fatura_excedente_fiscal`, `aviso_fiscal` no sistema novo; o limite conhecido Prisma × `UnidadeDeTrabalho` |
 | FIS-11 | Produção e operação | `ambiente: 1` (U3, N4), rotação do token de 90 dias (N2), lembrete de buracos a inutilizar, alertas |
 | FIS-12 | Virada da Focus | ADR de troca de provedor (V2), semente da numeração a partir da Focus, virada das rotas no nginx e remoção do legado fiscal |
