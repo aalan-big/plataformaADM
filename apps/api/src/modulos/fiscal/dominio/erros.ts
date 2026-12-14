@@ -445,3 +445,27 @@ export function numeracaoNaoVolta(atual: number): ErroDeNegocio {
     `O próximo número desta série já é ${atual}. A numeração não volta para trás: números já dados podem ter virado nota. `
     + 'Para usar um número sem nota, informe-o no campo numero da emissão.', 'CONFLITO')
 }
+
+// ── Interface do ERP: licença e emitente (fiscal FIS-09 §4.3) ───────────────────────
+
+// 401: a máquina do token foi revogada (servidor antigo depois de uma troca). Mesmo código e
+// mesmo texto do backup: o ERP trata os dois do mesmo jeito (a regra é copiada, ver D-6).
+export function maquinaRevogadaNoToken(): ErroDeNegocio {
+  return new ErroDeNegocio('LICENCA_HWID_REVOGADO', 'Esta máquina não é mais o servidor desta licença.', 'NAO_AUTENTICADO')
+}
+
+// 404: o token trouxe uma licença que não existe na base.
+export function licencaFiscalNaoEncontrada(): ErroDeNegocio {
+  return new ErroDeNegocio('FISCAL_LICENCA_NAO_ENCONTRADA', 'Licença não encontrada.', 'NAO_ENCONTRADO')
+}
+
+// 403: o corpo falou de outro CNPJ que não o da licença. A mensagem NÃO repete o CNPJ da ficha:
+// quem errou (ou tentou) não descobre o CNPJ de uma empresa por aqui.
+export function cnpjDiferenteDaLicenca(): ErroDeNegocio {
+  return new ErroDeNegocio('CNPJ_DIFERENTE_DA_LICENCA', 'O CNPJ informado não é o da empresa cadastrada nesta licença.', 'PROIBIDO')
+}
+
+// 409: o corpo pediu um ambiente que não é o da ficha da empresa (ex.: produção numa ficha de homologação).
+export function ambienteDiferenteDaFicha(): ErroDeNegocio {
+  return new ErroDeNegocio('AMBIENTE_DIFERENTE_DA_FICHA', 'O ambiente informado não é o ambiente cadastrado para a empresa desta licença.', 'CONFLITO')
+}
