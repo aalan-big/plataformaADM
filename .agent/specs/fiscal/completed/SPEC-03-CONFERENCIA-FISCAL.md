@@ -25,6 +25,8 @@
 > - **Critério 9 (não admin 403):** DV-35 resolvida em 2026-12-13 (FIS-01 Revisão 4): o guard confere o papel `ADMIN` e o 403 `SEM_PERMISSAO` está verificado (a nota anterior, de "não verificado", deixou de valer).
 > - **Fora da lista:** nenhum arquivo além dos da §3 (os de apoio de teste da FIS-01 foram reaproveitados).
 
+> **Revisão 5 (2026-12-14) — `numero` na emissão ([FIS-07](./SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md)):** `esquemaDoPedidoDeNota` ganhou o parâmetro `numeroObrigatorio` (`true` na conferência, `false` na emissão). A **conferência não muda**: continua exigindo `numero` (ela não grava nem aloca, DV-54).
+
 ## 1. Objetivo
 
 Conferir uma NF-e na NotaBig **sem emitir**: a NotaBig refaz a conta centavo a centavo (camada **conta**) e monta o XML e confere as regras da Sefaz que dá para checar antes (camada **regras**). Não grava nada, não reserva número e não fala com a Sefaz. É o jeito mais seguro de testar o corpo da nota e a conexão antes da emissão (`09` §1.5).

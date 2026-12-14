@@ -46,7 +46,7 @@ Deixar o admin **cancelar** uma NF-e autorizada e mandar **cartas de correção*
 | Item | Onde fica |
 |------|-----------|
 | Baixar o XML do cancelamento, o XML e o PDF da carta | [FIS-06](./SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) parte B |
-| Inutilização de números | [FIS-07](../SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md) parte (b) |
+| Inutilização de números | [FIS-07](./SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md) parte (b) |
 | Reconciliar eventos que ficaram `ENVIANDO` (tarefa agendada) | Não nesta série: a NotaBig não tem rota de consulta de evento; o admin repete o pedido (§6.4 e §6.5). A FIS-07 (c) reconcilia **notas**, não eventos |
 | Cancelar NFC-e (modelo 65), cancelamento por substituição, evento de "ator interessado", manifestação do destinatário | NFC-e é a FIS-08 (planejada); os outros eventos não existem no contrato da NotaBig |
 | Rotas do ERP (`/erp/fiscal/*`, `/v2/erp/fiscal/*`) | Ponte com o ERP (FIS-09, planejada). O legado continua atendendo o ERP pela Focus |

@@ -11,6 +11,8 @@
 > **Revisão 4 (2026-12-13) — passos 7 e 8 implementados:** FIS-06 parte A (XML e DANFE) e FIS-05 (cancelamento e carta, migração `20261213181254_fiscal_evento_da_nota`) na `feat/fiscal`, testadas sem rede. Decisões 11 a 14 da §7.6 aprovadas pelo usuário. A verificação real (§7.7) continua com o usuário.
 >
 > **Revisão 5 (2026-12-13) — passo 9 implementado:** FIS-06 parte B (arquivos dos eventos); FIS-06 concluída.
+>
+> **Revisão 6 (2026-12-14) — passos 10 a 12 implementados:** FIS-07 partes c, b e a (migração `20261213182910_fiscal_numeracao_inutilizacao`, variáveis `FISCAL_RECONCILIACAO_*`); decisões 10 a 17 da §7.6 aprovadas (U2: a plataforma aloca). Segunda série concluída sem rede. Falta só o **passo 13** (verificação real, roteiro na §7.7), que é do usuário.
 
 ## 0. Antes de começar (portões)
 
@@ -168,3 +170,44 @@ Ambiente: o da §3 (PostgreSQL descartável, `apps/api` com as variáveis de hom
 | 15 | Gravação condicional no `ConfirmarNota` (FIS-07 D-12, DV-49) | Sim | Passo 10 |
 | 16 | No máximo 1000 números por faixa de inutilização (FIS-07 D-8, DV-50) | Sim | Passo 11 |
 | 17 | Semente manual da numeração por série (FIS-07 D-2) | Sim | Passo 12 |
+
+### 7.7. Roteiro de verificação real em homologação (passo 13 — o USUÁRIO roda; o agente não chama a NotaBig)
+
+> ⚠️ **Antes de começar, leia:**
+> - **Só homologação** (`ambiente: 2`). Nunca `ambiente: 1`.
+> - **Permissões (N3):** o token de teste ainda **não** tem `nfe:cancelar`, `nfe:corrigir` e `nfe:inutilizar`. Sem elas, cancelamento, carta e inutilização respondem **503 `NOTABIG_SEM_PERMISSAO`** (e o registro do evento/faixa fica `RECUSADO`/`RECUSADA`, pronto para repetir depois). A parte A da FIS-06 (XML e DANFE) e a numeração já funcionam com o token atual (`nfe:consultar`, `nfe:emitir`).
+> - **Janela (N10):** o acesso de teste da NotaBig vale até **2026-12-19**. Depois disso, peça a renovação antes de testar.
+> - **Irreversível:** cancelamento, carta de correção e inutilização em homologação **não têm volta** para aquela nota ou aquele número. Use refs e números combinados só para isto (refs `andre-...`).
+> - Os exemplos usam dados **fictícios** (CNPJ `11222333000181`, refs `andre-0101`...). Troque pelo CNPJ de teste **na hora de rodar**, sem escrever o real em nenhum arquivo do repositório.
+
+**Preparação (usuário):**
+1. Deploy da `feat/fiscal` no Render: o `build:render` já roda `prisma:migrar` do `apps/api`, que aplica as duas migrações novas (`fiscal_evento_da_nota` e `fiscal_numeracao_inutilizacao`). Nenhuma variável nova é obrigatória.
+2. Para o passo 10 (reconciliação), e só nele: `FISCAL_RECONCILIACAO_ATIVA=true` e, se quiser ver mais rápido, `FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS=5`; depois **volte para `false`** e recarregue.
+3. No terminal: `API=https://<endereço da api>` e `TOKEN=<token de admin do login do painel>` (não cole o token em arquivo nem em chat).
+
+```bash
+# Atalho: cabeçalhos de admin em JSON
+H=(-H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json")
+CNPJ=11222333000181   # fictício: troque pelo CNPJ de teste só no seu terminal
+```
+
+| # | Chamada | Esperado |
+|---|---------|----------|
+| 0 | `curl "${H[@]}" $API/v2/fiscal/eu` | 200; anote se `permissoes` tem `nfe:cancelar`, `nfe:corrigir`, `nfe:inutilizar` (N3). Sem elas, pule os passos 5, 6 e 8–9 (dariam 503 `NOTABIG_SEM_PERMISSAO`) |
+| 1 | `curl -X PUT "${H[@]}" $API/v2/fiscal/numeracao/$CNPJ -d '{"ambiente":2,"modelo":55,"serie":1,"proximoNumero":<maior número já usado em homologação + 1>}'` | **201** (série nova) com `numeroInicial` = `proximoNumero`; repetir → 200 |
+| 2 | `curl -X POST "${H[@]}" $API/v2/fiscal/nfe -d @nota-sem-numero.json` (o corpo da FIS-03 §4.1 **sem** o campo `numero`, `ref: "andre-0101"`) | **201**; `numero` = o do contador; `GET .../numeracao/$CNPJ?ambiente=2&modelo=55&serie=1` mostra o contador +1 |
+| 3 | `curl "${H[@]}" "$API/v2/fiscal/nfe/andre-0101?cnpj=$CNPJ"` até `AUTORIZADA` | 200 |
+| 4 | `curl -H "Authorization: Bearer $TOKEN" -o nota.xml -D - "$API/v2/fiscal/nfe/andre-0101/xml?cnpj=$CNPJ"` e o mesmo com `/danfe` e `-o danfe.pdf` | 200, sem `{ data }`; `Content-Type` XML/PDF, `Content-Disposition` com nome, `Cache-Control: no-store`; o XML tem `<nfeProc`; o PDF abre com **"SEM VALOR FISCAL"** |
+| 4b | O mesmo XML de uma ref que **não** existe (`andre-inexistente`) | 404 `NOTA_NAO_ENCONTRADA` |
+| 5 | `curl -X POST "${H[@]}" $API/v2/fiscal/nfe/andre-0101/carta-correcao -d '{"cnpj":"'$CNPJ'","correcao":"Onde se le Rua A, leia-se Rua B, numero 100."}'` (**N3**, irreversível) | 200 com `cartaDeCorrecao`; **anote se `sequencia` veio** (DV-41/N12). Depois `GET .../carta-correcao/1/xml?cnpj=` e `/pdf` → 200 |
+| 6 | `curl -X POST "${H[@]}" $API/v2/fiscal/nfe/andre-0101/cancelamento -d '{"cnpj":"'$CNPJ'","justificativa":"Teste de cancelamento em homologacao"}'` (**N3**, irreversível) | 200 `situacao: "CANCELADA"`, `jaEstavaCancelada: false`; repetir → 200 `jaEstavaCancelada: true`; `GET .../cancelamento/xml?cnpj=` → 200 (`procEventoNFe`); o DANFE sai marcado como cancelado |
+| 7 | Carta na nota cancelada (mesmo comando do 5) | 409 `NOTA_NAO_AUTORIZADA` ou 422 da Sefaz: **anote o status e o texto** (confere os fragmentos da FIS-05 §6.7) |
+| 8 | `PUT` da numeração avançando 3 números; `GET` da numeração | 200; os 3 aparecem em `numerosParaInutilizar` (`SEM_REGISTRO`) |
+| 9 | `curl -X POST "${H[@]}" $API/v2/fiscal/nfe/inutilizacao -d '{"cnpj":"'$CNPJ'","uf":"<UF do emitente de teste>","ambiente":2,"serie":1,"numeroInicial":<1º pulado>,"numeroFinal":<3º pulado>,"justificativa":"Numeros pulados no teste de homologacao"}'` (**N3**, irreversível) | **201** `codigoSefaz` 102 com protocolo; repetir → 200 `jaEstavaInutilizada: true`; o `GET` da numeração não lista mais os 3 |
+| 9b | Inutilizar uma faixa que contém o número da nota do passo 2 | 409 `FAIXA_COM_NOTA_EMITIDA` (local, sem chamar a NotaBig) |
+| 9c | Emitir com `numero` dentro da faixa inutilizada (ref nova) | 409 `NUMERO_JA_USADO` (local) |
+| 10 | Reconciliação ligada (preparação 2) com uma nota parada em `PROCESSANDO` ou `ENVIANDO` há mais que a idade mínima | Na execução seguinte (a cada 10 min) a nota fecha; o log tem **uma** linha "reconciliação de notas pendentes terminou" só com contagens. Depois **desligue** (`false`) e recarregue: o log diz "DESLIGADA" e a agenda some |
+| 11 | Respostas e log da sessão | Nenhum campo `snake_case`; nenhum 501; erros com `detalhes` `null` ou lista de campos. No log: nenhum token, chave de teste, justificativa, correção, byte de arquivo, nome de arquivo, XML ou CNPJ inteiro (só `11**********81`) |
+
+O prazo de cancelamento (501) não dá para provocar em homologação sem esperar o prazo da Sefaz: fica coberto só pelos testes sem rede.
+

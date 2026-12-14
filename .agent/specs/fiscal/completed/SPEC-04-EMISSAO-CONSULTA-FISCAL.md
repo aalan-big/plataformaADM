@@ -31,6 +31,13 @@
 
 > **Revisão 4 (2026-12-13) — cancelamento da FIS-05:** a situação `CANCELADA` passa a nascer também do cancelamento da [FIS-05](./SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) (`ConfirmarNota.aplicar` com a nota devolvida pela NotaBig; `AUTORIZADA → CANCELADA` já era permitido pela §6.1). O comentário do enum no `schema.prisma` passou a citar a FIS-05. A tabela `fiscal.nota` ganhou só o lado "muitos" da relação com `fiscal.evento_da_nota` (sem coluna nova). Nenhum comportamento da emissão nem da consulta mudou.
 
+> **Revisão 5 (2026-12-14) — numeração da plataforma e gravação condicional ([FIS-07](./SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md), U2 decidida: a plataforma aloca):**
+> - §2 "quem chama informa `numero` e `serie`" deixa de valer para o **`numero`**: ele passou a **opcional** na emissão; sem ele, a plataforma usa o próximo número do contador da série (`fiscal.numeracao`). A `serie` continua informada.
+> - §6.2: o `criarEnviando` foi **substituído** por `reservarNumeroECriar` (decide o número e cria o registro numa transação só, com `SELECT ... FOR UPDATE` no contador).
+> - §6.5: o `ConfirmarNota` grava de forma **condicional** (o `atualizadaEm` faz papel de versão, D-12 da FIS-07): uma resposta velha não rebaixa a nota.
+> - §4.3 (Revisão 3): a mensagem de `NUMERO_JA_USADO`/`NUMERO_INUTILIZADO` vinda da Sefaz passou a dizer "Envie a nota com uma ref nova e OUTRO número (ou sem o campo numero, para a plataforma escolher o próximo); a plataforma recusa a mesma ref com outro número: REF_JA_USADA_COM_OUTRO_NUMERO." O código não mudou.
+> - §5.1: dois índices novos (não únicos) em `fiscal.nota`: `nota_situacao_atualizada_idx` e `nota_serie_numero_idx`. Continua **sem** unicidade de número (D-1, DV-11).
+
 ## 1. Objetivo
 
 Emitir a NF-e (modelo 55) pela NotaBig e consultá-la, guardando **o nosso registro** da nota (situação e identificadores) no schema `fiscal`. O coração é a decisão E2, **"registrar antes, confirmar depois"**: gravamos `ENVIANDO` **antes** de chamar a NotaBig; se a resposta se perder, o registro mostra que a nota pode existir lá e o reenvio com a **mesma `ref`** é seguro (a NotaBig é idempotente por `ref`).

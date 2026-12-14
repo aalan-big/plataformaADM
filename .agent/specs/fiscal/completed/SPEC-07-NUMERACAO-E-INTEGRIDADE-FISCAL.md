@@ -2,12 +2,28 @@
 
 | Campo        | Valor |
 |--------------|-------|
-| Status       | Backlog |
+| Status       | Concluída (2026-12-14) |
 | Lugar        | Sistema novo (`apps/api/prisma/`, `apps/api/src/plataforma/config/`, `apps/api/src/modulos/fiscal/`) |
-| Fase         | 3 · Fiscal, construção antecipada ([ADR-001 do fiscal](../../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), aceita em 2026-12-12) |
-| Dependências | [FIS-01](./completed/SPEC-01-BASE-FISCAL.md), [FIS-03](./completed/SPEC-03-CONFERENCIA-FISCAL.md), [FIS-04](./completed/SPEC-04-EMISSAO-CONSULTA-FISCAL.md); premissa: ajustes A1 a A5 de 2026-12-13 (em especial o **A2**: rejeições 539 e 206 viram `NUMERO_JA_USADO` e `NUMERO_INUTILIZADO`). Independente da FIS-05 e da FIS-06. **Decisão U2 pendente** (quadro abaixo). Para o teste real da parte (b): **N3** (`nfe:inutilizar` no token de teste) |
+| Fase         | 3 · Fiscal, construção antecipada ([ADR-001 do fiscal](../../../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md), aceita em 2026-12-12) |
+| Dependências | [FIS-01](./SPEC-01-BASE-FISCAL.md), [FIS-03](./SPEC-03-CONFERENCIA-FISCAL.md), [FIS-04](./SPEC-04-EMISSAO-CONSULTA-FISCAL.md); premissa: ajustes A1 a A5 de 2026-12-13 (em especial o **A2**: rejeições 539 e 206 viram `NUMERO_JA_USADO` e `NUMERO_INUTILIZADO`). Independente da FIS-05 e da FIS-06. **Decisão U2 pendente** (quadro abaixo). Para o teste real da parte (b): **N3** (`nfe:inutilizar` no token de teste) |
 | Bloqueia     | Ponte com o ERP (FIS-09, planejada): o ERP não manda mais o número se a U2 confirmar "a plataforma aloca" |
-| Referência   | OpenAPI da NotaBig (cópia de referência em `docs/fiscal-v2/notabig-openapi-referencia.yml` da `feat/plataforma`): `POST /nfe/inutilizacao`, schemas `PedidoInutilizacao`, `Inutilizacao`, `ErroInutilizacao`, `PedidoNota` (`numero`, `serie` 0 a 889), `GET /nfe/{ref}`, limites de pedidos; plano [`09`](../../../docs/fiscal-v2/09-plano-primeira-entrega-notabig.md) §4.6 e §6; [`10`](../../../docs/fiscal-v2/10-pendencias-e-divergencias-notabig.md) §3, §4 (N5, N6, N7) e §5 (U2); [`08`](../../../docs/fiscal-v2/08-emissao-nfe.md) §4 (tarefa `conferir-pendentes`); agendador `apps/api/src/plataforma/agendador/agendador.ts`; tarefas do backup `apps/api/src/modulos/backup/infra/tarefas-agendadas.ts` |
+| Referência   | OpenAPI da NotaBig (cópia de referência em `docs/fiscal-v2/notabig-openapi-referencia.yml` da `feat/plataforma`): `POST /nfe/inutilizacao`, schemas `PedidoInutilizacao`, `Inutilizacao`, `ErroInutilizacao`, `PedidoNota` (`numero`, `serie` 0 a 889), `GET /nfe/{ref}`, limites de pedidos; plano [`09`](../../../../docs/fiscal-v2/09-plano-primeira-entrega-notabig.md) §4.6 e §6; [`10`](../../../../docs/fiscal-v2/10-pendencias-e-divergencias-notabig.md) §3, §4 (N5, N6, N7) e §5 (U2); [`08`](../../../../docs/fiscal-v2/08-emissao-nfe.md) §4 (tarefa `conferir-pendentes`); agendador `apps/api/src/plataforma/agendador/agendador.ts`; tarefas do backup `apps/api/src/modulos/backup/infra/tarefas-agendadas.ts` |
+
+> **Revisão 1 (2026-12-14) — implementação (decisões aprovadas pelo usuário; desvios registrados aqui em vez de edição silenciosa):**
+> - **U2 decidida pelo usuário: a plataforma aloca o número** (D-1, DV-47). O quadro "decisão pendente" abaixo fica como histórico. Aprovadas também D-2 (semente manual por série), D-8 (até 1000 números por faixa), D-9 (guardar a justificativa da inutilização) e D-12 (gravação condicional no `ConfirmarNota`), e as demais D-x.
+> - **Ordem e commits:** parte (c) primeiro, com a migração **inteira** e as variáveis (commit próprio), depois (b) e (a), como no roteiro §7.2. Migração: `apps/api/prisma/migrations/20261213182910_fiscal_numeracao_inutilizacao/` (gerada com `migrate dev --create-only` em banco descartável e revisada: só o que a §5.2 lista; nada no `public`, nenhuma coluna mudada em `fiscal.nota`).
+> - **Prova de biblioteca (roteiro passo 12):** transação interativa do Prisma 7 com o `@prisma/adapter-pg`, `SELECT ... FOR UPDATE` dentro dela e o nome da chave composta (`cnpjEmitente_ambiente_modelo_serie`) conferidos num teste descartável (20 alocações simultâneas deixaram o contador em 21; um erro dentro da transação desfez o avanço). Depois apagado; a mesma prova ficou nos testes de integração.
+> - **Lista de números para inutilizar (§6.1.5):** em vez do `generate_series` no SQL, a infra busca só o que está **ocupado** (notas vivas, números queimados por 539/206 e faixas `ENVIANDO`/`INUTILIZADA`) e a função pura `numerosSemNota` (`dominio/numeracao.ts`) anda pelos buracos. Mesma regra, mas o custo não depende do tamanho do intervalo: um `PUT` que pule centenas de milhões de números não trava a consulta (teste de integração com salto até 900 milhões).
+> - **Porta `RegistroDeNotas`:** o `criarEnviando` da FIS-04 **saiu** (substituído por `reservarNumeroECriar`, como pede a §8); os testes antigos usam o atalho `testes/apoio/criar-nota.ts`. Ganhou também `numerosComNotaViva` (a conferência local da inutilização) e o tipo `Serie`.
+> - **`EmitirNota`** recebe o `Diario` (avisos de números pulados e de contador atrás da Sefaz). O aviso do 539/206 só sai quando o pedido veio **sem** `numero` (número alocado pela plataforma).
+> - **Mensagem do 539/206 (§8):** para não ficar com dois parênteses seguidos, o trecho virou "Envie a nota com uma ref nova e OUTRO número (ou sem o campo numero, para a plataforma escolher o próximo); a plataforma recusa a mesma ref com outro número: REF_JA_USADA_COM_OUTRO_NUMERO." O código e o resto não mudaram.
+> - **`NUMERO_JA_USADO` local:** sem nota que use o número (ele está numa faixa inutilizada), a mensagem não traz a ref: "O número N da série S já foi dado a outra nota ou está numa faixa inutilizada. Envie sem o campo numero para usar o próximo."
+> - **Inutilização:** o `ano` é conferido no pipe (contra o relógio real, para voltar com os outros campos) e de novo no caso de uso (contra o `Relogio`). No 563/206 a NotaBig não manda corpo de inutilização: a resposta 200 é montada com a faixa pedida (`protocolo: null`). Um 409 da NotaBig (fora do contrato) deixa a faixa como está e responde 503 `NOTABIG_RESPOSTA_INESPERADA`. A justificativa é guardada (D-9), mas **não** volta no `registro` da resposta.
+> - **Reconciliação:** a execução conta `ATUALIZADA` só quando **ela** gravou (o `idDaRequisicao` do registro é o da chamada); se a consulta manual gravou antes, conta `SEM_MUDANCA` (critério 24). O resumo ganhou `inesperadas` (409 e falhas nossas, que nunca derrubam a execução). O token do `Diario` passou a morar em `infra/tarefas-agendadas.ts` (o `fiscal.module.ts` reexporta), para a tarefa não importar o módulo.
+> - **`ConfirmarNota`:** além das mudanças de situação, as gravações "só o id da última chamada" (INCERTO, EM_ANDAMENTO) também são condicionais; perdendo a corrida, devolve o registro relido.
+> - **Configuração:** a linha vazia do `.env` (`FISCAL_RECONCILIACAO_ATIVA=`) vale o padrão (`false` e `15`). No `.env.example` ficaram só os nomes, sem valor.
+> - **Fora do módulo (só testes):** os arquivos de integração rodam um por vez (`fileParallelism: false`, desde a FIS-05).
+> - **Não verificado:** critério 29 (teste real em homologação), que depende do `.env` do usuário, da N3 (`nfe:inutilizar`) e da janela até 2026-12-19. Roteiro no [ROTEIRO](../ROTEIRO-IMPLEMENTACAO.md) §7.7.
 
 > ### ⚠️ Decisão do usuário pendente (U2) — quem aloca o número da nota
 >
@@ -728,58 +744,58 @@ export class TarefasAgendadasDoFiscal implements OnApplicationBootstrap {
 
 Nada é editado agora nas specs concluídas; as notas abaixo entram **na implementação** (skill `doc`), cada uma como "Revisão N":
 
-- **[FIS-04](./completed/SPEC-04-EMISSAO-CONSULTA-FISCAL.md)**
+- **[FIS-04](./SPEC-04-EMISSAO-CONSULTA-FISCAL.md)**
   - §2 "Fora do escopo — alocar `numero` e `serie`: quem chama informa os dois" deixa de valer para o `numero` (premissa U2, DV-48). A `serie` continua informada.
   - §6.2: `criarEnviando` é substituído por `reservarNumeroECriar` na emissão (testes que usam `criarEnviando` passam a usar o novo método).
   - §6.5: o `ConfirmarNota` grava de forma condicional (D-12).
   - §4.3 (Revisão 3): a mensagem de `NUMERO_JA_USADO` e `NUMERO_INUTILIZADO` vindas da Sefaz troca "Envie a nota com OUTRO número e uma ref nova" por "Envie a nota com uma ref nova e OUTRO número (ou sem o campo numero, para a plataforma escolher o próximo)". O resto da mensagem e o código não mudam.
   - §5.1: índices novos em `fiscal.nota` (§5.1 desta spec).
-- **[FIS-03](./completed/SPEC-03-CONFERENCIA-FISCAL.md)** — `esquemaDoPedidoDeNota` ganha o parâmetro `numeroObrigatorio` (`true` na conferência, `false` na emissão). A conferência não muda (DV-54).
-- **[FIS-01](./completed/SPEC-01-BASE-FISCAL.md)** — §6.1 ganha as duas variáveis `FISCAL_RECONCILIACAO_*`.
+- **[FIS-03](./SPEC-03-CONFERENCIA-FISCAL.md)** — `esquemaDoPedidoDeNota` ganha o parâmetro `numeroObrigatorio` (`true` na conferência, `false` na emissão). A conferência não muda (DV-54).
+- **[FIS-01](./SPEC-01-BASE-FISCAL.md)** — §6.1 ganha as duas variáveis `FISCAL_RECONCILIACAO_*`.
 - **README do fiscal** — §7.1, linha U2: passa a dizer "premissa invertida pela FIS-07 (pendente de decisão)".
 
 ## 9. Critérios de aceite
 
 **(a) Numeração**
 
-- [ ] 1. `PUT` numa série nova → 201 com `numeroInicial = proximoNumero`; `PUT` maior → 200 e os números pulados aparecem em `numerosParaInutilizar`; `PUT` menor → 409 `NUMERACAO_NAO_VOLTA`.
-- [ ] 2. Emissão sem `numero` com contador em 42 → a NotaBig recebe `numero: 42`, o registro tem 42 e o contador vai para 43.
-- [ ] 3. Emissão sem `numero` e sem contador → 409 `NUMERACAO_NAO_INICIADA`, sem gravar nem chamar.
-- [ ] 4. **20 emissões simultâneas** sem `numero` (refs diferentes, mesma série) → 20 números **distintos e consecutivos**, contador avançado em 20 (integração com banco descartável).
-- [ ] 5. Duas emissões simultâneas com a **mesma** `ref` nova, sem `numero` → um registro, um número gasto (o contador avança **1**), a outra recebe 409 `REF_EM_PROCESSAMENTO`.
-- [ ] 6. Número informado ≥ próximo → aceito, contador vai para `numero + 1`, aviso de números pulados no `Diario`.
-- [ ] 7. Número informado < próximo: livre (só registros `RECUSADA`) → aceito e contador **não** muda; ocupado (registro `AUTORIZADA`, `REJEITADA`, ou faixa inutilizada) → 409 `NUMERO_JA_USADO` sem chamar.
-- [ ] 8. Reenvio da mesma `ref` sem `numero` → usa o número do registro (não aloca).
-- [ ] 9. `numerosParaInutilizar` segue a §6.1.5 (inclui `RECUSADA`, `REJEITADA` comum e `SEM_REGISTRO`; exclui vivas, 539, 206 e faixas `ENVIANDO`/`INUTILIZADA`), até 200, com `haMaisNumeros`.
-- [ ] 10. 539 numa nota com número alocado → resposta do A2 com a mensagem nova (§8) e `Diario.aviso` de contador atrasado; contador não muda.
+- [x] 1. `PUT` numa série nova → 201 com `numeroInicial = proximoNumero`; `PUT` maior → 200 e os números pulados aparecem em `numerosParaInutilizar`; `PUT` menor → 409 `NUMERACAO_NAO_VOLTA`. _(verificado: `numeracao-casos-de-uso.test.ts` 1, `rotas-v2-numeracao.test.ts` (parte a) 1 e `numeracao-prisma.integracao.test.ts` 1)_
+- [x] 2. Emissão sem `numero` com contador em 42 → a NotaBig recebe `numero: 42`, o registro tem 42 e o contador vai para 43. _(verificado: `emitir-nota.test.ts` (FIS-07) 2 e `rotas-v2-numeracao.test.ts` 2)_
+- [x] 3. Emissão sem `numero` e sem contador → 409 `NUMERACAO_NAO_INICIADA`, sem gravar nem chamar. _(verificado: `emitir-nota.test.ts` (FIS-07) 3 e `rotas-v2-numeracao.test.ts` 3)_
+- [x] 4. **20 emissões simultâneas** sem `numero` (refs diferentes, mesma série) → 20 números **distintos e consecutivos**, contador avançado em 20 (integração com banco descartável). _(verificado: `numeracao-prisma.integracao.test.ts` 4 (reservas e emissões pelo caso de uso, com o banco descartável))_
+- [x] 5. Duas emissões simultâneas com a **mesma** `ref` nova, sem `numero` → um registro, um número gasto (o contador avança **1**), a outra recebe 409 `REF_EM_PROCESSAMENTO`. _(verificado: `numeracao-prisma.integracao.test.ts` 5)_
+- [x] 6. Número informado ≥ próximo → aceito, contador vai para `numero + 1`, aviso de números pulados no `Diario`. _(verificado: `emitir-nota.test.ts` (FIS-07) 6)_
+- [x] 7. Número informado < próximo: livre (só registros `RECUSADA`) → aceito e contador **não** muda; ocupado (registro `AUTORIZADA`, `REJEITADA`, ou faixa inutilizada) → 409 `NUMERO_JA_USADO` sem chamar. _(verificado: `emitir-nota.test.ts` (FIS-07) 7 e `numeracao-prisma.integracao.test.ts` ("número abaixo do próximo"))_
+- [x] 8. Reenvio da mesma `ref` sem `numero` → usa o número do registro (não aloca). _(verificado: `emitir-nota.test.ts` (FIS-07) 8)_
+- [x] 9. `numerosParaInutilizar` segue a §6.1.5 (inclui `RECUSADA`, `REJEITADA` comum e `SEM_REGISTRO`; exclui vivas, 539, 206 e faixas `ENVIANDO`/`INUTILIZADA`), até 200, com `haMaisNumeros`. _(verificado: `numeracao-casos-de-uso.test.ts` 9 e `numeracao-prisma.integracao.test.ts` 9)_
+- [x] 10. 539 numa nota com número alocado → resposta do A2 com a mensagem nova (§8) e `Diario.aviso` de contador atrasado; contador não muda. _(verificado: `emitir-nota.test.ts` (FIS-07) 10)_
 
 **(b) Inutilização**
 
-- [ ] 11. NotaBig 200 → 201 com os campos da §4.4, registro `INUTILIZADA`; repetir a mesma faixa → 200, `jaEstavaInutilizada` como a NotaBig mandou, **a mesma** linha.
-- [ ] 12. Faixa com nota viva no nosso registro → 409 `FAIXA_COM_NOTA_EMITIDA` sem chamar; NotaBig 422 com `numeros_usados` → o mesmo código com os números da NotaBig; registro `RECUSADA`.
-- [ ] 13. Faixa que cruza outra `INUTILIZADA` (não idêntica) → 409 `FAIXA_JA_INUTILIZADA_EM_PARTE` sem chamar; cruza uma `ENVIANDO` → 409 `INUTILIZACAO_EM_PROCESSAMENTO`.
-- [ ] 14. Faixa que passa do próximo número → contador vai para `numeroFinal + 1` **antes** da chamada; uma emissão sem número logo depois pega `numeroFinal + 1`.
-- [ ] 15. Sefaz 563 e 206 → 200 `jaEstavaInutilizada: true`, registro `INUTILIZADA` sem protocolo; 256 → 409 `FAIXA_JA_INUTILIZADA_EM_PARTE`; outro código → 422 `INUTILIZACAO_RECUSADA_PELA_SEFAZ`.
-- [ ] 16. 503/tempo esgotado → registro continua `ENVIANDO`, 503 com a orientação de repetir; a repetição usa a mesma linha.
-- [ ] 17. Validação: `uf` "XX", `serie` 890, `numeroFinal < numeroInicial`, faixa de 1001 números, `ano` 2005 ou do ano que vem, justificativa com 14 caracteres → 422 com todos os campos. `modelo` ausente → 55; `ano` ausente → ano atual de São Paulo (teste com o relógio em 31/12 23:30 de Brasília, que já é 01/01 em UTC).
-- [ ] 18. 403 → 503 `NOTABIG_SEM_PERMISSAO` com `nfe:inutilizar` na mensagem; registro `RECUSADA`.
+- [x] 11. NotaBig 200 → 201 com os campos da §4.4, registro `INUTILIZADA`; repetir a mesma faixa → 200, `jaEstavaInutilizada` como a NotaBig mandou, **a mesma** linha. _(verificado: `inutilizar-numeros.test.ts` 11 e `rotas-v2-numeracao.test.ts` 1)_
+- [x] 12. Faixa com nota viva no nosso registro → 409 `FAIXA_COM_NOTA_EMITIDA` sem chamar; NotaBig 422 com `numeros_usados` → o mesmo código com os números da NotaBig; registro `RECUSADA`. _(verificado: `inutilizar-numeros.test.ts` 12)_
+- [x] 13. Faixa que cruza outra `INUTILIZADA` (não idêntica) → 409 `FAIXA_JA_INUTILIZADA_EM_PARTE` sem chamar; cruza uma `ENVIANDO` → 409 `INUTILIZACAO_EM_PROCESSAMENTO`. _(verificado: `inutilizar-numeros.test.ts` 13)_
+- [x] 14. Faixa que passa do próximo número → contador vai para `numeroFinal + 1` **antes** da chamada; uma emissão sem número logo depois pega `numeroFinal + 1`. _(verificado: `inutilizar-numeros.test.ts` 14, `registro-de-inutilizacoes-prisma.integracao.test.ts` 14 e `numeracao-prisma.integracao.test.ts` 14)_
+- [x] 15. Sefaz 563 e 206 → 200 `jaEstavaInutilizada: true`, registro `INUTILIZADA` sem protocolo; 256 → 409 `FAIXA_JA_INUTILIZADA_EM_PARTE`; outro código → 422 `INUTILIZACAO_RECUSADA_PELA_SEFAZ`. _(verificado: `inutilizar-numeros.test.ts` 15 e `rotas-v2-numeracao.test.ts` ("erros no formato"))_
+- [x] 16. 503/tempo esgotado → registro continua `ENVIANDO`, 503 com a orientação de repetir; a repetição usa a mesma linha. _(verificado: `inutilizar-numeros.test.ts` 16)_
+- [x] 17. Validação: `uf` "XX", `serie` 890, `numeroFinal < numeroInicial`, faixa de 1001 números, `ano` 2005 ou do ano que vem, justificativa com 14 caracteres → 422 com todos os campos. `modelo` ausente → 55; `ano` ausente → ano atual de São Paulo (teste com o relógio em 31/12 23:30 de Brasília, que já é 01/01 em UTC). _(verificado: `rotas-v2-numeracao.test.ts` 17 e `inutilizar-numeros.test.ts` 17)_
+- [x] 18. 403 → 503 `NOTABIG_SEM_PERMISSAO` com `nfe:inutilizar` na mensagem; registro `RECUSADA`. _(verificado: `inutilizar-numeros.test.ts` 18)_
 
 **(c) Reconciliação**
 
-- [ ] 19. Com `FISCAL_RECONCILIACAO_ATIVA=false` a agenda é **removida** no boot; com `true`, registrada com o nome e o cron da §6.3.6. Idade mínima menor que 5, ou não maior que `NOTABIG_TIMEOUT_MS`, recusa o boot com mensagem clara.
-- [ ] 20. Só entram notas `ENVIANDO`/`PROCESSANDO` com `atualizadaEm` anterior à idade mínima, das mais antigas para as mais novas, no máximo 20; uma nota consultada à mão há pouco não entra.
-- [ ] 21. Cada linha da tabela §6.3.3 (200, 404 em `ENVIANDO` e em `PROCESSANDO`, 429, 401/403, 5xx, 409).
-- [ ] 22. Pré-voo falhou (404 do `/eu`, 401) → nenhuma consulta de nota e nenhuma gravação.
-- [ ] 23. Pausa de 3 s entre consultas (relógio falso conta as esperas: 19 para 20 notas); 3 `SEM_RESPOSTA` seguidos param a execução.
-- [ ] 24. **Corrida:** a consulta manual grava `AUTORIZADA` enquanto a tarefa espera a NotaBig; a resposta da tarefa (`PROCESSANDO`) **não** rebaixa a nota (integração com banco descartável, com uma "barreira" como no critério 11 da FIS-04).
-- [ ] 25. Log da execução: uma linha de resumo com contagens; nada de corpo, token, chave ou CNPJ inteiro.
+- [x] 19. Com `FISCAL_RECONCILIACAO_ATIVA=false` a agenda é **removida** no boot; com `true`, registrada com o nome e o cron da §6.3.6. Idade mínima menor que 5, ou não maior que `NOTABIG_TIMEOUT_MS`, recusa o boot com mensagem clara. _(verificado: `configuracao.test.ts` 7 e `tarefas-agendadas.integracao.test.ts` 19 (pg-boss real))_
+- [x] 20. Só entram notas `ENVIANDO`/`PROCESSANDO` com `atualizadaEm` anterior à idade mínima, das mais antigas para as mais novas, no máximo 20; uma nota consultada à mão há pouco não entra. _(verificado: `reconciliar-notas-pendentes.test.ts` 20 e `reconciliar.integracao.test.ts` 20)_
+- [x] 21. Cada linha da tabela §6.3.3 (200, 404 em `ENVIANDO` e em `PROCESSANDO`, 429, 401/403, 5xx, 409). _(verificado: `reconciliar-notas-pendentes.test.ts` 21)_
+- [x] 22. Pré-voo falhou (404 do `/eu`, 401) → nenhuma consulta de nota e nenhuma gravação. _(verificado: `reconciliar-notas-pendentes.test.ts` 22)_
+- [x] 23. Pausa de 3 s entre consultas (relógio falso conta as esperas: 19 para 20 notas); 3 `SEM_RESPOSTA` seguidos param a execução. _(verificado: `reconciliar-notas-pendentes.test.ts` 23)_
+- [x] 24. **Corrida:** a consulta manual grava `AUTORIZADA` enquanto a tarefa espera a NotaBig; a resposta da tarefa (`PROCESSANDO`) **não** rebaixa a nota (integração com banco descartável, com uma "barreira" como no critério 11 da FIS-04). _(verificado: `reconciliar.integracao.test.ts` 24 (barreira, banco descartável) e `confirmar-nota.test.ts` (FIS-07))_
+- [x] 25. Log da execução: uma linha de resumo com contagens; nada de corpo, token, chave ou CNPJ inteiro. _(verificado: `reconciliar-notas-pendentes.test.ts` 25)_
 
 **Gerais**
 
-- [ ] 26. Rotas novas: sem token 401; não admin 403.
-- [ ] 27. A migração aplica num banco descartável e cria só o que a §5.2 lista; `migrate status` em dia; testes de integração verdes.
-- [ ] 28. `openapi.json` com as 3 rotas novas e o `numero` opcional na emissão (e obrigatório na conferência); `typecheck`, `fronteiras`, `openapi:conferir` e a suíte inteira verdes.
-- [ ] 29. **Teste real em homologação** (§11), com o usuário.
+- [x] 26. Rotas novas: sem token 401; não admin 403. _(verificado: `rotas-v2-numeracao.test.ts` 26 (inutilização, GET e PUT))_
+- [x] 27. A migração aplica num banco descartável e cria só o que a §5.2 lista; `migrate status` em dia; testes de integração verdes. _(verificado: migração aplicada em banco descartável, `prisma migrate status` em dia; `registro-de-inutilizacoes-prisma.integracao.test.ts` 27 e `reconciliar.integracao.test.ts` (índices))_
+- [x] 28. `openapi.json` com as 3 rotas novas e o `numero` opcional na emissão (e obrigatório na conferência); `typecheck`, `fronteiras`, `openapi:conferir` e a suíte inteira verdes. _(verificado: `npm run openapi:conferir`, `typecheck`, `fronteiras` e a suíte inteira verdes (ver o CHANGELOG))_
+- [ ] 29. **Teste real em homologação** (§11), com o usuário. _(**não verificado**: teste real é do usuário; depende do `.env`, da N3 para a parte b e da janela até 2026-12-19)_
 
 ## 10. Casos de teste
 

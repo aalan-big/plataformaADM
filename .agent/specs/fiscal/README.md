@@ -12,6 +12,8 @@ Primeira entrega fiscal no sistema novo, pela **NotaBig**: certificado A1, confe
 >
 > **Revisão 4 (2026-12-13) — segunda série escrita (FIS-05 a FIS-07, em Backlog):** eventos da nota (cancelamento e carta de correção), arquivos da nota (XML e PDF) e numeração/inutilização/reconciliação, a partir do OpenAPI oficial da NotaBig (cópia de referência com dados fictícios na `feat/plataforma`). Os ajustes A1 a A5 de 2026-12-13 são **premissa** das três. A **FIS-07** adota a recomendação da U2 ("a plataforma aloca o número") como premissa **pendente de decisão** do usuário (DV-47). Divergências novas: DV-40 a DV-54 (§7). As FIS-08 a FIS-12 estão **planejadas, ainda não escritas**. Nenhuma spec antiga foi editada: as contradições viraram divergência e "ajustes em outras specs" (§8 de cada spec nova), a aplicar na implementação.
 
+> **Revisão 5 (2026-12-14) — segunda série implementada:** FIS-06 (parte A e B), FIS-05 e FIS-07 (partes c, b e a) concluídas na `feat/fiscal`, na ordem do roteiro §7.2, testadas sem rede (NotaBig falsa, portas em memória e PostgreSQL local descartável). Decisões do usuário aplicadas: todas as D-x das três specs, com **U2 = a plataforma aloca o número** (DV-47 resolvida). As notas de revisão da FIS-07 §8 foram aplicadas na FIS-01 (Revisão 6), FIS-03 (Revisão 5) e FIS-04 (Revisões 4 e 5). A verificação real em homologação continua com o usuário ([ROTEIRO](./ROTEIRO-IMPLEMENTACAO.md) §7.7).
+
 ## 1. Mapa das specs
 
 | Spec | Arquivo | Lugar | Situação | O que entrega |
@@ -22,7 +24,7 @@ Primeira entrega fiscal no sistema novo, pela **NotaBig**: certificado A1, confe
 | FIS-04 | [`SPEC-04-EMISSAO-CONSULTA-FISCAL.md`](./completed/SPEC-04-EMISSAO-CONSULTA-FISCAL.md) | Sistema novo (+ migração) | Concluída (2026-12-12) | Emitir e consultar NF-e; tabela `fiscal.nota`; situações e `confirmar-nota` (Spec D) |
 | FIS-05 | [`SPEC-05-EVENTOS-DA-NOTA-FISCAL.md`](./completed/SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) | Sistema novo (+ migração) | Concluída (2026-12-13) | Cancelamento e carta de correção; tabela `fiscal.evento_da_nota`; 501 da Sefaz traduzido para 409 próprio |
 | FIS-06 | [`SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md`](./completed/SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) | Sistema novo (sem migração) | Concluída (2026-12-13) | XML e DANFE da nota (parte A, independente) e arquivos dos eventos (parte B); proxy autenticado com buffer limitado |
-| FIS-07 | [`SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md`](./SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md) | Sistema novo (+ migração, + 2 variáveis de ambiente) | Backlog | (a) contador atômico e `numero` opcional (**premissa U2 pendente**); (b) inutilização; (c) tarefa que reconcilia notas `ENVIANDO`/`PROCESSANDO` |
+| FIS-07 | [`SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md`](./completed/SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md) | Sistema novo (+ migração, + 2 variáveis de ambiente) | Concluída (2026-12-14) | (a) contador atômico e `numero` opcional (U2: a plataforma aloca); (b) inutilização; (c) tarefa que reconcilia notas `ENVIANDO`/`PROCESSANDO` |
 
 ### 1.1. Planejadas, ainda não escritas
 
@@ -68,7 +70,7 @@ graph TD
     S05 --> S06B[06 parte B · arquivos dos eventos]
     S06A --- S06B
     S07B --> S07A[07 a · Numeração]
-    U2([Usuário: decisão U2 · pendente]) -.premissa.-> S07A
+    U2([Usuário: decisão U2 · a plataforma aloca]) -.decidida.-> S07A
     N3([NotaBig: nfe:cancelar, nfe:corrigir, nfe:inutilizar · N3]) -.teste real.-> S05
     N3 -.teste real.-> S07B
     S05 -.só a verificação real.-> S06B
@@ -164,15 +166,15 @@ O `statusDevolvidos` do cliente HTTP é dividido entre a FIS-05 e a FIS-06: quem
 | `POST /v2/fiscal/certificados` | Painel/teste · admin | `POST /certificados` (`certificados:gerir`) | 02 §4.1 |
 | `GET /v2/fiscal/certificados/{cnpj}` | Painel/teste · admin | `GET /certificados/{cnpj}` (`certificados:gerir`) | 02 §4.2 |
 | `POST /v2/fiscal/nfe/conferir` | Painel/teste · admin | `POST /nfe/conferir` (`nfe:emitir`) | 03 §4.1 |
-| `POST /v2/fiscal/nfe` | Painel/teste · admin | `POST /nfe` (`nfe:emitir`) | 04 §4.1 |
+| `POST /v2/fiscal/nfe` | Painel/teste · admin | `POST /nfe` (`nfe:emitir`) | 04 §4.1 (`numero` opcional desde a 07) |
 | `GET /v2/fiscal/nfe/{ref}?cnpj=` | Painel/teste · admin | `GET /nfe/{ref}` (`nfe:consultar`) | 04 §4.2 |
 | `POST /v2/fiscal/nfe/{ref}/cancelamento` | Painel/teste · admin | `POST /nfe/{ref}/cancelamento` (`nfe:cancelar`) | 05 §4.1 |
 | `POST /v2/fiscal/nfe/{ref}/carta-correcao` | Painel/teste · admin | `POST /nfe/{ref}/carta-correcao` (`nfe:corrigir`) | 05 §4.2 |
 | `GET /v2/fiscal/nfe/{ref}/xml?cnpj=`, `/danfe?cnpj=` | Painel/teste · admin | `GET /nfe/{ref}/xml`, `/danfe` (`nfe:consultar`) | 06 §4.1, parte A |
 | `GET /v2/fiscal/nfe/{ref}/cancelamento/xml?cnpj=`, `/carta-correcao/{sequencia}/xml?cnpj=`, `/pdf?cnpj=` | Painel/teste · admin | as mesmas da NotaBig (`nfe:consultar`) | 06 §4.1, parte B |
-| `GET /v2/fiscal/numeracao/{cnpj}?ambiente=&modelo=&serie=`, `PUT /v2/fiscal/numeracao/{cnpj}` | Painel/teste · admin | nenhuma (local) | 07 §4.2–§4.3 (Backlog) |
-| `POST /v2/fiscal/nfe/inutilizacao` | Painel/teste · admin | `POST /nfe/inutilizacao` (`nfe:inutilizar`) | 07 §4.4 (Backlog) |
-| Tarefa `fiscal.reconciliar-notas-pendentes` (pg-boss, a cada 10 min) | Interna | `GET /eu` + `GET /nfe/{ref}` (`nfe:consultar`) | 07 §6.3 (Backlog) |
+| `GET /v2/fiscal/numeracao/{cnpj}?ambiente=&modelo=&serie=`, `PUT /v2/fiscal/numeracao/{cnpj}` | Painel/teste · admin | nenhuma (local) | 07 §4.2–§4.3 |
+| `POST /v2/fiscal/nfe/inutilizacao` | Painel/teste · admin | `POST /nfe/inutilizacao` (`nfe:inutilizar`) | 07 §4.4 |
+| Tarefa `fiscal.reconciliar-notas-pendentes` (pg-boss, a cada 10 min; nasce desligada) | Interna | `GET /eu` + `GET /nfe/{ref}` (`nfe:consultar`) | 07 §6.3 |
 
 Nenhuma rota antiga (`/erp/fiscal/*`) muda nesta série: o legado continua atendendo o ERP pela Focus. Sem teste de contrato nem `legado-erp` aqui (skill `strangler`: isso vem com a ponte, `09` §6).
 
@@ -243,10 +245,10 @@ Encontradas ao escrever as specs, em 2026-12-12 (DV-01 a DV-34), nos ajustes de 
 | DV-44 | O cliente HTTP só lê JSON, manda sempre `Accept: application/json` e trata todo 5xx como `INCERTO`; os arquivos são XML/PDF e o 501 e o 500 do sha256 são respostas definitivas | FIS-01 §6.4 × OpenAPI | `statusDevolvidos` por pedido (FIS-05 §6.6) e método `baixar` com `Accept` e limite de tamanho (FIS-06 §6.2); o `enviar` não muda | Resolvido na spec |
 | DV-45 | O envelope `{ data }` da plataforma embrulha toda resposta; um arquivo não pode ir embrulhado | `plataforma/http/envelope.interceptor.ts` × FIS-06 | `@Res()` no controller do módulo, sem mexer na plataforma (FIS-06 D-3). Implementado em 2026-12-13 | Resolvido (usuário) |
 | DV-46 | O 500 "XML guardado não confere com o sha256" não tem código: só texto | OpenAPI (rotas de arquivo) | Reconhecido pelo texto "sha256" → 503 `NOTABIG_ARQUIVO_CORROMPIDO` (FIS-06 D-7); pergunta N15 (ligada à N1) | Premissa |
-| DV-47 | **U2 não decidida:** quem aloca o número da nota (plataforma ou ERP) | `10` §3 e §5 | A FIS-07 adota a recomendação (**a plataforma aloca**) como premissa marcada, com a alternativa e o impacto de trocar; a parte (a) é a última do roteiro | **Decisão do usuário pendente** |
-| DV-48 | A FIS-04 §2 ("quem chama informa `numero` e `serie`"), a §7.1 abaixo (U2) e a mensagem do ajuste A2 ("envie com OUTRO número") contradizem a premissa da FIS-07 | FIS-04 × FIS-07 | Nada editado agora: notas de revisão listadas na FIS-07 §8, aplicadas na implementação | Registrado |
-| DV-49 | O `ConfirmarNota` grava sem condição: com a tarefa de reconciliação, uma resposta velha pode rebaixar uma nota que a consulta manual acabou de autorizar | FIS-04 §6.5 × FIS-07 (c) | Gravação condicional com o `atualizadaEm` como versão, em todo o `ConfirmarNota` (FIS-07 D-12); muda código da FIS-04 | Decisão do usuário (recomendação na spec) |
-| DV-50 | O contrato não limita o tamanho da faixa de inutilização (até 999.999.999 números); um erro de digitação é irreversível | OpenAPI (`PedidoInutilizacao`) | Regra da plataforma: no máximo 1000 números por pedido (FIS-07 D-8); pergunta N18 | Decisão do usuário (recomendação na spec) |
+| DV-47 | **U2:** quem aloca o número da nota (plataforma ou ERP) | `10` §3 e §5 | **Decidido pelo usuário (2026-12-13): a plataforma aloca.** Implementado na FIS-07 parte (a) | Resolvido (usuário) |
+| DV-48 | A FIS-04 §2 ("quem chama informa `numero` e `serie`"), a §7.1 abaixo (U2) e a mensagem do ajuste A2 ("envie com OUTRO número") contradizem a premissa da FIS-07 | FIS-04 × FIS-07 | Notas de revisão aplicadas em 2026-12-14: FIS-01 Revisão 6, FIS-03 Revisão 5, FIS-04 Revisão 5 | Resolvido |
+| DV-49 | O `ConfirmarNota` grava sem condição: com a tarefa de reconciliação, uma resposta velha pode rebaixar uma nota que a consulta manual acabou de autorizar | FIS-04 §6.5 × FIS-07 (c) | Gravação condicional com o `atualizadaEm` como versão, em todo o `ConfirmarNota` (FIS-07 D-12); implementada com teste de corrida | Resolvido (usuário) |
+| DV-50 | O contrato não limita o tamanho da faixa de inutilização (até 999.999.999 números); um erro de digitação é irreversível | OpenAPI (`PedidoInutilizacao`) | Regra da plataforma: no máximo 1000 números por pedido (FIS-07 D-8); pergunta N18 | Resolvido (usuário) |
 | DV-51 | Na reconciliação, um 404 em `GET /nfe/{ref}` pode ser chave de teste errada (DV-22), e não "a nota não existe" | FIS-04 D-4 × FIS-07 (c) | Pré-voo `GET /eu` antes de cada execução; 404 só fecha nota `ENVIANDO` antiga (FIS-07 D-13, D-14) | Resolvido na spec |
 | DV-52 | A NotaBig devolve 422 com `numeros_usados`; a `api-contract` §5 põe em `detalhes` só lista de campos | OpenAPI (`ErroInutilizacao`) × regra | 409 `FAIXA_COM_NOTA_EMITIDA` com os números na **mensagem** e `detalhes: null` (FIS-07 §4.5) | Resolvido na spec |
 | DV-53 | Depois de um 503 na inutilização, a repetição pode receber 563, 256 ou 206 da Sefaz (OpenAPI), sem dizer o que a NotaBig grava | OpenAPI (`/nfe/inutilizacao` 503) | 563 e 206 = "já estava inutilizada" (200); 256 = 409 em parte (FIS-07 D-10); pergunta N17 | Premissa |
@@ -257,7 +259,7 @@ Encontradas ao escrever as specs, em 2026-12-12 (DV-01 a DV-34), nos ajustes de 
 | Item | Premissa usada | Onde |
 |------|----------------|------|
 | U1 | Só o admin chama; `ambiente: 2` forçado por `FISCAL_AMBIENTES_LIBERADOS=2` | Todas |
-| U2 | Quem chama informa `numero` e `serie`; a plataforma não aloca. **A FIS-07 (Backlog) inverte para a recomendação do `10` (a plataforma aloca), como premissa pendente de decisão (DV-47, DV-48)** | FIS-04 §2; FIS-07 |
+| U2 | **Decidida (usuário): a plataforma aloca o `numero`** (FIS-07 parte a); a `serie` continua informada. Antes (FIS-04 §2), quem chamava informava os dois | FIS-04 Revisão 5; FIS-07 |
 | U4 | Rota `/eu` incluída (já decidida em 2026-12-12) | FIS-01 |
 | U5 | `registro` na resposta controlado por `FISCAL_ANEXAR_REGISTRO` | FIS-04 §6.9 |
 | U7 | Aviso de vencimento com 30 dias | FIS-01 §6.1, FIS-02 §6.4 |

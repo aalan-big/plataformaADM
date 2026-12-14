@@ -2,6 +2,30 @@
 
 > Acumulado, mais recente no topo. Uma entrada por spec concluída (ou por mudança de comportamento na trilha leve). Skill `doc` §7.2.
 
+## 2026-12-14 — FIS-07 Numeração, inutilização e reconciliação (segunda série concluída)
+
+**Módulos afetados:** fiscal (+ `plataforma/config` com 2 variáveis e uma migração do `apps/api`)
+**Onde:** apps/api
+
+### Adicionado
+- **Numeração (parte a; U2 decidida pelo usuário: a plataforma aloca):** `GET` e `PUT /v2/fiscal/numeracao/{cnpj}` (só admin). Contador por série em `fiscal.numeracao`, semeado à mão (201 ao criar, 200 ao avançar, 409 `NUMERACAO_NAO_VOLTA`), com a lista de até 200 números sem nota para inutilizar (`haMaisNumeros`).
+- `POST /v2/fiscal/nfe`: o campo `numero` passou a **opcional** (a conferência continua exigindo). Sem ele, o número sai do contador numa transação com `SELECT ... FOR UPDATE` que também cria o registro. Códigos novos: `NUMERACAO_NAO_INICIADA` (409 na emissão, 404 no `GET`), `NUMERACAO_ESGOTADA` (409); `NUMERO_JA_USADO` ganhou a conferência local (número abaixo do próximo que não está livre).
+- **Inutilização (parte b):** `POST /v2/fiscal/nfe/inutilizacao` (só admin; 201/200), faixa de até 1000 números, `fiscal.inutilizacao` com a justificativa (D-9). Códigos novos: `FAIXA_COM_NOTA_EMITIDA`, `FAIXA_JA_INUTILIZADA_EM_PARTE`, `INUTILIZACAO_EM_PROCESSAMENTO` (409), `INUTILIZACAO_RECUSADA_PELA_SEFAZ`, `INUTILIZACAO_RECUSADA_PELA_NOTABIG` (422). 563/206 = já inutilizada (200). A faixa que passa do próximo número empurra o contador antes da chamada.
+- **Reconciliação (parte c):** tarefa `fiscal.reconciliar-notas-pendentes` no pg-boss (a cada 10 min), **desligada por padrão**: pré-voo `GET /eu`, até 20 notas `ENVIANDO`/`PROCESSANDO` paradas há mais que a idade mínima, 3 s entre consultas; para no 429, na credencial recusada ou em 3 sem resposta seguidos; 404 numa `ENVIANDO` antiga vira `RECUSADA` (`NOTA_NAO_CHEGOU_A_NOTABIG`). Nunca reenvia nota.
+- Variáveis (só os nomes no `.env.example`): `FISCAL_RECONCILIACAO_ATIVA` (padrão `false`) e `FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS` (padrão 15, mínimo 5, maior que `NOTABIG_TIMEOUT_MS`, senão a API não sobe).
+- Migração `20261213182910_fiscal_numeracao_inutilizacao`: `fiscal.numeracao`, `fiscal.inutilizacao` e dois índices não únicos em `fiscal.nota`. Nada no `public`.
+
+### Alterado
+- `ConfirmarNota` grava de forma **condicional** (`atualizadaEm` como versão, D-12): uma resposta velha nunca rebaixa a nota que a consulta manual acabou de gravar. Vale para emissão, consulta, eventos e a tarefa.
+- Mensagem de `NUMERO_JA_USADO`/`NUMERO_INUTILIZADO` vinda da Sefaz (539/206): oferece enviar sem o campo `numero`. O código não mudou.
+- `criarEnviando` saiu da porta `RegistroDeNotas` (substituído por `reservarNumeroECriar`). Notas de revisão: FIS-01 (Revisão 6), FIS-03 (Revisão 5), FIS-04 (Revisão 5).
+
+### Verificação (resultado real, 2026-12-14)
+- `npm run typecheck --workspace=apps/api`: sem erros. `npm run fronteiras`: sem violações (298 módulos). `npm run openapi:conferir`: em dia (16 operações do fiscal no `openapi.json`).
+- `npm run test:api` com PostgreSQL local descartável: **86 arquivos, 824 testes, todos verdes** (eram 625 antes da série). Inclui 20 emissões simultâneas com números distintos e consecutivos, a corrida da mesma ref, a corrida reconciliação × consulta manual com barreira, a agenda no pg-boss real e a precisão do `atualizadaEm`.
+- `npm run mutacao --workspace=apps/api -- backup`: 32 de 32 mutantes pegos (não há conjunto de mutação para o fiscal).
+- **Não verificado:** teste real em homologação (roteiro no [ROTEIRO](../../specs/fiscal/ROTEIRO-IMPLEMENTACAO.md) §7.7), do usuário; a parte b depende da N3 (`nfe:inutilizar`).
+
 ## 2026-12-13 — FIS-06 parte B (arquivos dos eventos) — FIS-06 concluída
 
 **Módulos afetados:** fiscal
@@ -43,7 +67,7 @@
 **Módulos afetados:** fiscal (só `.agent/`)
 **Onde:** docs
 
-- Escritas, em **Backlog**, a partir do OpenAPI oficial da NotaBig (cópia de referência com dados fictícios na `feat/plataforma`): [FIS-05](../../specs/fiscal/completed/SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) (cancelamento e carta de correção, tabela `fiscal.evento_da_nota`), [FIS-06](../../specs/fiscal/completed/SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) (XML e PDF por proxy autenticado, sem tabela) e [FIS-07](../../specs/fiscal/SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md) (contador de números, inutilização e tarefa de reconciliação).
+- Escritas, em **Backlog**, a partir do OpenAPI oficial da NotaBig (cópia de referência com dados fictícios na `feat/plataforma`): [FIS-05](../../specs/fiscal/completed/SPEC-05-EVENTOS-DA-NOTA-FISCAL.md) (cancelamento e carta de correção, tabela `fiscal.evento_da_nota`), [FIS-06](../../specs/fiscal/completed/SPEC-06-ARQUIVOS-DA-NOTA-FISCAL.md) (XML e PDF por proxy autenticado, sem tabela) e [FIS-07](../../specs/fiscal/completed/SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md) (contador de números, inutilização e tarefa de reconciliação).
 - **Nenhum código, migração ou teste** foi criado; nenhum comportamento mudou. As migrações estão só descritas.
 - A FIS-07 adota "a plataforma aloca o número" como **premissa pendente** da decisão U2 do usuário (DV-47).
 - Divergências novas DV-40 a DV-54 no [README das specs](../../specs/fiscal/README.md#7-divergências-e-lacunas-encontradas); perguntas novas à NotaBig N11 a N18 (§12 de cada spec). Nenhuma spec concluída foi editada: as contradições com a FIS-04 (U2, mensagem do A2, `ConfirmarNota`) estão listadas como notas de revisão a aplicar na implementação (FIS-07 §8, DV-48).

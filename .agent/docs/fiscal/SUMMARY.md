@@ -2,11 +2,11 @@
 
 > Reescrito (não acumulado) ao concluir uma spec avulsa ou a última spec de uma série (skill `doc` §7.1).
 
-_Última atualização: 2026-12-12 (FIS-04; série FIS-01 a FIS-04 concluída)_
+_Última atualização: 2026-12-14 (FIS-07; segunda série FIS-05 a FIS-07 concluída)_
 
 ## Onde o módulo está
 
-Em construção em `apps/api` (construção antecipada, [ADR-001 do fiscal](./adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md)): a primeira entrega na **NotaBig** está pronta e testada **sem rede** (NotaBig falsa e portas em memória). O ERP continua emitindo pela Focus no legado (`/erp/fiscal/*`); nenhuma rota foi virada. A **verificação real em homologação** ainda não foi feita (ver pendências).
+Em construção em `apps/api` (construção antecipada, [ADR-001 do fiscal](./adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md)), falando com a **NotaBig** só em **homologação**. A primeira série (FIS-01 a FIS-04) foi testada à mão no Render; a segunda (FIS-05 a FIS-07) está pronta e testada **sem rede** (NotaBig falsa, portas em memória e PostgreSQL local descartável), com a verificação real pendente com o usuário. O ERP continua emitindo pela Focus no legado (`/erp/fiscal/*`); nenhuma rota foi virada.
 
 ## O que está pronto
 
@@ -15,31 +15,38 @@ Em construção em `apps/api` (construção antecipada, [ADR-001 do fiscal](./ad
 | API /v2 | `GET /v2/fiscal/eu`: permissões e vencimento do token da NotaBig, com `aviso` | 01 |
 | API /v2 | `POST /v2/fiscal/certificados` (201) e `GET /v2/fiscal/certificados/{cnpj}`: certificado A1 no cofre da NotaBig | 02 |
 | API /v2 | `POST /v2/fiscal/nfe/conferir`: confere a NF-e sem emitir | 03 |
-| API /v2 | `POST /v2/fiscal/nfe` (201/200) e `GET /v2/fiscal/nfe/{ref}?cnpj=`: emite e consulta a NF-e (modelo 55, só `ambiente: 2`) | 04 |
-| Banco | Tabela `fiscal.nota` (só situação e identificadores) e a primeira migração do `apps/api` | 04 |
-| Plataforma | Base Prisma do `apps/api` (`prisma.config.ts`, `ClienteDoPrisma`, scripts, CI, `deploy.sh`, regra `prisma-so-na-infra`), dividida com a backup SPEC-09 | 01 |
+| API /v2 | `POST /v2/fiscal/nfe` (201/200; `numero` opcional desde a 07) e `GET /v2/fiscal/nfe/{ref}?cnpj=`: emite e consulta a NF-e | 04, 07 |
+| API /v2 | `POST /v2/fiscal/nfe/{ref}/cancelamento` e `/carta-correcao` (200): eventos da nota | 05 |
+| API /v2 | `GET .../xml`, `.../danfe`, `.../cancelamento/xml`, `.../carta-correcao/{n}/xml` e `/pdf`: arquivos por proxy (bytes sem alteração, sem envelope) | 06 |
+| API /v2 | `GET` e `PUT /v2/fiscal/numeracao/{cnpj}`: contador por série e números para inutilizar; `POST /v2/fiscal/nfe/inutilizacao` | 07 |
+| Tarefa | `fiscal.reconciliar-notas-pendentes` (pg-boss, a cada 10 min, **desligada por padrão**) | 07 |
+| Banco | `fiscal.nota`, `fiscal.evento_da_nota`, `fiscal.numeracao`, `fiscal.inutilizacao` (3 migrações do `apps/api`) | 04, 05, 07 |
+| Plataforma | Base Prisma do `apps/api`; variáveis `FISCAL_*` e `NOTABIG_*` na configuração | 01, 07 |
 
-Todas as rotas são **só do admin**, respondem no formato da `api-contract` (`camelCase`, erros com `codigo`) e, sem `NOTABIG_URL_BASE` e `NOTABIG_TOKEN`, respondem 503 `NOTABIG_NAO_CONFIGURADA`.
+Todas as rotas são **só do admin** (`@RotaDoAdmin()`: 401 sem token, 403 `SEM_PERMISSAO` sem papel `ADMIN`), respondem no formato da `api-contract` e, sem `NOTABIG_URL_BASE` e `NOTABIG_TOKEN`, as que chamam a NotaBig respondem 503 `NOTABIG_NAO_CONFIGURADA`.
 
 ## Arquivos principais
 
-- `apps/api/src/modulos/fiscal/infra/notabig/cliente-http.ts` — o único lugar que fala HTTP com a NotaBig (sem retentativa, log sem segredo)
-- `apps/api/src/modulos/fiscal/infra/notabig/mapper-erros.ts` e `mapper-resposta.ts` — os únicos que conhecem os nomes da NotaBig (tradução para os nossos)
-- `apps/api/src/modulos/fiscal/dominio/nota.ts` — situações da nota e transições sem regressão
-- `apps/api/src/modulos/fiscal/aplicacao/emitir-nota.ts` e `confirmar-nota.ts` — "registrar antes, confirmar depois" (E2)
-- `apps/api/src/modulos/fiscal/aplicacao/portas/cofre-de-certificados.ts` — a classe `Segredo` (certificado e senha nunca vão para log)
-- `apps/api/src/modulos/fiscal/infra/prisma/registro-de-notas-prisma.ts` — o registro em `fiscal.nota`
-- `apps/api/prisma/schema.prisma` e `apps/api/prisma/migrations/` — schema e migrações do sistema novo
+- `infra/notabig/cliente-http.ts` — o único lugar que fala HTTP com a NotaBig (`enviar` para JSON, `baixar` para bytes; `statusDevolvidos`; sem retentativa; log sem segredo)
+- `infra/notabig/mapper-erros.ts` e `mapper-resposta.ts` — os únicos que conhecem os nomes da NotaBig
+- `dominio/nota.ts`, `evento.ts`, `inutilizacao.ts`, `numeracao.ts`, `arquivo.ts` — regras puras (situações sem regressão, alocação do número, buracos, nome de arquivo seguro)
+- `dominio/erros.ts` — todos os códigos e as tabelas de rejeição da Sefaz (`REJEICOES_COM_NUMERO_QUEIMADO`, `REJEICOES_DE_EVENTO`, `REJEICOES_DA_INUTILIZACAO`)
+- `aplicacao/emitir-nota.ts`, `confirmar-nota.ts` — "registrar antes, confirmar depois" (E2) com gravação condicional (D-12 da 07)
+- `aplicacao/cancelar-nota.ts`, `corrigir-nota.ts`, `inutilizar-numeros.ts`, `baixar-arquivo.ts`, `numeracao/*`, `tarefas/reconciliar-notas-pendentes.ts`
+- `infra/prisma/*` — os repositórios (alocação com `SELECT ... FOR UPDATE` em `registro-de-notas-prisma.ts`)
+- `infra/tarefas-agendadas.ts` — liga/remove a agenda da reconciliação no boot
 
 ## Como usar / integrar
 
-- `index.ts` exporta só o `FiscalModule`: nenhum outro módulo usa o fiscal ainda. Nenhum evento publicado nem escutado.
-- Ligar em homologação: preencher no `apps/api/.env` as variáveis do bloco "Fiscal (NotaBig)" do `.env.example` (`NOTABIG_URL_BASE`, `NOTABIG_TOKEN`, `NOTABIG_CHAVE_TESTE`) e recarregar o `api-nova`. Desligar: apagar URL e token.
-- `FISCAL_ANEXAR_REGISTRO=true` mostra o nosso registro nas respostas de emissão e consulta (modo teste).
+- `index.ts` exporta só o `FiscalModule`. Nenhum evento publicado nem escutado.
+- Ligar em homologação: preencher no `.env` do `apps/api` (ou nas variáveis do Render) o bloco "Fiscal (NotaBig)" do `.env.example`. Reconciliação: `FISCAL_RECONCILIACAO_ATIVA=true` (e a idade mínima, se quiser) só depois de conferir; `false` + recarregar remove a agenda.
+- Numeração: semear cada série com `PUT /v2/fiscal/numeracao/{cnpj}` antes de emitir sem `numero`; números pulados aparecem no `GET` para inutilizar.
+- `FISCAL_ANEXAR_REGISTRO=true` mostra os nossos registros nas respostas (modo teste).
 
 ## Pendências conhecidas
 
-- **Verificação real em homologação** (roteiro §3; critérios "teste real" das 4 specs): é do usuário, com o `.env` preenchido, os pedidos N3 e N10 à NotaBig e a janela de teste até **2026-12-19**.
-- Premissas a conferir no teste real ou no OpenAPI da NotaBig: DV-14, 20, 23, 26, 30, 32, 34 e 36 ([specs](../../specs/fiscal/README.md#7-divergências-e-lacunas-encontradas)).
-- Fora desta série: ponte `legado-erp`, cota e franquia, tarefa `conferir-pendentes`, cancelamento, carta de correção, inutilização, XML/DANFE, NFC-e e produção; ADR de troca de provedor (Focus → NotaBig) antes de a ponte usar a NotaBig.
+- **Verificação real em homologação da segunda série** ([ROTEIRO](../../specs/fiscal/ROTEIRO-IMPLEMENTACAO.md) §7.7): do usuário. Depende da **N3** (`nfe:cancelar`, `nfe:corrigir`, `nfe:inutilizar` no token de teste) e da janela de teste até **2026-12-19** (N10). Cancelamento, carta e inutilização são irreversíveis.
+- Perguntas à NotaBig N11 a N18 (501 do cancelamento, sequência da carta, corpo do 422 de evento, 500 do sha256, tamanho dos arquivos, repetição da inutilização) — hoje tratadas como premissa.
+- Código 204 da Sefaz (duplicidade com a mesma chave) ainda sem tratamento próprio.
+- Fora desta série (planejadas, não escritas): FIS-08 NFC-e, FIS-09 ponte com o ERP, FIS-10 franquia/cota, FIS-11 produção e operação, FIS-12 virada da Focus.
 - Limite conhecido: a `UnidadeDeTrabalho` (pg) e o Prisma não dividem transação; decidir quando a cota entrar.
