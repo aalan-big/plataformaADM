@@ -266,6 +266,43 @@ Esperado **200** com a mesma forma da emissão (`jaExistia: null`). Se estava `P
 
 ---
 
+## 2.1 Blocos novos (FIS-05, FIS-06 e FIS-07, branch `feat/fiscal`)
+
+> Mais fácil pela coleção do Postman (pastas 7, 8 e 9). Pré-requisito: `feat/fiscal` no Render e permissões `nfe:corrigir`, `nfe:cancelar` e `nfe:inutilizar` no token de teste (N3). **Cancelar e inutilizar são irreversíveis** para aquela nota/faixa.
+
+### Bloco G · Arquivos da nota (`GET`, query `cnpj` obrigatória)
+
+**T-23 · XML da nota** `[ ]` `GET /v2/fiscal/nfe/{ref}/xml?cnpj=` → **200**, `Content-Type` com `xml`, corpo é o XML autorizado (sem envelope `{data}`).
+**T-24 · DANFE** `[ ]` `GET /v2/fiscal/nfe/{ref}/danfe?cnpj=` → **200** PDF (em homologação: "sem valor fiscal").
+**T-25 · Ref inexistente / sem `cnpj`** `[ ]` → **404** `NOTA_NAO_ENCONTRADA` / **422** `ENTRADA_INVALIDA`.
+**T-26 · Nota ainda não autorizada** `[ ]` → **409** `NOTA_SEM_ARQUIVO_AUTORIZADO`.
+
+### Bloco H · Carta de correção e cancelamento (só NF-e 55)
+
+**T-27 · Carta de correção** `[ ]` `POST /v2/fiscal/nfe/{ref}/carta-correcao` `{cnpj, correcao}` (15 a 1000 caracteres) → **200**, nota segue `AUTORIZADA`, `cartaDeCorrecao{codigoSefaz,motivo,protocolo,sequencia}`.
+**T-28 · Carta com texto curto** `[ ]` → **422** `ENTRADA_INVALIDA`.
+**T-29 · XML e PDF da carta** `[ ]` `GET .../carta-correcao/{sequencia}/xml` e `/pdf` → **200**.
+**T-30 · Cancelamento com justificativa curta** `[ ]` (menos de 15) → **422** `ENTRADA_INVALIDA`.
+**T-31 · Cancelar a nota** `[ ]` `POST .../cancelamento` `{cnpj, justificativa}` → **200**, `situacao: CANCELADA`, `cancelamento{...}`, `jaEstavaCancelada: false`. Fora do prazo da SEFAZ: **409** `PRAZO_DE_CANCELAMENTO_ENCERRADO`.
+**T-32 · Repetir o cancelamento** `[ ]` → **200** com `jaEstavaCancelada: true` (não vai de novo à SEFAZ).
+**T-33 · XML do cancelamento** `[ ]` `GET .../cancelamento/xml` → **200**.
+**T-34 · Carta depois de cancelada** `[ ]` → **409** `NOTA_NAO_AUTORIZADA`.
+**T-35 · Sem permissão no token** `[ ]` → **503** `NOTABIG_SEM_PERMISSAO` (pendência N3; não é bug).
+
+### Bloco I · Numeração e inutilização
+
+**T-36 · Consultar série nova** `[ ]` `GET /v2/fiscal/numeracao/{cnpj}?ambiente=2&modelo=55&serie=80` → **404** `NUMERACAO_NAO_INICIADA` (ou 200 se já semeada).
+**T-37 · Semear o contador** `[ ]` `PUT /v2/fiscal/numeracao/{cnpj}` `{ambiente, modelo, serie, proximoNumero}` → **201** (nova) ou **200** (atualizada).
+**T-38 · Semente que volta** `[ ]` `proximoNumero` menor que o atual → **409** `NUMERACAO_NAO_VOLTA`.
+**T-39 · Emitir sem `numero`** `[ ]` `POST /v2/fiscal/nfe` sem o campo → a plataforma aloca o próximo; `data.numero` >= semente. Na conferência `numero` continua obrigatório.
+**T-40 · Próximo avança** `[ ]` repetir a T-36: `proximoNumero` maior que o número alocado.
+**T-41 · Faixa invertida** `[ ]` final menor que inicial → **422** `ENTRADA_INVALIDA`.
+**T-42 · Faixa com nota emitida** `[ ]` → **409** `FAIXA_COM_NOTA_EMITIDA` (recusada antes da SEFAZ).
+**T-43 · Inutilizar faixa livre** `[ ]` `POST /v2/fiscal/nfe/inutilizacao` `{cnpj, uf, ambiente: 2, modelo, serie, numeroInicial, numeroFinal, justificativa}` → **201** (repetir: **200** com `jaEstavaInutilizada: true`). Faixa com parte já inutilizada: **409** `FAIXA_JA_INUTILIZADA_EM_PARTE`.
+**T-44 · Rejeições de número** `[ ]` Reemitir uma ref que foi rejeitada com **outro** número → **409** `REF_JA_USADA_COM_OUTRO_NUMERO`; rejeição 539 → **409** `NUMERO_JA_USADO`; 206 → **409** `NUMERO_INUTILIZADO`.
+
+---
+
 ## 3. Conferências transversais
 
 **C-01 · Banco** `[ ]`
@@ -292,7 +329,8 @@ Todo erro segue `{ "erro": { "codigo", "mensagem", "detalhes" } }`, com `detalhe
 
 - ❌ Emissão em **produção** (`ambiente: 1`). A única chamada permitida é a T-11, que deve **recusar**.
 - ❌ `DELETE /certificados` no CNPJ de teste.
-- ❌ NFC-e (modelo 65), NFS-e, cancelamento, inutilização, carta de correção: fora deste plano.
+- ❌ NFC-e (modelo 65) e NFS-e: fora deste plano.
+- ⚠️ Cancelamento e inutilização só em homologação (`ambiente: 2`); são irreversíveis para aquela nota/faixa.
 - ❌ Rodar `db:push`, `db:seed`, `deploy` ou qualquer script de `scripts/`.
 
 ---

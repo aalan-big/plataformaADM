@@ -1,8 +1,8 @@
 {
   "info": {
-    "_postman_id": "e6d830a3-12e2-4c68-a5cc-d23803e91919",
+    "_postman_id": "5cdb3564-e511-4a4d-b37d-b10310f951b5",
     "name": "Plataforma ADM · Fiscal NotaBig (/v2/fiscal)",
-    "description": "Roteiro de testes das 6 rotas fiscais (docs/fiscal-v2/11-roteiro-de-testes-fiscal.md).\n\n**Como usar:** importe esta coleção e o ambiente; selecione o ambiente; preencha as variáveis (`email_admin`, `senha_admin`, `cnpj`...); rode a pasta 0, depois as demais em ordem (botão *Run*). Só HOMOLOGAÇÃO. Nunca emita em produção. Nunca use DELETE de certificado.\n\nCada requisição tem testes automáticos (aba *Test Results*). Todas conferem também: cabeçalho `X-Request-Id`, formato de erro `{erro:{codigo,mensagem,detalhes}}` e ausência de chaves snake_case em `data`.",
+    "description": "Roteiro de testes das rotas fiscais (inclui arquivos, carta, cancelamento, numeração e inutilização da branch feat/fiscal) (docs/fiscal-v2/11-roteiro-de-testes-fiscal.md).\n\n**Como usar:** importe esta coleção e o ambiente; selecione o ambiente; preencha as variáveis (`email_admin`, `senha_admin`, `cnpj`...); rode a pasta 0, depois as demais em ordem (botão *Run*). Só HOMOLOGAÇÃO. Nunca emita em produção. Nunca use DELETE de certificado.\n\nCada requisição tem testes automáticos (aba *Test Results*). Todas conferem também: cabeçalho `X-Request-Id`, formato de erro `{erro:{codigo,mensagem,detalhes}}` e ausência de chaves snake_case em `data`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -1610,6 +1610,1211 @@
                   "  const j = pm.response.json();",
                   "  pm.expect(j.erro.codigo).to.eql('ENTRADA_INVALIDA');",
                   "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7 · Arquivos da nota (FIS-06)",
+      "description": "XML e DANFE servidos pela plataforma (permissão nfe:consultar). Rode DEPOIS de ter uma nota AUTORIZADA (pasta 5/6). Usa `ultima_ref`.",
+      "item": [
+        {
+          "name": "7.1 XML da nota (procNFe)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/{{ultima_ref}}/xml?cnpj={{cnpj}}",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "{{ultima_ref}}",
+                "xml"
+              ],
+              "query": [
+                {
+                  "key": "cnpj",
+                  "value": "{{cnpj}}"
+                }
+              ]
+            },
+            "description": "XML autorizado. Resposta binária/XML: no Postman use *Send and Download* se quiser salvar o arquivo.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type xml', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('xml'));",
+                  "pm.test('Corpo não vazio', () => pm.expect(pm.response.text().length).to.be.above(0));",
+                  "pm.test('É um XML de NF-e', () => pm.expect(pm.response.text()).to.include('<'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.2 DANFE (PDF)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/{{ultima_ref}}/danfe?cnpj={{cnpj}}",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "{{ultima_ref}}",
+                "danfe"
+              ],
+              "query": [
+                {
+                  "key": "cnpj",
+                  "value": "{{cnpj}}"
+                }
+              ]
+            },
+            "description": "PDF do DANFE (em homologação sai 'SEM VALOR FISCAL'). Resposta binária/XML: no Postman use *Send and Download* se quiser salvar o arquivo.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type pdf', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('pdf'));",
+                  "pm.test('Corpo não vazio', () => pm.expect(pm.response.text().length).to.be.above(0));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.3 Ref inexistente → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/nao-existe-xyz/xml?cnpj={{cnpj}}",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "nao-existe-xyz",
+                "xml"
+              ],
+              "query": [
+                {
+                  "key": "cnpj",
+                  "value": "{{cnpj}}"
+                }
+              ]
+            },
+            "description": "A nota não existe no registro da plataforma.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('erro.codigo = NOTA_NAO_ENCONTRADA', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('NOTA_NAO_ENCONTRADA');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7.4 Sem cnpj → 422",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/{{ultima_ref}}/xml",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "{{ultima_ref}}",
+                "xml"
+              ],
+              "query": []
+            },
+            "description": "O `cnpj` na query é obrigatório.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('erro.codigo = ENTRADA_INVALIDA', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('ENTRADA_INVALIDA');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8 · Eventos da nota (FIS-05): carta de correção e cancelamento",
+      "description": "Precisam de permissão no token: `nfe:corrigir` e `nfe:cancelar` (N3). Sem elas a resposta é 503 NOTABIG_SEM_PERMISSAO. ATENÇÃO: o CANCELAMENTO (8.6) é irreversível para a nota; rode a carta (8.1) ANTES. Usa `ultima_ref`.",
+      "item": [
+        {
+          "name": "8.1 Carta de correção (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/{{ultima_ref}}/carta-correcao",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "{{ultima_ref}}",
+                "carta-correcao"
+              ],
+              "query": []
+            },
+            "description": "Só NF-e (55). Sequência 1 a 20. Guarda a sequência em `sequencia_carta` para baixar o XML/PDF depois.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cnpj\": \"{{cnpj}}\",\n  \"correcao\": \"Correcao de teste em homologacao da plataforma\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Nota continua AUTORIZADA', () => pm.expect(d.situacao).to.eql('AUTORIZADA'));",
+                  "pm.test('Dados da carta', () => pm.expect(d.cartaDeCorrecao).to.include.keys('codigoSefaz','motivo','protocolo','sequencia'));",
+                  "pm.environment.set('sequencia_carta', d.cartaDeCorrecao.sequencia || 1);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.2 Carta com texto curto → 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/{{ultima_ref}}/carta-correcao",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "{{ultima_ref}}",
+                "carta-correcao"
+              ],
+              "query": []
+            },
+            "description": "A correção precisa de 15 a 1000 caracteres.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cnpj\": \"{{cnpj}}\",\n  \"correcao\": \"curta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('erro.codigo = ENTRADA_INVALIDA', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('ENTRADA_INVALIDA');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.3 XML da carta",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/{{ultima_ref}}/carta-correcao/{{sequencia_carta}}/xml?cnpj={{cnpj}}",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "{{ultima_ref}}",
+                "carta-correcao",
+                "{{sequencia_carta}}",
+                "xml"
+              ],
+              "query": [
+                {
+                  "key": "cnpj",
+                  "value": "{{cnpj}}"
+                }
+              ]
+            },
+            "description": "Depende da 8.1. Resposta binária/XML: no Postman use *Send and Download* se quiser salvar o arquivo.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type xml', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('xml'));",
+                  "pm.test('Corpo não vazio', () => pm.expect(pm.response.text().length).to.be.above(0));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.4 PDF da carta",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/{{ultima_ref}}/carta-correcao/{{sequencia_carta}}/pdf?cnpj={{cnpj}}",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "{{ultima_ref}}",
+                "carta-correcao",
+                "{{sequencia_carta}}",
+                "pdf"
+              ],
+              "query": [
+                {
+                  "key": "cnpj",
+                  "value": "{{cnpj}}"
+                }
+              ]
+            },
+            "description": "Depende da 8.1. Resposta binária/XML: no Postman use *Send and Download* se quiser salvar o arquivo.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type pdf', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('pdf'));",
+                  "pm.test('Corpo não vazio', () => pm.expect(pm.response.text().length).to.be.above(0));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.5 Cancelamento com justificativa curta → 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/{{ultima_ref}}/cancelamento",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "{{ultima_ref}}",
+                "cancelamento"
+              ],
+              "query": []
+            },
+            "description": "A justificativa precisa de 15 a 255 caracteres.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cnpj\": \"{{cnpj}}\",\n  \"justificativa\": \"curta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('erro.codigo = ENTRADA_INVALIDA', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('ENTRADA_INVALIDA');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.6 Cancelar a nota (200) — IRREVERSÍVEL",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/{{ultima_ref}}/cancelamento",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "{{ultima_ref}}",
+                "cancelamento"
+              ],
+              "query": []
+            },
+            "description": "Cancela a nota autorizada. O prazo é da Sefaz (fora dele: 409 PRAZO_DE_CANCELAMENTO_ENCERRADO). Depois disto a carta de correção não funciona mais.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cnpj\": \"{{cnpj}}\",\n  \"justificativa\": \"Teste de homologacao da plataforma fiscal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Situação CANCELADA', () => pm.expect(d.situacao).to.eql('CANCELADA'));",
+                  "pm.test('Dados do cancelamento', () => pm.expect(d.cancelamento).to.include.keys('codigoSefaz','motivo','protocolo'));",
+                  "pm.test('jaEstavaCancelada é booleano', () => pm.expect(d.jaEstavaCancelada).to.be.a('boolean'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.7 Repetir o cancelamento → jaEstavaCancelada",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/{{ultima_ref}}/cancelamento",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "{{ultima_ref}}",
+                "cancelamento"
+              ],
+              "query": []
+            },
+            "description": "Pedir de novo devolve o mesmo cancelamento, sem ir à Sefaz.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cnpj\": \"{{cnpj}}\",\n  \"justificativa\": \"Teste de homologacao da plataforma fiscal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('jaEstavaCancelada = true', () => pm.expect(pm.response.json().data.jaEstavaCancelada).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.8 XML do cancelamento",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/{{ultima_ref}}/cancelamento/xml?cnpj={{cnpj}}",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "{{ultima_ref}}",
+                "cancelamento",
+                "xml"
+              ],
+              "query": [
+                {
+                  "key": "cnpj",
+                  "value": "{{cnpj}}"
+                }
+              ]
+            },
+            "description": "Depende da 8.6. Resposta binária/XML: no Postman use *Send and Download* se quiser salvar o arquivo.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type xml', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('xml'));",
+                  "pm.test('Corpo não vazio', () => pm.expect(pm.response.text().length).to.be.above(0));",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8.9 Carta depois de cancelada → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/{{ultima_ref}}/carta-correcao",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "{{ultima_ref}}",
+                "carta-correcao"
+              ],
+              "query": []
+            },
+            "description": "Nota cancelada não aceita carta.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cnpj\": \"{{cnpj}}\",\n  \"correcao\": \"Correcao de teste em homologacao da plataforma\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('erro.codigo = NOTA_NAO_AUTORIZADA', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('NOTA_NAO_AUTORIZADA');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "9 · Numeração e inutilização (FIS-07)",
+      "description": "A plataforma aloca o número. Usa séries próprias (`serie_alocada`, `inut_serie`) para não mexer na sua série de testes. INUTILIZAÇÃO é irreversível para os números da faixa e precisa de `nfe:inutilizar` (N3).",
+      "item": [
+        {
+          "name": "9.1 Consultar numeração da série",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/numeracao/{{cnpj}}?ambiente=2&modelo=55&serie={{serie_alocada}}",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "numeracao",
+                "{{cnpj}}"
+              ],
+              "query": [
+                {
+                  "key": "ambiente",
+                  "value": "2"
+                },
+                {
+                  "key": "modelo",
+                  "value": "55"
+                },
+                {
+                  "key": "serie",
+                  "value": "{{serie_alocada}}"
+                }
+              ]
+            },
+            "description": "200 se a série já tem contador; 404 NUMERACAO_NAO_INICIADA se ainda não foi semeada.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 ou 404 NUMERACAO_NAO_INICIADA', () => { if (pm.response.code === 404) pm.expect(pm.response.json().erro.codigo).to.eql('NUMERACAO_NAO_INICIADA'); else pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.2 Semear o contador (PUT)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/numeracao/{{cnpj}}",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "numeracao",
+                "{{cnpj}}"
+              ],
+              "query": []
+            },
+            "description": "Define de onde a série começa (`numero_semente`). 201 criou, 200 atualizou. O número nunca pode voltar atrás.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ambiente\": 2,\n  \"modelo\": 55,\n  \"serie\": {{serie_alocada}},\n  \"proximoNumero\": {{numero_semente}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 ou 201', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Campos do contador', () => pm.expect(d).to.include.keys('cnpjEmitente','serie','numeroInicial','proximoNumero','numerosParaInutilizar','haMaisNumeros'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.3 Semente que volta atrás → 409",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/numeracao/{{cnpj}}",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "numeracao",
+                "{{cnpj}}"
+              ],
+              "query": []
+            },
+            "description": "O contador não pode diminuir.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ambiente\": 2,\n  \"modelo\": 55,\n  \"serie\": {{serie_alocada}},\n  \"proximoNumero\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('erro.codigo = NUMERACAO_NAO_VOLTA', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('NUMERACAO_NAO_VOLTA');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.4 Emitir SEM número (a plataforma aloca)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe"
+              ],
+              "query": []
+            },
+            "description": "Sem o campo `numero`, a plataforma dá o próximo da série. Em série nova o 1º número é o da semente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ref\": \"{{ref_alocada}}\",\n  \"ambiente\": 2,\n  \"modelo\": 55,\n  \"serie\": {{serie_alocada}},\n  \"tipo_documento\": 1,\n  \"finalidade_emissao\": 1,\n  \"natureza_operacao\": \"Venda de mercadoria\",\n  \"consumidor_final\": 1,\n  \"presenca_comprador\": 1,\n  \"modalidade_frete\": 9,\n  \"emitente\": {\n    \"cnpj\": \"{{cnpj}}\",\n    \"razao_social\": \"{{emitente_razao_social}}\",\n    \"inscricao_estadual\": \"{{emitente_ie}}\",\n    \"codigo_regime_tributario\": {{emitente_regime}},\n    \"endereco\": {\n      \"logradouro\": \"{{emitente_logradouro}}\",\n      \"numero\": \"{{emitente_numero}}\",\n      \"bairro\": \"{{emitente_bairro}}\",\n      \"cidade\": \"{{emitente_cidade}}\",\n      \"uf\": \"{{emitente_uf}}\",\n      \"cep\": \"{{emitente_cep}}\"\n    }\n  },\n  \"items\": [\n    {\n      \"numero_item\": 1,\n      \"codigo_produto\": \"001\",\n      \"descricao\": \"NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL\",\n      \"ncm\": \"22021000\",\n      \"cfop\": \"5102\",\n      \"unidade_comercial\": \"UN\",\n      \"quantidade_comercial\": 1,\n      \"valor_unitario_comercial\": 10.0,\n      \"valor_bruto\": 10.0,\n      \"codigo_barras_comercial\": \"SEM GTIN\",\n      \"icms_origem\": 0,\n      \"icms_situacao_tributaria\": \"102\",\n      \"pis_situacao_tributaria\": \"49\",\n      \"pis_base_calculo\": 0,\n      \"pis_aliquota_porcentual\": 0,\n      \"pis_valor\": 0,\n      \"cofins_situacao_tributaria\": \"49\",\n      \"cofins_base_calculo\": 0,\n      \"cofins_aliquota_porcentual\": 0,\n      \"cofins_valor\": 0\n    }\n  ],\n  \"formas_pagamento\": [\n    {\n      \"forma_pagamento\": \"01\",\n      \"valor_pagamento\": 10.00\n    }\n  ],\n  \"destinatario\": {\n    \"cpf\": \"12345678909\",\n    \"nome\": \"NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL\",\n    \"indicador_ie\": 9,\n    \"endereco\": {\n      \"logradouro\": \"Rua do Cliente\",\n      \"numero\": \"200\",\n      \"bairro\": \"Centro\",\n      \"cidade\": \"{{emitente_cidade}}\",\n      \"uf\": \"{{emitente_uf}}\",\n      \"cep\": \"{{emitente_cep}}\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 (nova) ou 200 (repetida)', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Número alocado >= semente', () => pm.expect(d.numero).to.be.at.least(Number(pm.environment.get('numero_semente'))));",
+                  "pm.environment.set('numero_alocado', d.numero);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.5 Consultar numeração depois da emissão",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/numeracao/{{cnpj}}?ambiente=2&modelo=55&serie={{serie_alocada}}",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "numeracao",
+                "{{cnpj}}"
+              ],
+              "query": [
+                {
+                  "key": "ambiente",
+                  "value": "2"
+                },
+                {
+                  "key": "modelo",
+                  "value": "55"
+                },
+                {
+                  "key": "serie",
+                  "value": "{{serie_alocada}}"
+                }
+              ]
+            },
+            "description": "O próximo número deve estar à frente do alocado.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('proximoNumero > numero alocado', () => pm.expect(pm.response.json().data.proximoNumero).to.be.above(Number(pm.environment.get('numero_alocado'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.6 Inutilizar faixa invertida → 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/inutilizacao",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "inutilizacao"
+              ],
+              "query": []
+            },
+            "description": "O número final não pode ser menor que o inicial.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cnpj\": \"{{cnpj}}\",\n  \"uf\": \"{{emitente_uf}}\",\n  \"ambiente\": 2,\n  \"modelo\": 55,\n  \"serie\": {{inut_serie}},\n  \"numeroInicial\": 10,\n  \"numeroFinal\": 5,\n  \"justificativa\": \"Teste de homologacao da plataforma fiscal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('erro.codigo = ENTRADA_INVALIDA', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('ENTRADA_INVALIDA');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.7 Inutilizar faixa com nota emitida → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/inutilizacao",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "inutilizacao"
+              ],
+              "query": []
+            },
+            "description": "A faixa é o número já emitido na 9.4: deve ser recusada ANTES da Sefaz.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cnpj\": \"{{cnpj}}\",\n  \"uf\": \"{{emitente_uf}}\",\n  \"ambiente\": 2,\n  \"modelo\": 55,\n  \"serie\": {{serie_alocada}},\n  \"numeroInicial\": {{numero_alocado}},\n  \"numeroFinal\": {{numero_alocado}},\n  \"justificativa\": \"Teste de homologacao da plataforma fiscal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('erro.codigo = FAIXA_COM_NOTA_EMITIDA', () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.erro.codigo).to.eql('FAIXA_COM_NOTA_EMITIDA');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.8 Inutilizar faixa livre (201) — IRREVERSÍVEL",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_api}}/v2/fiscal/nfe/inutilizacao",
+              "host": [
+                "{{base_api}}"
+              ],
+              "path": [
+                "v2",
+                "fiscal",
+                "nfe",
+                "inutilizacao"
+              ],
+              "query": []
+            },
+            "description": "Inutiliza `inut_inicial` a `inut_final` na série `inut_serie` (uma série que você NÃO usa para emitir). Repetir devolve 200 com a mesma inutilização.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cnpj\": \"{{cnpj}}\",\n  \"uf\": \"{{emitente_uf}}\",\n  \"ambiente\": 2,\n  \"modelo\": 55,\n  \"serie\": {{inut_serie}},\n  \"numeroInicial\": {{inut_inicial}},\n  \"numeroFinal\": {{inut_final}},\n  \"justificativa\": \"Teste de homologacao da plataforma fiscal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 (nova) ou 200 (repetida)', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Campos', () => pm.expect(d).to.include.keys('cnpjEmitente','serie','numeroInicial','numeroFinal','jaEstavaInutilizada','codigoSefaz','protocolo'));"
                 ]
               }
             }

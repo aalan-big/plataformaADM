@@ -1,10 +1,10 @@
 # Postman · Fiscal NotaBig
 
-Coleção e ambiente para testar as 6 rotas `/v2/fiscal/*` (roteiro em `../11-roteiro-de-testes-fiscal.md`).
+Coleção e ambiente para testar as rotas `/v2/fiscal/*` (emitir, conferir, consultar, certificado, arquivos, carta de correção, cancelamento, numeração e inutilização) (roteiro em `../11-roteiro-de-testes-fiscal.md`).
 
 | Arquivo | O que é |
 |---------|---------|
-| `fiscal-notabig.postman_collection.json` | 37 requisições em 7 pastas, cada uma com testes automáticos |
+| `fiscal-notabig.postman_collection.json` | 50 requisições em 10 pastas, cada uma com testes automáticos |
 | `fiscal-notabig.postman_environment.json` | variáveis (segredos vêm **vazios** e marcados como *secret*) |
 | gerado por script | os dois arquivos são gerados; edite no Postman e reexporte se precisar |
 
@@ -18,6 +18,23 @@ Coleção e ambiente para testar as 6 rotas `/v2/fiscal/*` (roteiro em `../11-ro
 4. Em `base_legado` e `base_api`, coloque as URLs **do Render** (sem barra no fim). Se rodar local: `http://localhost:3001` e `http://localhost:3002`.
 5. Rode a pasta **0 · Preparação** (o login grava o `token` sozinho).
 6. Rode as demais pastas **em ordem** (botão *Run*). Na pasta 6, repita a 6.1 até `AUTORIZADA`.
+
+## Pastas novas (branch `feat/fiscal`: FIS-05, FIS-06 e FIS-07)
+
+Estas pastas só funcionam com a `feat/fiscal` publicada no Render (o `build:render` aplica as migrações novas).
+
+| Pasta | O que testa | Precisa de |
+|-------|-------------|------------|
+| **7 · Arquivos** | XML e DANFE da nota (`ultima_ref`) | uma nota `AUTORIZADA` (rode a pasta 5/6 antes) |
+| **8 · Eventos** | carta de correção, cancelamento, XML/PDF dos eventos | token com `nfe:corrigir` e `nfe:cancelar` (pendência N3) |
+| **9 · Numeração e inutilização** | semente do contador, emissão **sem** `numero`, inutilização de faixa | token com `nfe:inutilizar` (N3); `emitente_uf` preenchido |
+
+Variáveis novas (já vêm com valor sugerido; mude se a série estiver em uso): `serie_alocada` (80), `numero_semente` (100),
+`ref_alocada`, `inut_serie` (70), `inut_inicial`/`inut_final` (1 e 3). `ultima_ref` é preenchida sozinha pela emissão (5.x).
+
+**Cuidados:** cancelar (8.6) e inutilizar (9.8) são **irreversíveis** na SEFAZ de teste. Rode a carta (8.1) **antes** do cancelamento.
+Para repetir a pasta 9, troque `ref_alocada`; para repetir a 9.8, use outra faixa. Respostas de XML/PDF não têm envelope `{data}`.
+Sem a permissão no token, a resposta é **503** `NOTABIG_SEM_PERMISSAO`: isso é pendência da NotaBig, não bug.
 
 ## Dados do emitente (nunca no repositório)
 
@@ -39,7 +56,7 @@ Rode a **4.1 (conferir)** primeiro: o erro 422 da NotaBig diz o que falta.
 
 - **Só homologação.** A 5.5 envia `ambiente: 1` apenas para provar que a API **recusa**.
 - **Nunca** crie requisição `DELETE /certificados` para o CNPJ de teste.
-- **1.3** (token de não admin) deve **falhar** hoje: pendência DV-35.
+- **1.3** (token de não admin) agora deve **passar** (403 `SEM_PERMISSAO`): o guard `@RotaDoAdmin` foi implementado na `feat/fiscal` (DV-35).
 - **3.4** só funciona depois de N3 (`certificados:gerir`) e N10 (`.pfx` novo).
 - Os campos de `items` e `formas_pagamento` nos corpos são um **exemplo**: ajuste ao OpenAPI da NotaBig.
 - Não salve tokens, senhas nem `.pfx` em arquivos do repositório; não exporte o ambiente com *Current value* preenchido.
