@@ -1,0 +1,42 @@
+{
+  "cenario": "outra máquina está enviando",
+  "requisicao": {
+    "metodo": "GET",
+    "caminho": "/erp/backup/status",
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 200,
+    "corpo": {
+      "planoPermiteBackup": true,
+      "motivoBloqueio": null,
+      "codigoBloqueio": null,
+      "limiteDiario": 4,
+      "enviadosHoje": 1,
+      "tamanhoMaximoBytes": 5368709120,
+      "cicloCorrente": "<ciclo-corrente>",
+      "fullDoCicloConfirmado": false,
+      "envioEmAndamento": {
+        "hwid": "HWID-CAIXA-2",
+        "desde": "<data-iso>"
+      },
+      "corrente": [],
+      "historicoEventos": [
+        {
+          "tipo": "FULL",
+          "ciclo": "<ciclo-corrente>",
+          "sequencia": 0,
+          "status": "EMITIDO",
+          "origem": "AUTOMATICO",
+          "tamanhoBytes": 20000,
+          "hwid": "HWID-CAIXA-2",
+          "emitidoEm": "<data-iso>",
+          "confirmadoEm": null,
+          "erro": null
+        }
+      ]
+    }
+  }
+}

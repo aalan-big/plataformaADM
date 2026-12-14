@@ -1,0 +1,19 @@
+{
+  "cenario": "suporte pede o full, mas o arquivo sumiu do bucket: 404",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/backups/00000001-0000-4000-8000-000000000009/url-download",
+    "corpo": {},
+    "cabecalhos": {
+      "authorization": "<token-admin>"
+    }
+  },
+  "resposta": {
+    "status": 404,
+    "corpo": {
+      "statusCode": 404,
+      "path": "/backups/<uuid>/url-download",
+      "message": "O backup registrado não está mais disponível na nuvem."
+    }
+  }
+}

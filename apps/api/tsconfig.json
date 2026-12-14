@@ -1,0 +1,26 @@
+// Configuração do TypeScript do sistema novo (usada pelo editor e pelo "npm run typecheck").
+// O build de produção usa o tsconfig.build.json, que estende este e deixa os testes de fora.
+{
+  "compilerOptions": {
+    // Node 22 entende tudo do ES2022, então o compilador não precisa "traduzir" quase nada.
+    "target": "ES2022",
+    // CommonJS hoje, mas ainda consegue importar pacotes que só existem em ESM (como o pg-boss).
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    // Obrigatório desde o primeiro arquivo (ADR-003): o compilador não deixa null/undefined passar escondido.
+    "strict": true,
+    // lista[0] pode não existir: o compilador obriga a tratar esse caso.
+    "noUncheckedIndexedAccess": true,
+    // Os @Controller, @Injectable... do NestJS são "decorators".
+    "experimentalDecorators": true,
+    // O Nest descobre o que injetar olhando os tipos do construtor; isto grava esses tipos no JavaScript.
+    "emitDecoratorMetadata": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "sourceMap": true,
+    "outDir": "dist"
+  },
+  "include": ["src", "testes"],
+  // O miniprojeto do teste de fronteiras tem imports errados de propósito.
+  "exclude": ["testes/fronteiras/src"]
+}

@@ -1,0 +1,27 @@
+{
+  "cenario": "hwid do corpo diferente do token",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/backup/url-upload",
+    "corpo": {
+      "hwid": "HWID-CAIXA-2",
+      "tipo": "full",
+      "ciclo": "<ciclo-corrente>",
+      "tamanhoBytes": 30000,
+      "codigoConteudo": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "origem": "AUTOMATICO"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 403,
+    "corpo": {
+      "statusCode": 403,
+      "path": "/erp/backup/url-upload",
+      "message": "HWID informado não corresponde ao da sessão autenticada.",
+      "codigo": "BACKUP_HWID_DIVERGENTE"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "cenario": "licença do token não existe",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/backup/url-upload",
+    "corpo": {
+      "hwid": "HWID-SERVIDOR-1",
+      "tipo": "full",
+      "ciclo": "<ciclo-corrente>",
+      "tamanhoBytes": 30000,
+      "codigoConteudo": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "origem": "AUTOMATICO"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 404,
+    "corpo": {
+      "statusCode": 404,
+      "path": "/erp/backup/url-upload",
+      "message": "Licença não encontrada.",
+      "codigo": "BACKUP_LICENCA_NAO_ENCONTRADA"
+    }
+  }
+}

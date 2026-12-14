@@ -1,0 +1,15 @@
+{
+  "cenario": "painel sem token: 401",
+  "requisicao": {
+    "metodo": "GET",
+    "caminho": "/backups"
+  },
+  "resposta": {
+    "status": 401,
+    "corpo": {
+      "statusCode": 401,
+      "path": "/backups",
+      "message": "Token não fornecido."
+    }
+  }
+}

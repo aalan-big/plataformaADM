@@ -1,0 +1,26 @@
+{
+  "cenario": "trial sem full: pode enviar",
+  "requisicao": {
+    "metodo": "GET",
+    "caminho": "/erp/backup/status",
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 200,
+    "corpo": {
+      "planoPermiteBackup": true,
+      "motivoBloqueio": null,
+      "codigoBloqueio": null,
+      "limiteDiario": 4,
+      "enviadosHoje": 0,
+      "tamanhoMaximoBytes": 5368709120,
+      "cicloCorrente": "<ciclo-corrente>",
+      "fullDoCicloConfirmado": false,
+      "envioEmAndamento": null,
+      "corrente": [],
+      "historicoEventos": []
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "cenario": "uploadId de outra licença: 404",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/backup/confirmar",
+    "corpo": {
+      "uploadId": "00000005-0000-4000-8000-000000000371",
+      "hwid": "HWID-SERVIDOR-1",
+      "ok": true
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 404,
+    "corpo": {
+      "statusCode": 404,
+      "path": "/erp/backup/confirmar",
+      "message": "Upload não encontrado para esta licença.",
+      "codigo": "BACKUP_NAO_ENCONTRADO"
+    }
+  }
+}

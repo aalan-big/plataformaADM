@@ -40,7 +40,7 @@ esvazia a conta — sem ele, o pior caso é alguém gerar cobrança em seu nome.
 cd /root/plataformaADM
 
 # 1. Nomes reais dos processos — o script de deploy assume `api` e `web`,
-#    mas o ecosystem.config.js os nomeia `startbig-server` e `startbig-web`.
+#    os mesmos nomes do infra/pm2.config.js (PLAT-11).
 pm2 list
 
 # 2. Nada pendente sem commit que possa ser perdido no git pull

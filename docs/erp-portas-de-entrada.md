@@ -21,6 +21,21 @@ O token tem validade curta (no máximo 7 dias, e menos se a licença vencer ante
 
 > **Sobre `/licenca/*`:** as rotas de conexão existem em dois caminhos — `/erp/conectar` e `/licenca/conectar`, por exemplo. São **a mesma coisa**, atendidas pelo mesmo código. Use `/erp/*` em tudo: é um namespace só, e é onde estão as rotas mais novas (auth, usuário, backup). O caminho `/licenca/*` é compartilhado com o painel administrativo.
 
+### Versão do ERP: `X-ERP-Versao` e o aviso "atualize para continuar"
+
+O ERP deve mandar a própria versão em **toda** chamada, no cabeçalho `X-ERP-Versao`, no formato `MAIOR.MENOR.CORRECAO` (ex.: `X-ERP-Versao: 2.14.0`). A API registra quem chama cada rota com qual versão; é assim que se sabe quando é seguro desligar uma rota antiga (Plano de Refatoração, fase 0).
+
+Quando o servidor tiver uma versão mínima configurada e o ERP mandar uma versão **menor**, as rotas `/erp/*` e `/licenca/*` respondem:
+
+```http
+HTTP/1.1 426 Upgrade Required
+```
+```json
+{ "statusCode": 426, "path": "/erp/backup/status", "message": "Atualize o StartBIG para continuar.", "codigo": "ERP_DESATUALIZADO" }
+```
+
+O ERP deve ramificar pelo `codigo` (`ERP_DESATUALIZADO`), mostrar a `message` e oferecer a atualização. ERP que **não** manda o cabeçalho continua sendo atendido normalmente: o aviso nunca bloqueia uma versão antiga que ainda não conhece o cabeçalho.
+
 ---
 
 ## 2. A ordem das coisas

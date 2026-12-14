@@ -1,0 +1,132 @@
+{
+  "cenario": "painel com 4 licenças: em dia, atrasada, nunca enviou e trial",
+  "requisicao": {
+    "metodo": "GET",
+    "caminho": "/backups",
+    "cabecalhos": {
+      "authorization": "<token-admin>"
+    }
+  },
+  "resposta": {
+    "status": 200,
+    "corpo": {
+      "resumo": {
+        "elegiveis": 3,
+        "emDia": 1,
+        "atrasados": 1,
+        "nunca": 1,
+        "bytesTotal": 60000,
+        "horasAteAtrasado": 36
+      },
+      "itens": [
+        {
+          "licencaId": "<uuid>",
+          "clienteId": "<uuid>",
+          "nomeCliente": "Carla Nunca",
+          "email": "cliente3@example.com",
+          "plano": "Plano Teste 3",
+          "statusLicenca": "ATIVA",
+          "isTrial": false,
+          "nomeDispositivo": "Servidor da loja",
+          "elegivel": true,
+          "situacao": "NUNCA",
+          "horasDesdeUltimo": null,
+          "falhas7Dias": 0,
+          "prefixo": "clientes/<uuid>/<uuid>/",
+          "ciclo": null,
+          "full": null,
+          "corrente": {
+            "elos": 0,
+            "bytes": 0,
+            "ultimaSequencia": 0,
+            "lista": []
+          }
+        },
+        {
+          "licencaId": "<uuid>",
+          "clienteId": "<uuid>",
+          "nomeCliente": "Bruno Atrasado",
+          "email": "cliente2@example.com",
+          "plano": "Plano Teste 2",
+          "statusLicenca": "ATIVA",
+          "isTrial": false,
+          "nomeDispositivo": "Servidor da loja",
+          "elegivel": true,
+          "situacao": "ATRASADO",
+          "horasDesdeUltimo": "<numero>",
+          "falhas7Dias": 0,
+          "prefixo": "clientes/<uuid>/<uuid>/",
+          "ciclo": "<ciclo-corrente>",
+          "full": {
+            "tamanhoBytes": 20000,
+            "geradoEm": "<data-iso>",
+            "hwid": "HWID-SERVIDOR-1",
+            "chave": "clientes/<uuid>/<uuid>/ciclos/<ciclo-corrente>/full.zip"
+          },
+          "corrente": {
+            "elos": 0,
+            "bytes": 0,
+            "ultimaSequencia": 0,
+            "lista": []
+          }
+        },
+        {
+          "licencaId": "<uuid>",
+          "clienteId": "<uuid>",
+          "nomeCliente": "Ana Em Dia",
+          "email": "cliente1@example.com",
+          "plano": "Plano Teste 1",
+          "statusLicenca": "ATIVA",
+          "isTrial": false,
+          "nomeDispositivo": "Servidor da loja",
+          "elegivel": true,
+          "situacao": "EM_DIA",
+          "horasDesdeUltimo": "<numero>",
+          "falhas7Dias": 0,
+          "prefixo": "clientes/<uuid>/<uuid>/",
+          "ciclo": "<ciclo-corrente>",
+          "full": {
+            "tamanhoBytes": 20000,
+            "geradoEm": "<data-iso>",
+            "hwid": "HWID-SERVIDOR-1",
+            "chave": "clientes/<uuid>/<uuid>/ciclos/<ciclo-corrente>/full.zip"
+          },
+          "corrente": {
+            "elos": 0,
+            "bytes": 0,
+            "ultimaSequencia": 0,
+            "lista": []
+          }
+        },
+        {
+          "licencaId": "<uuid>",
+          "clienteId": "<uuid>",
+          "nomeCliente": "Davi Trial",
+          "email": "cliente4@example.com",
+          "plano": "Plano Teste 4",
+          "statusLicenca": "ATIVA",
+          "isTrial": true,
+          "nomeDispositivo": "Servidor da loja",
+          "elegivel": false,
+          "situacao": "NAO_ELEGIVEL",
+          "horasDesdeUltimo": "<numero>",
+          "falhas7Dias": 0,
+          "prefixo": "clientes/<uuid>/<uuid>/",
+          "ciclo": "<ciclo-corrente>",
+          "full": {
+            "tamanhoBytes": 20000,
+            "geradoEm": "<data-iso>",
+            "hwid": "HWID-SERVIDOR-1",
+            "chave": "clientes/<uuid>/<uuid>/ciclos/<ciclo-corrente>/full.zip"
+          },
+          "corrente": {
+            "elos": 0,
+            "bytes": 0,
+            "ultimaSequencia": 0,
+            "lista": []
+          }
+        }
+      ]
+    }
+  }
+}

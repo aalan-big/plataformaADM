@@ -41,3 +41,6 @@ yarn-error.log*
 
 # Prisma generated files
 /src/generated/prisma/
+
+# Cópias de segurança da ferramenta de mutação enquanto uma mutação está aplicada (apps/api/testes/mutacao)
+apps/api/testes/mutacao/.travas/

@@ -1,0 +1,49 @@
+{
+  "cenario": "trial com full: TRIAL_BACKUP_USADO",
+  "requisicao": {
+    "metodo": "GET",
+    "caminho": "/erp/backup/status",
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 200,
+    "corpo": {
+      "planoPermiteBackup": false,
+      "motivoBloqueio": "O período de teste permite um backup completo. Assine para ter backups contínuos.",
+      "codigoBloqueio": "TRIAL_BACKUP_USADO",
+      "limiteDiario": 4,
+      "enviadosHoje": 1,
+      "tamanhoMaximoBytes": 5368709120,
+      "cicloCorrente": "<ciclo-corrente>",
+      "fullDoCicloConfirmado": true,
+      "envioEmAndamento": null,
+      "corrente": [
+        {
+          "tipo": "FULL",
+          "sequencia": 0,
+          "tamanhoBytes": 20000,
+          "geradoEm": "<data-iso>",
+          "hwid": "HWID-SERVIDOR-1",
+          "chave": "clientes/<uuid>/<uuid>/ciclos/<ciclo-corrente>/full.zip",
+          "codigoConteudo": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        }
+      ],
+      "historicoEventos": [
+        {
+          "tipo": "FULL",
+          "ciclo": "<ciclo-corrente>",
+          "sequencia": 0,
+          "status": "CONFIRMADO",
+          "origem": "AUTOMATICO",
+          "tamanhoBytes": 20000,
+          "hwid": "HWID-SERVIDOR-1",
+          "emitidoEm": "<data-iso>",
+          "confirmadoEm": "<data-iso>",
+          "erro": null
+        }
+      ]
+    }
+  }
+}

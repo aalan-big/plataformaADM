@@ -1,0 +1,24 @@
+{
+  "cenario": "arquivo no bucket com outro tamanho",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/backup/confirmar",
+    "corpo": {
+      "uploadId": "00000005-0000-4000-8000-000000000391",
+      "hwid": "HWID-SERVIDOR-1",
+      "ok": true
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 409,
+    "corpo": {
+      "statusCode": 409,
+      "path": "/erp/backup/confirmar",
+      "message": "O arquivo na nuvem tem tamanho diferente do informado. Refaça o envio.",
+      "codigo": "BACKUP_TAMANHO_DIVERGENTE"
+    }
+  }
+}

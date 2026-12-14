@@ -1,0 +1,9 @@
+// Build de produção: compila só o código de src/ para dist/, sem os testes.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "src"
+  },
+  "include": ["src"],
+  "exclude": ["src/**/testes/**"]
+}

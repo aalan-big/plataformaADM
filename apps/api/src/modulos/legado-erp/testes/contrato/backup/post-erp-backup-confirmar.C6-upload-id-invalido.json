@@ -1,0 +1,36 @@
+{
+  "cenario": "uploadId que não é UUID: 400",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/backup/confirmar",
+    "corpo": {
+      "uploadId": "nao-e-um-uuid",
+      "hwid": "HWID-SERVIDOR-1",
+      "ok": true
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 400,
+    "corpo": {
+      "statusCode": 400,
+      "path": "/erp/backup/confirmar",
+      "message": "Dados inválidos",
+      "codigo": "BACKUP_DADOS_INVALIDOS",
+      "detalhes": [
+        {
+          "origin": "string",
+          "code": "invalid_format",
+          "format": "uuid",
+          "pattern": "/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|<uuid>|<uuid>)$/",
+          "path": [
+            "uploadId"
+          ],
+          "message": "Invalid UUID"
+        }
+      ]
+    }
+  }
+}

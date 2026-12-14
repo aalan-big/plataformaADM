@@ -1,0 +1,169 @@
+// ============================================================================
+// Schema do Prisma do SISTEMA NOVO (apps/api) — fiscal FIS-01 §6.10.2.
+//
+// Só os schemas NOVOS, um por módulo (regra backend-architecture §4). Nunca um
+// model do "public" (que é do legado). A URL do banco fica no prisma.config.ts.
+// ============================================================================
+
+generator client {
+  provider            = "prisma-client" // gerador novo do Prisma 7 (gera arquivos .ts)
+  output              = "../src/plataforma/banco/gerado" // fora do node_modules: não colide com o client do legado
+  moduleFormat        = "cjs" // o apps/api compila para CommonJS
+  importFileExtension = "js" // imports com ".js": o tsc do apps/api não aceita ".ts"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["fiscal"] // a backup SPEC-09 acrescenta "backup" aqui
+}
+
+// ── Fiscal (fiscal FIS-04 §5.1) ──────────────────────────────────────────────────
+
+/// Situação do NOSSO registro de uma nota. As da NotaBig (em maiúsculas, padrão dos enums
+/// do projeto) mais duas locais: ENVIANDO e RECUSADA.
+enum SituacaoDaNota {
+  ENVIANDO // local: gravado ANTES de chamar a NotaBig; pode ter virado nota lá
+  PROCESSANDO // NotaBig: a Sefaz não respondeu a tempo; a NotaBig consulta sozinha a cada minuto
+  AUTORIZADA // NotaBig: a Sefaz autorizou
+  REJEITADA // NotaBig: a Sefaz rejeitou; corrigir e reenviar com a mesma ref e o mesmo número
+  DENEGADA // NotaBig: a Sefaz denegou (fim)
+  CANCELADA // NotaBig: cancelada (pelo cancelamento da FIS-05: POST /v2/fiscal/nfe/{ref}/cancelamento)
+  RECUSADA // local: a NotaBig recusou antes da Sefaz, ou nem aceitou o pedido (credencial, limite)
+
+  @@schema("fiscal")
+}
+
+/// O nosso registro de uma nota pedida à NotaBig. SÓ situação e identificadores:
+/// nunca a nota inteira nem dados do destinatário.
+model Nota {
+  id             String         @id @default(uuid()) @db.Uuid
+  cnpjEmitente   String         @map("cnpj_emitente") @db.VarChar(14) // texto: preserva o zero à esquerda
+  modelo         Int // 55 nesta fase
+  ambiente       Int // 2 nesta fase
+  ref            String         @db.VarChar(60)
+  serie          Int
+  numero         Int
+  situacao       SituacaoDaNota
+  chave          String?        @db.VarChar(44)
+  protocolo      String?        @db.VarChar(60) // nulo enquanto PROCESSANDO
+  codigoSefaz    String?        @map("codigo_sefaz") @db.VarChar(10)
+  motivo         String?        @db.VarChar(500) // texto da NotaBig/Sefaz ou o nosso código (cortado em 500)
+  idDaRequisicao String?        @map("id_da_requisicao") @db.Uuid // X-Request-Id da ÚLTIMA chamada
+  criadaEm       DateTime       @default(now()) @map("criada_em")
+  atualizadaEm   DateTime       @updatedAt @map("atualizada_em")
+  eventos        EventoDaNota[] // FIS-05: os eventos pedidos para esta nota (lado "muitos" da relação; não cria coluna)
+
+  // Mesma regra da NotaBig: a ref é única por CNPJ. É ela que resolve duas emissões simultâneas.
+  // Sem unicidade de número (decisão D-1 da FIS-04): com a FIS-07, a garantia de "um número uma vez
+  // só" é a alocação com bloqueio de linha no contador (fiscal.numeracao), não um índice único.
+  @@unique([cnpjEmitente, ref], map: "nota_cnpj_ref_unica")
+  // FIS-07 parte c: a tarefa de reconciliação busca as notas pendentes mais antigas.
+  @@index([situacao, atualizadaEm], map: "nota_situacao_atualizada_idx")
+  // FIS-07 partes a e b: "este número desta série já tem nota?". NÃO é único (números de notas
+  // RECUSADA podem se repetir em refs diferentes, DV-11).
+  @@index([cnpjEmitente, ambiente, modelo, serie, numero], map: "nota_serie_numero_idx")
+  @@map("nota")
+  @@schema("fiscal")
+}
+
+// ── Eventos da nota: cancelamento e carta de correção (fiscal FIS-05 §5.1) ───────
+
+/// Qual evento da nota foi pedido.
+enum TipoDeEvento {
+  CANCELAMENTO // a nota deixa de valer
+  CARTA_DE_CORRECAO // CC-e: corrige um texto (não valores, impostos, pessoas nem datas)
+
+  @@schema("fiscal")
+}
+
+/// Situação do NOSSO registro do evento.
+enum SituacaoDoEvento {
+  ENVIANDO // local: gravado ANTES de chamar a NotaBig; pode ter sido registrado lá
+  REGISTRADO // a Sefaz registrou o evento (fim)
+  RECUSADO // a NotaBig ou a Sefaz recusou; a nota não mudou; pode ser pedido de novo
+
+  @@schema("fiscal")
+}
+
+/// Um evento pedido para uma nota. SÓ identificadores e resultado:
+/// nunca o texto da justificativa ou da correção (decisão D-3 da FIS-05).
+model EventoDaNota {
+  id             String           @id @default(uuid()) @db.Uuid
+  notaId         String?          @map("nota_id") @db.Uuid // null: nota emitida fora desta plataforma (D-2)
+  nota           Nota?            @relation(fields: [notaId], references: [id], onDelete: Restrict)
+  cnpjEmitente   String           @map("cnpj_emitente") @db.VarChar(14)
+  ref            String           @db.VarChar(60)
+  tipo           TipoDeEvento
+  ordem          Int // local: 1 no cancelamento; 1, 2, 3... nas cartas, na ordem em que foram pedidas
+  sequencia      Int? // a da Sefaz (carta: 1 a 20), quando a NotaBig informa (DV-41)
+  situacao       SituacaoDoEvento
+  hashDoTexto    String           @map("hash_do_texto") @db.Char(64) // sha256 da justificativa/correção
+  codigoSefaz    String?          @map("codigo_sefaz") @db.VarChar(10)
+  motivo         String?          @db.VarChar(500) // texto da Sefaz/NotaBig ou o nosso código (cortado em 500)
+  protocolo      String?          @db.VarChar(60) // protocolo do EVENTO
+  idDaRequisicao String?          @map("id_da_requisicao") @db.Uuid // X-Request-Id da ÚLTIMA chamada
+  criadoEm       DateTime         @default(now()) @map("criado_em")
+  atualizadoEm   DateTime         @updatedAt @map("atualizado_em")
+
+  // Idempotência e corrida: um cancelamento por nota (ordem sempre 1) e uma linha por carta pedida.
+  @@unique([cnpjEmitente, ref, tipo, ordem], map: "evento_cnpj_ref_tipo_ordem_unico")
+  @@index([notaId], map: "evento_nota_idx")
+  @@map("evento_da_nota")
+  @@schema("fiscal")
+}
+
+// ── Numeração e inutilização (fiscal FIS-07 §5.1) ────────────────────────────────
+
+/// O contador de números de uma série (FIS-07 parte a). Uma linha por (CNPJ, ambiente, modelo, série).
+model Numeracao {
+  cnpjEmitente  String   @map("cnpj_emitente") @db.VarChar(14)
+  ambiente      Int
+  modelo        Int
+  serie         Int
+  numeroInicial Int      @map("numero_inicial") // a semente: daqui para baixo a plataforma não sabe nada
+  proximoNumero Int      @map("proximo_numero") // o próximo número que a plataforma vai dar
+  criadaEm      DateTime @default(now()) @map("criada_em")
+  atualizadaEm  DateTime @updatedAt @map("atualizada_em")
+
+  // A chave É a série: dois contadores para a mesma série são impossíveis.
+  @@id([cnpjEmitente, ambiente, modelo, serie], map: "numeracao_pk")
+  @@map("numeracao")
+  @@schema("fiscal")
+}
+
+/// Situação do NOSSO registro de uma faixa inutilizada (FIS-07 parte b).
+enum SituacaoDaInutilizacao {
+  ENVIANDO // local: gravado ANTES de chamar a NotaBig; pode ter sido registrada lá
+  INUTILIZADA // a Sefaz registrou (fim)
+  RECUSADA // a NotaBig ou a Sefaz recusou; pode ser pedida de novo
+
+  @@schema("fiscal")
+}
+
+/// Uma faixa de números declarada à Sefaz como "não será usada".
+model Inutilizacao {
+  id             String                 @id @default(uuid()) @db.Uuid
+  cnpjEmitente   String                 @map("cnpj_emitente") @db.VarChar(14)
+  uf             String                 @db.Char(2)
+  ambiente       Int
+  modelo         Int
+  serie          Int
+  ano            Int
+  numeroInicial  Int                    @map("numero_inicial")
+  numeroFinal    Int                    @map("numero_final")
+  justificativa  String                 @db.VarChar(255) // texto sobre a numeração, sem dado de pessoa (D-9)
+  situacao       SituacaoDaInutilizacao
+  codigoSefaz    String?                @map("codigo_sefaz") @db.VarChar(10)
+  motivo         String?                @db.VarChar(500)
+  protocolo      String?                @db.VarChar(60)
+  idDaRequisicao String?                @map("id_da_requisicao") @db.Uuid
+  criadaEm       DateTime               @default(now()) @map("criada_em")
+  atualizadaEm   DateTime               @updatedAt @map("atualizada_em")
+
+  // Idempotência: a MESMA faixa é a mesma inutilização (como na NotaBig).
+  @@unique([cnpjEmitente, ambiente, modelo, serie, ano, numeroInicial, numeroFinal], map: "inutilizacao_faixa_unica")
+  // Para achar as faixas de uma série (cruzamento e lista de números para inutilizar).
+  @@index([cnpjEmitente, ambiente, modelo, serie], map: "inutilizacao_serie_idx")
+  @@map("inutilizacao")
+  @@schema("fiscal")
+}

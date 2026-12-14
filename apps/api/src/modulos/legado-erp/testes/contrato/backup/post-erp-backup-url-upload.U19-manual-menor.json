@@ -1,0 +1,35 @@
+{
+  "cenario": "full MANUAL com menos da metade do anterior: aceito",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/backup/url-upload",
+    "corpo": {
+      "hwid": "HWID-SERVIDOR-1",
+      "tipo": "full",
+      "ciclo": "<ciclo-corrente>",
+      "tamanhoBytes": 40000,
+      "codigoConteudo": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "origem": "MANUAL"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 201,
+    "corpo": {
+      "acao": "ENVIAR",
+      "uploadId": "<uuid>",
+      "url": "<url-assinada>",
+      "chave": "clientes/<uuid>/<uuid>/ciclos/<ciclo-corrente>/full.zip",
+      "ciclo": "<ciclo-corrente>",
+      "sequencia": 0,
+      "metodo": "PUT",
+      "headers": {
+        "Content-Type": "application/zip",
+        "Content-Length": "40000"
+      },
+      "expiraEm": "<data-iso>"
+    }
+  }
+}

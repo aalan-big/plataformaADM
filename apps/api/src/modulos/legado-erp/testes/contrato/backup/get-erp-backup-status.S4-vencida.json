@@ -1,0 +1,26 @@
+{
+  "cenario": "licença com status VENCIDA",
+  "requisicao": {
+    "metodo": "GET",
+    "caminho": "/erp/backup/status",
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 200,
+    "corpo": {
+      "planoPermiteBackup": false,
+      "motivoBloqueio": "Licença vencida — backup em nuvem indisponível.",
+      "codigoBloqueio": "LICENCA_VENCIDA",
+      "limiteDiario": 4,
+      "enviadosHoje": 0,
+      "tamanhoMaximoBytes": 5368709120,
+      "cicloCorrente": "<ciclo-corrente>",
+      "fullDoCicloConfirmado": false,
+      "envioEmAndamento": null,
+      "corrente": [],
+      "historicoEventos": []
+    }
+  }
+}

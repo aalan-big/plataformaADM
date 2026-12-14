@@ -1,0 +1,25 @@
+{
+  "cenario": "suporte baixa o full do ciclo corrente",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/backups/00000001-0000-4000-8000-000000000007/url-download",
+    "corpo": {},
+    "cabecalhos": {
+      "authorization": "<token-admin>"
+    }
+  },
+  "resposta": {
+    "status": 201,
+    "corpo": {
+      "url": "<url-assinada>",
+      "chave": "clientes/<uuid>/<uuid>/ciclos/<ciclo-corrente>/full.zip",
+      "tipo": "FULL",
+      "ciclo": "<ciclo-corrente>",
+      "sequencia": 0,
+      "tamanhoBytes": 20000,
+      "geradoEm": "<data-iso>",
+      "expiraEm": "<data-iso>",
+      "nomeArquivo": "jose-da-silva-7-full-<ciclo-corrente>.zip"
+    }
+  }
+}

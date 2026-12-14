@@ -1,0 +1,34 @@
+{
+  "cenario": "trial com full baixa normalmente",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/backup/url-download",
+    "corpo": {
+      "hwid": "HWID-SERVIDOR-1"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 201,
+    "corpo": {
+      "ciclo": "<ciclo-corrente>",
+      "arquivos": [
+        {
+          "tipo": "FULL",
+          "sequencia": 0,
+          "url": "<url-assinada>",
+          "chave": "clientes/<uuid>/<uuid>/ciclos/<ciclo-corrente>/full.zip",
+          "tamanhoBytes": 20000,
+          "geradoEm": "<data-iso>"
+        }
+      ],
+      "indisponiveis": [],
+      "cadeiaCompleta": true,
+      "restauraAte": "<data-iso>",
+      "totalBytes": 20000,
+      "expiraEm": "<data-iso>"
+    }
+  }
+}

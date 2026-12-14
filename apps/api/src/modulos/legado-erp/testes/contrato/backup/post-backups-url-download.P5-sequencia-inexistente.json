@@ -1,0 +1,21 @@
+{
+  "cenario": "suporte pede a sequência 7, que não existe: 404 sem código",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/backups/00000001-0000-4000-8000-000000000008/url-download",
+    "corpo": {
+      "sequencia": 7
+    },
+    "cabecalhos": {
+      "authorization": "<token-admin>"
+    }
+  },
+  "resposta": {
+    "status": 404,
+    "corpo": {
+      "statusCode": 404,
+      "path": "/backups/<uuid>/url-download",
+      "message": "Nenhum elo de sequência 7 confirmado no ciclo <ciclo-corrente> desta licença."
+    }
+  }
+}

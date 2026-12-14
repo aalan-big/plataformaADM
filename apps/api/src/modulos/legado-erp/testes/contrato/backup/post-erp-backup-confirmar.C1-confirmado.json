@@ -1,0 +1,24 @@
+{
+  "cenario": "arquivo no bucket com o tamanho certo",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/backup/confirmar",
+    "corpo": {
+      "uploadId": "00000005-0000-4000-8000-000000000341",
+      "hwid": "HWID-SERVIDOR-1",
+      "ok": true
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 201,
+    "corpo": {
+      "confirmado": true,
+      "uploadId": "<uuid>",
+      "tamanhoBytes": 20000,
+      "confirmadoEm": "<data-iso>"
+    }
+  }
+}
