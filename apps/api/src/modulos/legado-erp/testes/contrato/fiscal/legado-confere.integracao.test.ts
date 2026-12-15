@@ -23,6 +23,8 @@ process.env.RESEND_API_KEY = 're_teste_nao_envia' //          o cliente de e-mai
 process.env.ENTITLEMENTS_ENFORCE = 'true' //                  a trava de módulo ligada, como se espera em produção
 process.env.FOCUS_NFE_PARTNER_TOKEN = 'token-parceiro-falso' // a ativação e o certificado exigem o token da conta
 delete process.env.FISCAL_TOKENS_KEY //                       sem cifra: o token de emissão fica em texto na ficha, como na ficha semeada
+delete process.env.NOTABIG_URL //                             sem endereço e sem token, o cliente da NotaBig do legado recusa
+delete process.env.NOTABIG_TOKEN //                           qualquer chamada: este teste nunca sai para a rede
 
 const focus = new FocusFalsa()
 const cenarios = montarCenarios(focus)
@@ -47,12 +49,14 @@ beforeAll(async () => {
   const { FiscalOnboardingService } = await importarDoLegado('features/fiscal/fiscal-onboarding.service')
   const { FiscalMunicipioService } = await importarDoLegado('features/fiscal/fiscal-municipio.service')
   const { FocusNfeService } = await importarDoLegado('common/focus-nfe/focus-nfe.service')
+  const { NotabigService } = await importarDoLegado('common/notabig/notabig.service')
   const { ErpLicencaGuard } = await importarDoLegado('core/guards/erp-licenca.guard')
   ;({ app, url } = await subirLegadoEmMemoria({
     controllers: [FiscalController, FiscalNfceController, FiscalConfigController],
     providers: [
       FiscalEmissaoService, FiscalCotaService, FiscalFranquiaService, FiscalOnboardingService, FiscalMunicipioService,
       { provide: FocusNfeService, useValue: focus }, // a Focus simulada no lugar da de verdade
+      NotabigService, // o legado também emite pela NotaBig (emissorNfe na ficha). As fichas daqui são FOCUS; sem endereço nem token, ele não chama ninguém
     ],
     guardsTrocados: [{ guard: ErpLicencaGuard, por: new GuardDoErpDeTeste() }],
   }))
