@@ -158,7 +158,7 @@ export const paraRespostaDaAtivacao = (a: AtivacaoDoErp) => ({
 export type ErroAntigo = { status: number; corpo: Record<string, unknown>; lacuna: string | null }
 
 // De onde o erro veio: algumas mensagens do legado mudam conforme a rota.
-export type ContextoDoErro = { grupo: 'nota' | 'config'; operacao: 'emitir' | 'consultar' | 'cancelar' | 'carta' | 'inutilizar' | 'certificado' | 'ativacao' }
+export type ContextoDoErro = { grupo: 'nota' | 'config'; operacao: 'emitir' | 'consultar' | 'cancelar' | 'carta' | 'inutilizar' | 'certificado' | 'ativacao' | 'arquivo' }
 
 const erro = (status: number, caminho: string, message: string, codigo?: string, lacuna: string | null = null): ErroAntigo => ({
   status, lacuna, corpo: { statusCode: status, path: caminho, message, ...(codigo ? { codigo } : {}) },
@@ -187,8 +187,16 @@ export function paraErroAntigo(e: ErroDeNegocio, caminho: string, contexto: Cont
     // ── Idempotência e duplicidade ──
     case 'CHAVE_DE_IDEMPOTENCIA_JA_USADA': return erro(409, caminho, e.mensagem)
     case 'NOTA_DUPLICADA_SUSPEITA': return erro(409, caminho, e.mensagem, 'NOTA_DUPLICADA_SUSPEITA')
+    // ── Download por URL assinada: "não há arquivo" é sempre o mesmo 404, sem pista e sem o código da nota (§6.6) ──
+    case 'NOTA_SEM_ARQUIVO_AUTORIZADO':
+    case 'CANCELAMENTO_NAO_ENCONTRADO':
+    case 'CARTA_NAO_ENCONTRADA':
+    case 'EVENTO_SEM_COMPROVANTE':
+      return erro(404, caminho, 'Arquivo não encontrado.')
     // ── Nota inexistente: o ÚNICO motivo para este código (§4.4) ──
-    case 'NOTA_NAO_ENCONTRADA': return erro(404, caminho, 'Nota fiscal nao encontrada', 'NOTA_NAO_ENCONTRADA_NA_EMISSORA')
+    case 'NOTA_NAO_ENCONTRADA':
+      if (contexto.operacao === 'arquivo') return erro(404, caminho, 'Arquivo não encontrado.')
+      return erro(404, caminho, 'Nota fiscal nao encontrada', 'NOTA_NAO_ENCONTRADA_NA_EMISSORA')
     // ── Recusas antes da Sefaz: o legado repassava o erro de validação da Focus ──
     case 'NOTA_RECUSADA_NA_CONTA':
     case 'NOTA_RECUSADA_NAS_REGRAS':
@@ -219,6 +227,8 @@ export function paraErroAntigo(e: ErroDeNegocio, caminho: string, contexto: Cont
       if (contexto.operacao === 'certificado' || contexto.operacao === 'ativacao')
         return erro(501, caminho, contexto.operacao === 'certificado' ? 'O envio de certificado ainda não está habilitado nesta plataforma.' : 'A ativação da emissão ainda não está habilitada nesta plataforma.', 'PLATAFORMA_SEM_TOKEN_DA_CONTA')
       return erro(503, caminho, SEM_RESPOSTA)
+    case 'NOTABIG_NAO_CONFIGURADA': return erro(503, caminho, 'A emissão pela NotaBig não está configurada nesta plataforma.')
+    case 'URL_ASSINADA_NAO_CONFIGURADA': return erro(503, caminho, SEM_RESPOSTA)
     case 'NOTABIG_LIMITE_DE_PEDIDOS': return erro(429, caminho, e.mensagem)
     case 'NOTABIG_SEM_RESPOSTA':
     case 'NOTABIG_RESPOSTA_INESPERADA':
@@ -227,9 +237,22 @@ export function paraErroAntigo(e: ErroDeNegocio, caminho: string, contexto: Cont
     case 'EMITENTE_SEM_CERTIFICADO':
       return erro(503, caminho, contexto.operacao === 'emitir' ? SEM_RESPOSTA_NA_EMISSAO : SEM_RESPOSTA)
   }
+  // Licença suspensa, cancelada etc. (LICENCA_<STATUS>): 403 com o texto do status, como o módulo.
+  if (e.codigo.startsWith('LICENCA_')) return erro(403, caminho, e.mensagem)
+  // Estados de negócio que o ERP lê pela MENSAGEM (não existiam na Focus, então não têm "codigo" antigo):
+  // viram o status do tipo (409, 404...) sem código, e NÃO são lacuna.
+  if (ESTADOS_SEM_CODIGO_ANTIGO.has(e.codigo)) return erro(statusPorTipo[e.tipo], caminho, e.mensagem)
   // Sem tradução: NUNCA vaza o código do sistema novo. Vira o status do tipo, sem "codigo", e é registrado como lacuna.
   return erro(statusPorTipo[e.tipo], caminho, e.mensagem, undefined, e.codigo)
 }
+
+// Códigos do sistema novo que têm mensagem própria e nenhum equivalente no legado: o ERP recebe só o status e o texto.
+export const ESTADOS_SEM_CODIGO_ANTIGO: ReadonlySet<string> = new Set([
+  'REF_EM_PROCESSAMENTO', 'REF_JA_USADA_COM_OUTRO_NUMERO', 'NUMERACAO_NAO_INICIADA', 'NUMERACAO_ESGOTADA', 'NUMERACAO_NAO_VOLTA',
+  'MODELO_NAO_LIBERADO', 'AMBIENTE_DIFERENTE_DA_FICHA', 'FAIXA_COM_NOTA_EMITIDA', 'FAIXA_JA_INUTILIZADA_EM_PARTE', 'INUTILIZACAO_EM_PROCESSAMENTO',
+  'EVENTO_EM_PROCESSAMENTO', 'CARTA_ANTERIOR_SEM_RESPOSTA', 'CARTA_NAO_PERMITIDA_NO_CUPOM', 'LIMITE_DE_CARTAS_ATINGIDO',
+  'CERTIFICADO_NAO_ENCONTRADO', 'ENTRADA_INVALIDA',
+])
 
 const SEM_RESPOSTA = 'A emissora não respondeu agora. Tente novamente em instantes.'
 const SEM_RESPOSTA_NA_EMISSAO = 'A emissora não respondeu agora. Tente novamente em instantes com a mesma ref: a nota não será emitida duas vezes.'

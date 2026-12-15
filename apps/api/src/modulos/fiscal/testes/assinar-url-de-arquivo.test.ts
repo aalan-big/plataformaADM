@@ -43,3 +43,13 @@ describe('AssinarUrlDeArquivo: arquivos da carta', () => {
     expect(assinador.conferir(a, agora)).toMatchObject({ licencaId: 'lic-1', ref: 'v-1', tipo: 'pdf-carta', sequencia: 2 })
   })
 })
+
+describe('AssinarUrlDeArquivo sem segredo configurado', () => {
+  it('não assina (503 URL_ASSINADA_NAO_CONFIGURADA) e não confere nada como válido', () => {
+    const semSegredo = new AssinarUrlDeArquivo('')
+    expect(() => semSegredo.assinar(conteudo, agora)).toThrowError(expect.objectContaining({ codigo: 'URL_ASSINADA_NAO_CONFIGURADA' }))
+    // Uma assinatura feita com o segredo VAZIO à mão também não pode valer.
+    const falsa = new AssinarUrlDeArquivo('qualquer-segredo-com-mais-de-32-caracteres').assinar(conteudo, agora)
+    expect(semSegredo.conferir(falsa, agora)).toBeNull()
+  })
+})

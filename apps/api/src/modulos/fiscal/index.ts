@@ -27,7 +27,9 @@ export type { PedidoDeNota } from './aplicacao/portas/emissor-fiscal'
 
 // O guard das rotas do ERP e o carimbo "esta rota não exige o módulo NFE" (rota de config).
 export { ErpFiscalGuard, SemModuloFiscal } from './http/erp-fiscal.guard'
-export type { EmitenteResolvido } from './aplicacao/resolver-emitente'
+export { ResolverEmitente, type EmitenteResolvido } from './aplicacao/resolver-emitente'
+// Escreve os bytes de um arquivo na resposta, sem envelope e com os cabeçalhos seguros da FIS-06.
+export { enviarArquivo } from './http/enviar-arquivo'
 // O decorator (e o tipo, de mesmo nome) que entrega o emitente da licença ao controller, o que monta o contexto
 // da chamada (id da requisição e "quem") e o que entrega a licença já lida pelo guard.
 export { EmitenteDoErp, LicencaFiscalDoErp, contextoDoErp } from './http/emitente-do-erp'

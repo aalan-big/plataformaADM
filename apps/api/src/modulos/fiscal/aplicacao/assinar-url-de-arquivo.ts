@@ -4,6 +4,7 @@
 // GET simples, a URL leva uma assinatura (HMAC-SHA256) que diz QUAL arquivo de QUAL licença e até QUANDO.
 // ============================================================================
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import { ErroDeNegocio } from '../../../plataforma/erros/erro-de-negocio'
 
 // Quais arquivos a URL pode entregar: o XML e o DANFE da nota, e o XML e o PDF de uma carta de correção
 // (a carta é identificada pela "sequencia", de 1 a 20).
@@ -26,12 +27,15 @@ export class AssinarUrlDeArquivo {
 
   // corpo (base64url do JSON) + "." + hmac (base64url).
   assinar(conteudo: Omit<ConteudoDaAssinatura, 'expiraEm'>, agora: Date): string {
+    // Sem segredo configurado a assinatura seria falsificável: recusa em vez de assinar com chave vazia.
+    if (this.segredo === '') throw new ErroDeNegocio('URL_ASSINADA_NAO_CONFIGURADA', 'O segredo das URLs de arquivo não está configurado.', 'INDISPONIVEL')
     const corpo = Buffer.from(JSON.stringify({ ...conteudo, expiraEm: agora.getTime() + VALIDADE_EM_MS })).toString('base64url')
     return `${corpo}.${this.hmac(corpo).toString('base64url')}`
   }
 
   // Devolve o conteúdo se a assinatura é verdadeira e não venceu; senão null (sem dizer qual dos dois: não dá pista).
   conferir(assinatura: string, agora: Date): ConteudoDaAssinatura | null {
+    if (this.segredo === '') return null // sem segredo nenhuma assinatura vale
     const [corpo, hmac, sobra] = assinatura.split('.')
     if (!corpo || !hmac || sobra !== undefined) return null
     const esperado = this.hmac(corpo)
