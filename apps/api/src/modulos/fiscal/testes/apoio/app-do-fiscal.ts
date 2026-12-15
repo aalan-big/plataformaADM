@@ -52,7 +52,9 @@ function trocasPadrao(): Troca[] {
   ]
 }
 
-export async function subirAppDoFiscal(opcoes: { config?: Record<string, unknown>; trocas?: Troca[] } = {}) {
+// "modulos": quais módulos Nest o app carrega (padrão: só o FiscalModule). O teste das rotas antigas (FIS-13)
+// carrega o LegadoErpModule, que traz o fiscal e o backup juntos.
+export async function subirAppDoFiscal(opcoes: { config?: Record<string, unknown>; trocas?: Troca[]; modulos?: unknown[] } = {}) {
   const log = logCapturado()
   const config = {
     ...configuracaoDeTeste, NOTABIG_TIMEOUT_MS: 2000, FISCAL_AMBIENTES_LIBERADOS: [2], FISCAL_AVISO_VENCIMENTO_DIAS: 30,
@@ -74,7 +76,7 @@ export async function subirAppDoFiscal(opcoes: { config?: Record<string, unknown
     configure(consumidor: MiddlewareConsumer) { consumidor.apply(RegistroDeRequisicaoMiddleware).forRoutes('{*caminho}') }
   }
 
-  let construtor = Test.createTestingModule({ imports: [BaseDeTeste, HttpModule, SegurancaModule, FiscalModule] })
+  let construtor = Test.createTestingModule({ imports: [BaseDeTeste, HttpModule, SegurancaModule, ...((opcoes.modulos ?? [FiscalModule]) as never[])] })
     .overrideProvider(RELOGIO).useValue(new RelogioParado(new Date('2026-12-12T12:00:00Z')))
   // As trocas padrão (banco → memória) e as pedidas pelo teste. "new Map" fica com a ÚLTIMA de cada token.
   const trocas = new Map<symbol, unknown>([...trocasPadrao(), ...(opcoes.trocas ?? [])])

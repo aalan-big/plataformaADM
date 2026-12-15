@@ -11,7 +11,7 @@ import { ErroNoFormatoLegado, FormatoLegado } from '../../../plataforma/http/for
 import { RotaDoErpLegada } from '../../../plataforma/seguranca/decorators'
 import { AtivarEmissaoDoErp, ConsultarConfigDoErpAntigo, EnviarCertificadoDoErp, ErpFiscalGuard, SemModuloFiscal } from '../../fiscal'
 import { ativarEmissaoSchema, cadastrarCscSchema, enviarCertificadoSchema } from './esquemas-do-legado'
-import { ContextoDoFiscalLegado, FiltroDoFiscalLegado } from './filtro-do-fiscal-legado'
+import { FiltroDoFiscalLegado } from './filtro-do-fiscal-legado'
 import { erroDocumentoNaoSuportado, paraRespostaDaAtivacao, paraRespostaDaConfig, paraRespostaDoCertificado } from './traduzir-para-erp'
 import { validarFiscalComoOLegado } from './validar-fiscal-como-o-legado'
 
@@ -36,14 +36,12 @@ export class ConfigLegadoController {
   // Lê só a ficha local: NUNCA chama a NotaBig.
   @Get('config')
   @RotaDoErpLegada()
-  @ContextoDoFiscalLegado({ grupo: 'config', operacao: 'consultar' })
   async lerConfig(@Req() req: Request) {
     return paraRespostaDaConfig(await this.config.executar({ licencaId: req.erp!.licencaId }))
   }
 
   @Post('certificado')
   @RotaDoErpLegada()
-  @ContextoDoFiscalLegado({ grupo: 'config', operacao: 'certificado' })
   async enviarCertificado(@Req() req: Request, @Body() corpo: unknown) {
     const dados = validarFiscalComoOLegado(enviarCertificadoSchema, corpo, req.url)
     const enviado = await this.certificado.executar({ ...contextoDaLicenca(req), licencaId: req.erp!.licencaId, arquivoBase64: dados.arquivo_base64, senha: dados.senha })
@@ -52,7 +50,6 @@ export class ConfigLegadoController {
 
   @Post('ativacao')
   @RotaDoErpLegada()
-  @ContextoDoFiscalLegado({ grupo: 'config', operacao: 'ativacao' })
   async ativar(@Req() req: Request, @Body() corpo: unknown) {
     const dados = validarFiscalComoOLegado(ativarEmissaoSchema, corpo, req.url)
     // Como o legado: o CNPJ do emitente precisa ter 14 dígitos (senão, 400 com este código e esta frase).
@@ -70,7 +67,6 @@ export class ConfigLegadoController {
   // O CSC é só da NFC-e, que acabou: valida o corpo como o legado (sem nunca ecoar o token) e responde 501.
   @Post('csc')
   @RotaDoErpLegada()
-  @ContextoDoFiscalLegado({ grupo: 'config', operacao: 'certificado' })
   cadastrarCsc(@Req() req: Request, @Body() corpo: unknown): never {
     validarFiscalComoOLegado(cadastrarCscSchema, corpo, req.url)
     const antigo = erroDocumentoNaoSuportado(req.url)

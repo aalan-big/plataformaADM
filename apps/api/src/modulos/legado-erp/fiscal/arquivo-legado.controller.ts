@@ -10,7 +10,7 @@ import type { Request, Response } from 'express'
 import { FormatoLegado, ErroNoFormatoLegado } from '../../../plataforma/http/formato-legado.decorator'
 import { RotaPublica } from '../../../plataforma/seguranca/decorators'
 import { AssinarUrlDeArquivo, BaixarArquivo, ResolverEmitente, contextoDoErp, enviarArquivo, type ConteudoDaAssinatura, type QualArquivo } from '../../fiscal'
-import { ContextoDoFiscalLegado, FiltroDoFiscalLegado } from './filtro-do-fiscal-legado'
+import { FiltroDoFiscalLegado } from './filtro-do-fiscal-legado'
 
 // O tipo da assinatura → o arquivo que o fiscal novo sabe entregar.
 function qualArquivo(c: ConteudoDaAssinatura): QualArquivo | null {
@@ -35,7 +35,6 @@ export class ArquivoLegadoController {
 
   @Get(':assinatura')
   @RotaPublica() //                      sem token: quem autoriza é a assinatura
-  @ContextoDoFiscalLegado({ grupo: 'nota', operacao: 'arquivo' })
   async baixarArquivo(@Req() req: Request, @Param('assinatura') assinatura: string, @Res() res: Response) {
     const naoEncontrado = () => new ErroNoFormatoLegado(404, { statusCode: 404, path: req.path, message: 'Arquivo não encontrado.' })
     const conteudo = this.assinador.conferir(assinatura, new Date())

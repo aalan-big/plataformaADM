@@ -16,7 +16,7 @@ import {
   InutilizarParaOErpAntigo, contextoDoErp, daNotabig,
 } from '../../fiscal'
 import { cancelarNotaSchema, cartaCorrecaoSchema, chaveIdempotenciaSchema, emitirNotaSchema, inutilizarSchema, refNotaSchema } from './esquemas-do-legado'
-import { ContextoDoFiscalLegado, FiltroDoFiscalLegado } from './filtro-do-fiscal-legado'
+import { FiltroDoFiscalLegado } from './filtro-do-fiscal-legado'
 import { notaDoCancelamento, paraRespostaDaCarta, paraResultadoDaInutilizacao, paraResultadoNota, temArquivos } from './traduzir-para-erp'
 import { traduzirPedido } from './traduzir-pedido'
 import { urlsDaCarta, urlsDaNota } from './urls-dos-arquivos'
@@ -45,7 +45,6 @@ export class NfeLegadoController {
   // POST sem @HttpCode responde 201, como no legado.
   @Post('emitir')
   @RotaDoErpLegada() // token RS256; X-ERP-Versao opcional (o ERP antigo não manda)
-  @ContextoDoFiscalLegado({ grupo: 'nota', operacao: 'emitir' })
   async emitirNota(
     @Req() req: Request,
     @EmitenteDoErp() emitente: EmitenteDoErp,
@@ -65,7 +64,6 @@ export class NfeLegadoController {
 
   @Get('consultar')
   @RotaDoErpLegada()
-  @ContextoDoFiscalLegado({ grupo: 'nota', operacao: 'consultar' })
   async consultarNota(@Req() req: Request, @EmitenteDoErp() emitente: EmitenteDoErp, @Query('ref') refDaQuery: unknown) {
     const ref = validarFiscalComoOLegado(refNotaSchema, refDaQuery, req.url)
     const { nota: daNotaBig } = await this.consultar.executar({ ...contextoDoErp(req, emitente), cnpj: emitente.cnpj, ref })
@@ -75,7 +73,6 @@ export class NfeLegadoController {
 
   @Post('cancelar')
   @RotaDoErpLegada()
-  @ContextoDoFiscalLegado({ grupo: 'nota', operacao: 'cancelar' })
   async cancelarNota(@Req() req: Request, @EmitenteDoErp() emitente: EmitenteDoErp, @Body() corpo: unknown) {
     const dados = validarFiscalComoOLegado(cancelarNotaSchema, corpo, req.url)
     const resultado = await this.cancelar.executar({ ...contextoDoErp(req, emitente), cnpj: emitente.cnpj, ref: dados.ref, justificativa: dados.justificativa })
@@ -85,7 +82,6 @@ export class NfeLegadoController {
 
   @Post('inutilizar')
   @RotaDoErpLegada()
-  @ContextoDoFiscalLegado({ grupo: 'nota', operacao: 'inutilizar' })
   async inutilizarFaixa(
     @Req() req: Request,
     @EmitenteDoErp() emitente: EmitenteDoErp,
@@ -105,7 +101,6 @@ export class NfeLegadoController {
 
   @Post('carta-correcao')
   @RotaDoErpLegada()
-  @ContextoDoFiscalLegado({ grupo: 'nota', operacao: 'carta' })
   async cartaDeCorrecao(@Req() req: Request, @EmitenteDoErp() emitente: EmitenteDoErp, @Body() corpo: unknown) {
     const dados = validarFiscalComoOLegado(cartaCorrecaoSchema, corpo, req.url)
     const carta = await this.corrigir.executar({ ...contextoDoErp(req, emitente), cnpj: emitente.cnpj, ambiente: emitente.ambiente, ref: dados.ref, correcao: dados.correcao })
