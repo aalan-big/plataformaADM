@@ -25,6 +25,7 @@ import { ConsultarConfigFiscal } from './aplicacao/consultar-config-fiscal'
 import { ConsultarNota } from './aplicacao/consultar-nota'
 import { ConsultarToken } from './aplicacao/consultar-token'
 import { CorrigirNota } from './aplicacao/corrigir-nota'
+import { CorrigirParaOErpAntigo } from './aplicacao/corrigir-para-o-erp-antigo'
 import { EmitirNota } from './aplicacao/emitir-nota'
 import { EmitirParaOErpAntigo } from './aplicacao/emitir-para-o-erp-antigo'
 import { EnviarCertificadoDoErp } from './aplicacao/enviar-certificado-do-erp'
@@ -165,6 +166,7 @@ const casosDeUso: Provider[] = [
   // Ponte das rotas antigas do ERP (FIS-13): cada caso de uso traduz o pedido antigo para os casos de uso novos.
   casoDeUso(EmitirParaOErpAntigo, [EmitirNota, REGISTRO_DE_NOTAS, IDEMPOTENCIA_DO_ERP, ASSINATURAS_DAS_NOTAS, RELOGIO]),
   casoDeUso(InutilizarParaOErpAntigo, [InutilizarNumeros, IDEMPOTENCIA_DO_ERP]),
+  casoDeUso(CorrigirParaOErpAntigo, [CorrigirNota, REGISTRO_DE_EVENTOS]),
   casoDeUso(ConsultarConfigDoErpAntigo, [FICHA_FISCAL, OPCOES_DO_FISCAL]),
   casoDeUso(EnviarCertificadoDoErp, [FICHA_FISCAL, CadastrarCertificado]),
   casoDeUso(AtivarEmissaoDoErp, [FICHA_FISCAL, LICENCAS_DO_FISCAL, CadastrarCertificado]),
@@ -185,7 +187,7 @@ const casosDeUso: Provider[] = [
   // O que o módulo legado-erp (as rotas antigas do ERP) pode pedir ao Nest (FIS-13). O guard precisa do
   // ResolverEmitente no módulo onde ele é usado, por isso este também sai daqui.
   exports: [
-    EmitirParaOErpAntigo, InutilizarParaOErpAntigo, ConsultarConfigDoErpAntigo, EnviarCertificadoDoErp, AtivarEmissaoDoErp,
+    EmitirParaOErpAntigo, InutilizarParaOErpAntigo, CorrigirParaOErpAntigo, ConsultarConfigDoErpAntigo, EnviarCertificadoDoErp, AtivarEmissaoDoErp,
     AssinarUrlDeArquivo, ConsultarNota, CancelarNota, CorrigirNota, BaixarArquivo, ResolverEmitente, ErpFiscalGuard,
   ],
 })

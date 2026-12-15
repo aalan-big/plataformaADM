@@ -5,8 +5,16 @@
 // ============================================================================
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
-export type TipoDoArquivo = 'xml' | 'danfe'
-export type ConteudoDaAssinatura = { licencaId: string; ref: string; tipo: TipoDoArquivo; expiraEm: number } // expiraEm: milissegundos desde 1970
+// Quais arquivos a URL pode entregar: o XML e o DANFE da nota, e o XML e o PDF de uma carta de correção
+// (a carta é identificada pela "sequencia", de 1 a 20).
+export type TipoDoArquivo = 'xml' | 'danfe' | 'xml-carta' | 'pdf-carta'
+export type ConteudoDaAssinatura = {
+  licencaId: string
+  ref: string
+  tipo: TipoDoArquivo
+  sequencia?: number //  só nos tipos de carta
+  expiraEm: number //     milissegundos desde 1970
+}
 
 const VALIDADE_EM_MS = 24 * 60 * 60 * 1000
 

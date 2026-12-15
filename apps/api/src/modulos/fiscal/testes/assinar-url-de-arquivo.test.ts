@@ -34,3 +34,12 @@ describe('AssinarUrlDeArquivo', () => {
     expect(new AssinarUrlDeArquivo('outro-segredo-qualquer-com-32-caracteres!').conferir(a, agora)).toBeNull()
   })
 })
+
+describe('AssinarUrlDeArquivo: arquivos da carta', () => {
+  const assinador = new AssinarUrlDeArquivo(SEGREDO)
+
+  it('a URL da carta leva o tipo e a sequência da carta, e volta igual na conferência', () => {
+    const a = assinador.assinar({ licencaId: 'lic-1', ref: 'v-1', tipo: 'pdf-carta', sequencia: 2 }, agora)
+    expect(assinador.conferir(a, agora)).toMatchObject({ licencaId: 'lic-1', ref: 'v-1', tipo: 'pdf-carta', sequencia: 2 })
+  })
+})
