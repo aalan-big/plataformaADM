@@ -9,16 +9,16 @@ import { Body, Controller, Get, Post, Req, UseFilters, UseGuards } from '@nestjs
 import type { Request } from 'express'
 import { ErroNoFormatoLegado, FormatoLegado } from '../../../plataforma/http/formato-legado.decorator'
 import { RotaDoErpLegada } from '../../../plataforma/seguranca/decorators'
-import { AtivarEmissaoDoErp, ConsultarConfigDoErpAntigo, EnviarCertificadoDoErp, ErpFiscalGuard, SemModuloFiscal } from '../../fiscal'
+import { AtivarEmissaoDoErp, ConsultarConfigDoErpAntigo, EnviarCertificadoDoErp, ErpFiscalGuard, SemModuloFiscal, contextoDoErp } from '../../fiscal'
 import { ativarEmissaoSchema, cadastrarCscSchema, enviarCertificadoSchema } from './esquemas-do-legado'
 import { FiltroDoFiscalLegado } from './filtro-do-fiscal-legado'
 import { erroDocumentoNaoSuportado, paraRespostaDaAtivacao, paraRespostaDaConfig, paraRespostaDoCertificado } from './traduzir-para-erp'
 import { validarFiscalComoOLegado } from './validar-fiscal-como-o-legado'
 
-// O que todo caso de uso recebe: quem pediu (a licença) e o id da requisição. Aqui não há emitente (nem sempre há ficha).
+// O que todo caso de uso recebe: quem pediu (a licença) e o id da requisição (convertido para UUID, como nas rotas de nota).
+// Aqui não há emitente (nem sempre há ficha): CNPJ e ambiente vão vazios, só a licença importa.
 function contextoDaLicenca(req: Request) {
-  const id = req.requisicaoId ?? null
-  return { idDaRequisicao: id ?? '', requisicaoId: id, quem: req.erp?.licencaId ?? '' }
+  return contextoDoErp(req, { licencaId: req.erp?.licencaId ?? '', cnpj: '', ambiente: 0 })
 }
 
 @Controller('erp/fiscal')

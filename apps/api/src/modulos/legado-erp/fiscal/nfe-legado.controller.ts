@@ -9,7 +9,7 @@
 // ============================================================================
 import { Body, Controller, Get, Headers, Post, Query, Req, UseFilters, UseGuards } from '@nestjs/common'
 import type { Request } from 'express'
-import { FormatoLegado } from '../../../plataforma/http/formato-legado.decorator'
+import { ErroNoFormatoLegado, FormatoLegado } from '../../../plataforma/http/formato-legado.decorator'
 import { RotaDoErpLegada } from '../../../plataforma/seguranca/decorators'
 import {
   AssinarUrlDeArquivo, CancelarNota, ConsultarNota, CorrigirParaOErpAntigo, EmitirParaOErpAntigo, EmitenteDoErp, ErpFiscalGuard,
@@ -91,9 +91,12 @@ export class NfeLegadoController {
     const dados = validarFiscalComoOLegado(inutilizarSchema, corpo, req.url)
     const chaveDeIdempotencia = this.chave(req, chaveDoCabecalho)
     const ano = dados.ano === undefined || dados.ano === '' ? null : Number(dados.ano)
+    // Um ano preenchido que não é número inteiro é recusado: ignorá-lo inutilizaria a faixa no ano errado (evento irreversível).
+    if (ano !== null && !Number.isInteger(ano))
+      throw new ErroNoFormatoLegado(400, { statusCode: 400, path: req.url, message: 'Estrutura JSON inválida', detalhes: [{ campo: 'ano', mensagem: 'O ano da faixa deve ser um número inteiro.' }] })
     const faixa = await this.inutilizar.executar({
       ...contextoDoErp(req, emitente), licencaId: emitente.licencaId, cnpj: emitente.cnpj, ambiente: emitente.ambiente, uf: dados.uf,
-      serie: dados.serie, numeroInicial: dados.numero_inicial, numeroFinal: dados.numero_final, ano: Number.isInteger(ano) ? ano : null,
+      serie: dados.serie, numeroInicial: dados.numero_inicial, numeroFinal: dados.numero_final, ano,
       justificativa: dados.justificativa, chaveDeIdempotencia,
     })
     return paraResultadoDaInutilizacao(faixa)

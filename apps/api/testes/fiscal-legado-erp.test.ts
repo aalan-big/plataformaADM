@@ -275,6 +275,8 @@ describe('consulta, cancelamento, inutilização e carta', () => {
     const { uf: _, ...semUf } = corpo
     const sem = await chamar('POST', '/erp/fiscal/nfe/inutilizar', doErp(), semUf)
     expect([sem.status, sem.corpo.detalhes]).toEqual([400, [{ campo: 'uf', mensagem: 'A UF do emitente é obrigatória.' }]])
+    const anoRuim = await chamar('POST', '/erp/fiscal/nfe/inutilizar', doErp(), { ...corpo, ano: '2o25' })
+    expect([anoRuim.status, anoRuim.corpo.detalhes[0].campo]).toEqual([400, 'ano']) // nunca inutiliza no ano errado
     const invertida = await chamar('POST', '/erp/fiscal/nfe/inutilizar', doErp(), { ...corpo, numero_final: 10 })
     expect(invertida.corpo.detalhes).toEqual([{ campo: 'numero_final', mensagem: 'O número final não pode ser menor que o inicial.' }])
   })
