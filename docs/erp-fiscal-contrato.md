@@ -32,8 +32,8 @@ O que o ERP instalado nas lojas manda e recebe do fiscal, **como ele lê hoje**.
 4. **`url_pdf` e `url_xml` são links assinados da própria plataforma** (`https://<o host que o ERP usou>/erp/fiscal/nfe/arquivo/<assinatura>`), válidos por **24 horas** e renovados a cada `consultar`. Baixam com um `GET` simples, sem token. Assinatura falsa ou vencida: `404`, sem dizer qual. Nota **cancelada** também tem os links.
 5. **Notas emitidas pela Focus antes da virada respondem "não encontrada"** (`404 NOTA_NAO_ENCONTRADA_NA_EMISSORA`) na consulta, no cancelamento e na carta: nada é repassado ao legado. O ERP não deve reemitir só por isso: consultar o histórico próprio antes.
 6. **NFC-e e NFS-e acabaram:** `* /erp/fiscal/nfce/*` e `* /erp/fiscal/nfse/*` respondem `501` `DOCUMENTO_NAO_SUPORTADO`.
-7. `GET /erp/fiscal/franquia` e `GET /erp/fiscal/nfe/consumo` respondem `503 FRANQUIA_NAO_DISPONIVEL` até a FIS-10.
-8. Em homologação a NotaBig é a única emissora; ambiente `1` (produção) só depois da FIS-11 (`409` até lá).
+7. `GET /erp/fiscal/franquia` e `GET /erp/fiscal/nfe/consumo` respondem `503 FRANQUIA_NAO_DISPONIVEL` até a FIS-10 (cotas arquivadas em 2026-12-15, sem data para voltar). O ERP deve tratar o `503` como "consumo indisponível" e seguir emitindo.
+8. **Ambiente:** a plataforma emite só nos ambientes liberados na configuração (`FISCAL_AMBIENTES_LIBERADOS`). Depois da virada ela emite **só em produção** (ambiente `1`, FIS-11): uma ficha em homologação (ambiente `2`) recebe `409` com a mensagem "Esta plataforma não emite no ambiente 2 (homologação) agora. Ambientes liberados: 1 (produção)."
 
 ## 3. `ResultadoNota` (16 campos, todos sempre presentes)
 

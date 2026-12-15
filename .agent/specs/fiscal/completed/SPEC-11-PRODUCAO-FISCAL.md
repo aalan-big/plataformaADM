@@ -2,12 +2,12 @@
 
 | Campo        | Valor |
 |--------------|-------|
-| Status       | Backlog |
+| Status       | Concluída (2026-12-15), com a verificação em produção (critério 8) **não verificada** (do usuário) |
 | Lugar        | Sistema novo (`apps/api/src/plataforma/config/`, `apps/api/src/modulos/fiscal/`); docs (`docs/`, `infra/nginx/README.md`, `.agent/docs/fiscal/`) |
-| Fase         | 3 · Fiscal, construção antecipada ([ADR-001](../../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md)) e ponte do ERP ([ADR-003](../../docs/fiscal/adr/ADR-003-PONTE-LEGADO-ERP-DO-FISCAL-NFE-PELA-NOTABIG.md)) |
+| Fase         | 3 · Fiscal, construção antecipada ([ADR-001](../../../docs/fiscal/adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md)) e ponte do ERP ([ADR-003](../../../docs/fiscal/adr/ADR-003-PONTE-LEGADO-ERP-DO-FISCAL-NFE-PELA-NOTABIG.md)) |
 | Dependências | FIS-01 a FIS-09 e FIS-13 (concluídas). Sem migração, sem dependência nova |
 | Bloqueia     | A **virada** do `/erp/fiscal/` no nginx (o último portão de código, §7 D-1) |
-| Referência   | [`docs/fiscal-v2/10`](../../../docs/fiscal-v2/10-pendencias-e-divergencias-notabig.md) (N2, N4, U3); [`docs/erp-fiscal-contrato.md`](../../../docs/erp-fiscal-contrato.md) item 8; [`infra/nginx/README.md`](../../../infra/nginx/README.md) §"Fiscal"; relatório [`docs/relatorio-rotas-erp-2026-12-15.md`](../../../docs/relatorio-rotas-erp-2026-12-15.md) §7 |
+| Referência   | [`docs/fiscal-v2/10`](../../../../docs/fiscal-v2/10-pendencias-e-divergencias-notabig.md) (N2, N4, U3); [`docs/erp-fiscal-contrato.md`](../../../../docs/erp-fiscal-contrato.md) item 8; [`infra/nginx/README.md`](../../../../infra/nginx/README.md) §"Fiscal"; relatório [`docs/relatorio-rotas-erp-2026-12-15.md`](../../../../docs/relatorio-rotas-erp-2026-12-15.md) §7 |
 
 > **Decisões do usuário (2026-12-15) que moldam esta spec:**
 > 1. A API nova (`api-nova`) roda **na mesma VPS da NotaBig**. A produção da NotaBig só responde de dentro dela (`127.0.0.1:8081`; `docs/fiscal-v2/10` item 5 e N4/U3).
@@ -16,6 +16,13 @@
 > 4. Os **certificados** das lojas já estão no cofre da NotaBig.
 > 5. **Cotas arquivadas por enquanto** (a FIS-10 sai dos portões): `GET /erp/fiscal/franquia` e `GET /erp/fiscal/nfe/consumo` continuam em `503 FRANQUIA_NAO_DISPONIVEL`, e o excedente não é cobrado até a FIS-10 voltar.
 > 6. Saem dos portões da virada: **FIS-10**, **FIS-12** e o **Portão A** (`X-ERP-Versao`; a ponte não exige o cabeçalho). As lojas já foram avisadas (NFC-e e NFS-e em `501`).
+
+> **Revisão 1 (2026-12-15) — implementação (aprovada pelo usuário com as recomendações de P-1 e P-2):**
+> - **P-1:** a mensagem do `409 AMBIENTE_NAO_LIBERADO` passou a ser montada pela lista liberada (`ambienteNaoLiberado(pedido, liberados)` em `dominio/erros.ts`). Com só a homologação liberada (`[2]`, o padrão) a frase continua **a mesma de antes** (nenhum teste antigo nem gravação mudou); com `[1]`: "Esta plataforma não emite no ambiente 2 (homologação) agora. Ambientes liberados: 1 (produção)."
+> - **P-2:** a consulta das fichas em homologação entrou no roteiro do `infra/nginx/README.md` (usuário roda no banco de produção).
+> - **§6.1:** confirmado que `"1"` já passava pela validação; mudaram só a mensagem e os comentários, e os casos de teste cobrem o valor.
+> - **Arquivos fora da §3:** `dominio/ambiente.ts` (passa o pedido e a lista ao erro, por causa da P-1) e `.agent/specs/fiscal/completed/SPEC-13-...md` (nota de revisão, prevista na §8).
+> - **Verificação:** `npm run test:api` com PostgreSQL local descartável, **108 arquivos, 1193 testes verdes** (16 novos; os 55 contratos do fiscal e os 50 do backup continuam verdes); `typecheck`, `fronteiras` (361 módulos, 0 violações) e `openapi:conferir` limpos. **Não verificado:** produção de verdade (critério 8), do usuário.
 
 ## 1. Objetivo
 
@@ -261,13 +268,13 @@ Depois disso, o bloco `location /erp/fiscal/` (sem mudança) e o "Voltar" (sem m
 
 ## 9. Critérios de aceite
 
-- [ ] 1. `FISCAL_AMBIENTES_LIBERADOS=1` sobe a API com `[1]`; `"2"`, `"1,2"` continuam iguais; valores inválidos derrubam com a mensagem nova.
-- [ ] 2. Com `1` na lista e `NOTABIG_CHAVE_TESTE` preenchida, `lerConfiguracao` lança a mensagem exata de §6.2; com `2` e chave preenchida, sobe.
-- [ ] 3. Com `[1]`, emitir para uma ficha `ambiente: 1` chama a NotaBig com `ambiente: 1`; para uma ficha `ambiente: 2` responde `409 AMBIENTE_NAO_LIBERADO` sem chamar a NotaBig (teste de unidade da emissão com a configuração `[1]`).
-- [ ] 4. A vigia escreve as 4 mensagens de §6.3.1 nos casos certos e nunca lança erro.
-- [ ] 5. No boot, a vigia é registrada quando há `NOTABIG_URL_BASE` e removida quando não há; a reconciliação continua com o comportamento de hoje.
-- [ ] 6. `npm run test:api` (com PostgreSQL), `typecheck`, `fronteiras` e `openapi:conferir` verdes; os 55 contratos do fiscal e os 50 do backup continuam verdes.
-- [ ] 7. Docs de §3 atualizados; nenhum valor de segredo em arquivo nenhum.
+- [x] 1. `FISCAL_AMBIENTES_LIBERADOS=1` sobe a API com `[1]`; `"2"`, `"1,2"` continuam iguais; valores inválidos derrubam com a mensagem nova.
+- [x] 2. Com `1` na lista e `NOTABIG_CHAVE_TESTE` preenchida, `lerConfiguracao` lança a mensagem exata de §6.2; com `2` e chave preenchida, sobe.
+- [x] 3. Com `[1]`, emitir para uma ficha `ambiente: 1` chama a NotaBig com `ambiente: 1`; para uma ficha `ambiente: 2` responde `409 AMBIENTE_NAO_LIBERADO` sem chamar a NotaBig (teste de unidade da emissão com a configuração `[1]`).
+- [x] 4. A vigia escreve as 4 mensagens de §6.3.1 nos casos certos e nunca lança erro.
+- [x] 5. No boot, a vigia é registrada quando há `NOTABIG_URL_BASE` e removida quando não há; a reconciliação continua com o comportamento de hoje.
+- [x] 6. `npm run test:api` (com PostgreSQL), `typecheck`, `fronteiras` e `openapi:conferir` verdes; os 55 contratos do fiscal e os 50 do backup continuam verdes.
+- [x] 7. Docs de §3 atualizados; nenhum valor de segredo em arquivo nenhum.
 - [ ] 8. **(usuário, depois do deploy)** Verificação de §6.6 itens 2 e 3 feita em produção. **Não verificável pelo agente** (o agente não chama a NotaBig nem emite nota real).
 
 ## 10. Casos de teste

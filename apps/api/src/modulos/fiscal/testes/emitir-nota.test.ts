@@ -218,6 +218,25 @@ describe('EmitirNota', () => {
 })
 
 // ── FIS-07 parte a: numeração (§10.3 item 1; critérios 2, 3, 6, 7, 8 e 10) ──
+// FIS-11 §10.4: com "só produção" ([1]) a nota de verdade passa e a de homologação é barrada antes da NotaBig.
+describe('EmitirNota — só produção liberada (FIS-11)', () => {
+  const soProducao = () => opcoesDeTeste({ ambientesLiberados: [1] })
+
+  it('E1. ambiente 1 com [1] → a NotaBig recebe o pedido com ambiente 1', async () => {
+    await emitir(pedido({ ambiente: 1 }), soProducao())
+    expect(emissor.emissoes.map(e => e.pedido.ambiente)).toEqual([1])
+  })
+
+  it('E2. ambiente 2 com [1] → 409 AMBIENTE_NAO_LIBERADO com a frase de produção, zero gravações e zero chamadas', async () => {
+    const erro = await erroDe(emitir(pedido({ ambiente: 2 }), soProducao()))
+    expect(erro).toEqual({
+      codigo: 'AMBIENTE_NAO_LIBERADO', tipo: 'CONFLITO', detalhes: null,
+      mensagem: 'Esta plataforma não emite no ambiente 2 (homologação) agora. Ambientes liberados: 1 (produção).',
+    })
+    expect([registros.gravacoes, emissor.emissoes.length]).toEqual([0, 0])
+  })
+})
+
 describe('EmitirNota — numeração da plataforma (FIS-07)', () => {
   const SERIE = { cnpj: '11222333000181', ambiente: 2, modelo: 55, serie: 1 }
   const semNumero = (mudar: Partial<PedidoDeNota> = {}) => { const p = pedido(mudar); delete p.numero; return p }

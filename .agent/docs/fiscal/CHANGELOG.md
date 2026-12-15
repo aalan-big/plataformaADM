@@ -2,6 +2,26 @@
 
 > Acumulado, mais recente no topo. Uma entrada por spec concluída (ou por mudança de comportamento na trilha leve). Skill `doc` §7.2.
 
+## 2026-12-15 — FIS-11 Produção: emitir NF-e de verdade pela NotaBig e portões da virada revistos
+
+**Módulos afetados:** fiscal; `plataforma/config` (validação e uma trava de boot)
+**Onde:** apps/api, docs/, infra/nginx/README.md (só texto; nenhum `.conf`)
+**Estado:** pronta no código. A produção liga pela **configuração** no deploy (`FISCAL_AMBIENTES_LIBERADOS=1`); a virada do `/erp/fiscal/` no nginx é do usuário, depois da verificação do roteiro.
+
+### Adicionado
+- **`FISCAL_AMBIENTES_LIBERADOS=1`** (só produção), além de `2` e `1,2`.
+- **Trava de boot:** produção liberada com `NOTABIG_CHAVE_TESTE` preenchida → a API nova não sobe (configuração misturada).
+- **Tarefa `fiscal.vigiar-token-da-notabig`** (todo dia às 08h15, liga sozinha quando a NotaBig está configurada): escreve no log se o token vence em breve (ou venceu) e se faltar alguma das 6 permissões que a emissão usa. Nunca lança erro.
+- **Roteiro de produção** no `infra/nginx/README.md` §"Fiscal": variáveis, verificação depois do deploy, primeira nota controlada e troca do token.
+
+### Alterado
+- **Mensagem do `409 AMBIENTE_NAO_LIBERADO`:** montada pela lista liberada. Com só homologação, a frase é a de sempre; com só produção: "Esta plataforma não emite no ambiente 2 (homologação) agora. Ambientes liberados: 1 (produção)." O código e o status não mudam.
+- **Portões da virada (ADR-003 Revisão 1, decisão do usuário):** saem FIS-10 (cotas arquivadas: franquia e consumo seguem em 503 e o excedente não é cobrado), FIS-12 (numeração e certificados já preparados) e Portão A.
+
+### Verificação (2026-12-15)
+- `npm run test:api` com PostgreSQL local descartável: **108 arquivos, 1193 testes verdes** (16 novos); `typecheck`, `fronteiras` (361 módulos, 0 violações) e `openapi:conferir` limpos.
+- **Não verificado:** emissão em produção de verdade e a virada (do usuário).
+
 ## 2026-12-15 — FIS-13 Ponte `legado-erp` do fiscal: todo o `/erp/fiscal/*` na plataforma nova, NF-e pela NotaBig
 
 **Módulos afetados:** fiscal; legado-erp (controllers e tradução novos); `plataforma/config` (uma variável)

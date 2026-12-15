@@ -87,15 +87,15 @@ export const esquemaDaConfiguracao = z.object({
     .int('NOTABIG_TIMEOUT_MS deve ser um número inteiro positivo')
     .positive('NOTABIG_TIMEOUT_MS deve ser um número inteiro positivo')
     .default(30000),
-  // Ambientes fiscais que a plataforma aceita: "2" (só homologação, o padrão) ou "1,2".
-  // Qualquer outro valor derruba o boot (liberar produção sem querer seria grave).
+  // Ambientes fiscais que a plataforma aceita: "2" (só homologação, o padrão), "1" (só produção,
+  // fiscal FIS-11) ou "1,2" (os dois). Qualquer outro valor derruba o boot (liberar produção sem querer seria grave).
   FISCAL_AMBIENTES_LIBERADOS: z.string().default('2').transform((texto, contexto) => {
     // "1, 2" vira [1, 2]; itens vazios são ignorados.
     const itens = texto.split(',').map(item => item.trim()).filter(Boolean)
     const ambientes = itens.map(Number)
     // Só existem 1 (produção) e 2 (homologação); lista vazia também é erro (nenhum ambiente liberado).
     if (ambientes.length === 0 || ambientes.some(ambiente => ambiente !== 1 && ambiente !== 2)) {
-      contexto.addIssue({ code: 'custom', message: 'FISCAL_AMBIENTES_LIBERADOS deve ser "2" ou "1,2"' })
+      contexto.addIssue({ code: 'custom', message: 'FISCAL_AMBIENTES_LIBERADOS deve ser "2", "1" ou "1,2"' })
       return z.NEVER // "z.NEVER" avisa ao Zod que este caminho já registrou o erro
     }
     // "new Set" tira os repetidos ("2,2" vira [2]).
@@ -158,6 +158,12 @@ export function lerConfiguracao(ambiente: NodeJS.ProcessEnv = process.env): Conf
   // sem o segredo (ou com um segredo curto) a nota sairia SEM PDF e XML. Por isso a API não sobe. Só o NOME aparece.
   if (dados.NOTABIG_URL_BASE && (dados.FISCAL_URL_ASSINADA_SEGREDO ?? '').length < 32)
     throw new Error('Configuração inválida — a API não sobe:\n- FISCAL_URL_ASSINADA_SEGREDO é obrigatória (mínimo 32 caracteres) quando a NotaBig está configurada')
+
+  // Fiscal (FIS-11 §6.2): a chave do ambiente de TESTE da NotaBig só existe no servidor de teste.
+  // Produção liberada (1 na lista) com essa chave preenchida é configuração misturada: a API apontaria
+  // para o servidor errado. Melhor não subir do que emitir no lugar errado. Só o NOME aparece.
+  if (dados.FISCAL_AMBIENTES_LIBERADOS.includes(1) && dados.NOTABIG_CHAVE_TESTE)
+    throw new Error('Configuração inválida — a API não sobe:\n- NOTABIG_CHAVE_TESTE deve ficar vazia quando FISCAL_AMBIENTES_LIBERADOS libera a produção (1)')
 
   // Fiscal (FIS-07 §6.3.2): a idade mínima da reconciliação tem de passar do tempo máximo de uma
   // chamada à NotaBig. Senão a tarefa poderia consultar uma nota que ainda está sendo emitida agora.

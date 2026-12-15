@@ -93,8 +93,18 @@ export function modeloNaoLiberado(): ErroDeNegocio {
   return new ErroDeNegocio('MODELO_NAO_LIBERADO', 'Esta plataforma só emite NF-e (modelo 55) por enquanto.', 'CONFLITO')
 }
 
-export function ambienteNaoLiberado(): ErroDeNegocio {
-  return new ErroDeNegocio('AMBIENTE_NAO_LIBERADO', 'Esta plataforma só emite em homologação (ambiente 2) por enquanto.', 'CONFLITO')
+// Nome de cada ambiente, para as mensagens (1 = nota de verdade, 2 = teste).
+const NOME_DO_AMBIENTE: Record<number, string> = { 1: 'produção', 2: 'homologação' }
+
+// 409 do ambiente não liberado. Sem argumentos (ou com só a homologação liberada) a frase é a de
+// sempre; com outra lista (ex.: só produção, FIS-11) a frase diz o que está liberado. O código não muda.
+export function ambienteNaoLiberado(pedido?: number, liberados?: readonly number[]): ErroDeNegocio {
+  const soHomologacao = liberados === undefined || (liberados.length === 1 && liberados[0] === 2)
+  const mensagem = soHomologacao || pedido === undefined
+    ? 'Esta plataforma só emite em homologação (ambiente 2) por enquanto.'
+    // Ex.: "Esta plataforma não emite no ambiente 2 (homologação) agora. Ambientes liberados: 1 (produção)."
+    : `Esta plataforma não emite no ambiente ${pedido} (${NOME_DO_AMBIENTE[pedido] ?? 'desconhecido'}) agora. Ambientes liberados: ${liberados!.map(a => `${a} (${NOME_DO_AMBIENTE[a]})`).join(', ')}.`
+  return new ErroDeNegocio('AMBIENTE_NAO_LIBERADO', mensagem, 'CONFLITO')
 }
 
 // A NotaBig recusou a nota ANTES da Sefaz (422). A "camada" (que a infra guardou nos extras)

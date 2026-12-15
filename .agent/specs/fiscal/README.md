@@ -22,6 +22,8 @@ Primeira entrega fiscal no sistema novo, pela **NotaBig**: certificado A1, confe
 
 > **Revisão 9 (2026-12-14) — ADR-003 aceita:** o usuário aceitou a ADR-003, inclusive a exceção de escrita na ficha (`public.empresas_fiscal_config`, colunas da §5.3 da FIS-13, até a FIS-12). A FIS-13 está pronta para ativar (as perguntas Q-6 a Q-9 estão respondidas).
 
+> **Revisão 10 (2026-12-15) — FIS-11 escrita e implementada; portões da virada revistos (decisão do usuário):** a API nova roda na mesma VPS da NotaBig e, depois da virada, emite **só em produção**; a numeração e os certificados das lojas já estão preparados; as **cotas ficam arquivadas** (FIS-10 fora dos portões). Portões que ficam: FIS-11 (concluída), a verificação do `infra/nginx/README.md` §"Fiscal", o ERP com a `uf` e os contratos verdes ([ADR-003](../../docs/fiscal/adr/ADR-003-PONTE-LEGADO-ERP-DO-FISCAL-NFE-PELA-NOTABIG.md) Revisão 1).
+
 ## 1. Mapa das specs
 
 | Spec | Arquivo | Lugar | Situação | O que entrega |
@@ -35,15 +37,15 @@ Primeira entrega fiscal no sistema novo, pela **NotaBig**: certificado A1, confe
 | FIS-07 | [`SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md`](./completed/SPEC-07-NUMERACAO-E-INTEGRIDADE-FISCAL.md) | Sistema novo (+ migração, + 2 variáveis de ambiente) | Concluída (2026-12-14) | (a) contador atômico e `numero` opcional (U2: a plataforma aloca); (b) inutilização; (c) tarefa que reconcilia notas `ENVIANDO`/`PROCESSANDO` |
 | FIS-09 | [`SPEC-09-INTERFACE-ERP-FISCAL.md`](./completed/SPEC-09-INTERFACE-ERP-FISCAL.md) | Sistema novo (+ `plataforma/seguranca`, + backup sem mudar resposta) | Concluída (2026-12-14); verificação real em homologação pendente (usuário) | Padrão único das rotas do ERP (`@LicencaDoErp()`, `docs/erp-v2-padrao.md`, teste de conformidade) e 12 rotas `/v2/erp/fiscal/*` (NF-e, NotaBig, homologação) com CNPJ e direitos vindos da licença |
 | FIS-13 | [`SPEC-13-PONTE-LEGADO-ERP-NFE-NOTABIG.md`](./completed/SPEC-13-PONTE-LEGADO-ERP-NFE-NOTABIG.md) | Sistema novo (`legado-erp/fiscal` + `fiscal`, com migração) | Concluída (2026-12-15); desligada até a virada (FIS-10, 11 e 12). Em andamento desde 2026-12-14; [ADR-003](../../docs/fiscal/adr/ADR-003-PONTE-LEGADO-ERP-DO-FISCAL-NFE-PELA-NOTABIG.md) aceita) | Todo `/erp/fiscal/*` atendido pela plataforma nova no formato antigo: NF-e (5 rotas) pela NotaBig, `config`, `certificado`, `ativacao`; NFC-e, NFS-e e `csc` respondem 501. Sem Focus e sem repasse ao legado (transição imediata). **Construída em homologação; a virada espera a FIS-10, 11 e 12** |
+| FIS-11 | [`SPEC-11-PRODUCAO-FISCAL.md`](./completed/SPEC-11-PRODUCAO-FISCAL.md) | Sistema novo (`plataforma/config` + `fiscal`; docs) | Concluída (2026-12-15); verificação em produção pendente (usuário) | `FISCAL_AMBIENTES_LIBERADOS=1` (só produção), trava de boot contra a chave de teste em produção, mensagem do 409 pela lista liberada, vigia diária do token da NotaBig e o roteiro de virada revisto |
 
 ### 1.1. Planejadas, ainda não escritas
 
 | Spec | Tema | O que deve cobrir (resumo, sem decisão tomada) |
 |------|------|------------------------------------------------|
 | FIS-08 | NFC-e (modelo 65) | Abrir o modelo 65 na conferência e na emissão; `qrcode` e `url_consulta`; regras de `presenca_comprador` e `tipo_integracao`; DANFCE pela rota da FIS-06 |
-| FIS-10 | Franquia, cota e excedente | `consumo_fiscal`, `emissao_log`, `fatura_excedente_fiscal`, `aviso_fiscal` no sistema novo; o limite conhecido Prisma × `UnidadeDeTrabalho`; **mais as rotas antigas `/erp/fiscal/franquia` e `/erp/fiscal/nfe/consumo` no formato do legado** (gravadas lá). **Portão da virada da FIS-13** |
-| FIS-11 | Produção e operação | `ambiente: 1` (U3, N4), a ADR de troca de provedor, rotação do token de 90 dias (N2), lembrete de buracos a inutilizar, alertas. **Portão da virada da FIS-13** |
-| FIS-12 | Virada da Focus | Semente da numeração a partir da Focus e **certificado de cada loja no cofre da NotaBig** (**portão da virada da FIS-13**); mover a ficha para o schema `fiscal` (some a exceção de escrita da FIS-13); remoção do legado fiscal e cancelamento da Focus |
+| FIS-10 | Franquia, cota e excedente | `consumo_fiscal`, `emissao_log`, `fatura_excedente_fiscal`, `aviso_fiscal` no sistema novo; o limite conhecido Prisma × `UnidadeDeTrabalho`; **mais as rotas antigas `/erp/fiscal/franquia` e `/erp/fiscal/nfe/consumo` no formato do legado** (gravadas lá). **Arquivada por enquanto (2026-12-15); deixou de ser portão da virada** |
+| FIS-12 | Virada da Focus | Semente da numeração a partir da Focus e **certificado de cada loja no cofre da NotaBig** (**já feitos pelo usuário em 2026-12-15; deixou de ser portão**); mover a ficha para o schema `fiscal` (some a exceção de escrita da FIS-13); remoção do legado fiscal e cancelamento da Focus |
 
 > Spec ativa: o link passa a ser `../active/SPEC-NN-....md`. Spec concluída: o link passa a ser `./completed/SPEC-NN-....md` e a situação, `Concluída (AAAA-MM-DD)`.
 

@@ -2,11 +2,11 @@
 
 > Reescrito (não acumulado) ao concluir uma spec avulsa ou a última spec de uma série (skill `doc` §7.1).
 
-_Última atualização: 2026-12-15 (FIS-13; ponte `legado-erp` do fiscal construída, desligada)_
+_Última atualização: 2026-12-15 (FIS-11; produção pela configuração e portões da virada revistos)_
 
 ## Onde o módulo está
 
-Em construção em `apps/api` (construção antecipada, [ADR-001 do fiscal](./adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md)), falando com a **NotaBig** só em **homologação**. A primeira série (FIS-01 a FIS-04) foi testada à mão no Render; a segunda (FIS-05 a FIS-07) está pronta e testada **sem rede** (NotaBig falsa, portas em memória e PostgreSQL local descartável), com a verificação real pendente com o usuário. As rotas `/v2/erp/fiscal/*` (FIS-09) e a **ponte das rotas antigas `/erp/fiscal/*` (FIS-13)** estão construídas e testadas, **sem uso**: o ERP continua emitindo pela Focus no legado; nenhuma rota foi virada. A virada (roteiro em `infra/nginx/README.md`) espera a FIS-10, 11 e 12.
+Em construção em `apps/api` (construção antecipada, [ADR-001 do fiscal](./adr/ADR-001-CONSTRUIR-ANTES-DAS-FASES-1-E-2.md)), falando com a **NotaBig** só em **homologação**. A primeira série (FIS-01 a FIS-04) foi testada à mão no Render; a segunda (FIS-05 a FIS-07) está pronta e testada **sem rede** (NotaBig falsa, portas em memória e PostgreSQL local descartável), com a verificação real pendente com o usuário. As rotas `/v2/erp/fiscal/*` (FIS-09) e a **ponte das rotas antigas `/erp/fiscal/*` (FIS-13)** estão construídas e testadas, **sem uso**: o ERP continua emitindo pela Focus no legado; nenhuma rota foi virada. **A FIS-11 deixou a produção pronta no código** (liga pela configuração `FISCAL_AMBIENTES_LIBERADOS=1`; a API nova roda na mesma VPS da NotaBig). A virada (roteiro em `infra/nginx/README.md` §"Fiscal") espera só a verificação depois do deploy, a primeira nota controlada, o ERP com a `uf` e os contratos verdes (portões revistos em 2026-12-15, ADR-003 Revisão 1). As **cotas estão arquivadas** (FIS-10).
 
 ## O que está pronto
 
@@ -23,6 +23,8 @@ Em construção em `apps/api` (construção antecipada, [ADR-001 do fiscal](./ad
 | Plataforma | `@LicencaDoErp()` e teste de conformidade das rotas `/v2/erp/*` (`apps/api/testes/`); `docs/erp-v2-padrao.md` | 09 |
 | Ponte (legado-erp) | Todo `/erp/fiscal/*` no formato antigo: 5 rotas de NF-e, `config`, `certificado`, `ativacao`; `csc`, NFC-e e NFS-e em 501; link assinado de arquivo. **Desligada** até a virada | 13 |
 | Tarefa | `fiscal.reconciliar-notas-pendentes` (pg-boss, a cada 10 min, **desligada por padrão**) | 07 |
+| Tarefa | `fiscal.vigiar-token-da-notabig` (pg-boss, todo dia às 08h15, **liga sozinha** com a NotaBig configurada): vencimento do token e permissões, no log | 11 |
+| Produção | `FISCAL_AMBIENTES_LIBERADOS=1` (só produção); trava de boot contra a chave de teste em produção; 409 com a mensagem da lista liberada | 11 |
 | Banco | `fiscal.nota`, `fiscal.evento_da_nota`, `fiscal.numeracao`, `fiscal.inutilizacao`, `fiscal.idempotencia_do_erp`, `fiscal.assinatura_da_nota` (4 migrações do `apps/api`) | 04, 05, 07, 13 |
 | Plataforma | Base Prisma do `apps/api`; variáveis `FISCAL_*` e `NOTABIG_*` na configuração | 01, 07 |
 
@@ -56,5 +58,7 @@ As rotas `/v2/fiscal/*` são **só do admin** (`@RotaDoAdmin()`: 401 sem token, 
 - **Verificação real da FIS-09** (usuário): `GET /v2/erp/fiscal/config` e uma emissão em homologação com token RS256 de uma licença de teste, até 2026-12-19.
 - Diferenças conhecidas da FIS-09: módulos-base (`incluidoPorPadrao`) não contam para o NFE; a `orientacao` de nota PROCESSANDO ainda cita a URL do painel; cancelar uma `ref` inexistente grava uma linha de evento antes do 404 (a FIS-13 não tratou: pendente para a FIS-10; vale também para o cancelamento e a carta pelas rotas antigas).
 - **FIS-13 (usuário):** teste real com a NotaBig em homologação (emissão, cancelamento, carta, inutilização) e a virada. **Avisos:** `FISCAL_URL_ASSINADA_SEGREDO` (≥ 32 caracteres) é obrigatório com a NotaBig configurada; o ERP precisa mandar a `uf` na inutilização; notas da Focus ficam "não encontradas" depois da virada; `ativacao` não atualiza razão social nem inscrição de uma ficha existente.
-- Fora desta série (planejadas, não escritas): FIS-08 NFC-e, FIS-10 franquia/cota, FIS-11 produção e operação, FIS-12 virada da Focus.
+- **FIS-11 (usuário):** deploy com as variáveis de produção e a verificação do roteiro (`GET /v2/fiscal/eu` com as 6 permissões, numeração e certificados de 2 ou 3 lojas, nenhuma ficha real em homologação, primeira nota real controlada); depois, a virada.
+- Planejadas, não escritas: FIS-08 NFC-e; FIS-10 franquia/cota (**arquivada por enquanto**: franquia e consumo em 503, excedente não cobrado); FIS-12 (só o que sobrou: remover o legado fiscal e cancelar a Focus).
+- N2 (como gerar o token novo na NotaBig) segue sem resposta: a troca é manual (roteiro no `infra/nginx/README.md`).
 - Limite conhecido: a `UnidadeDeTrabalho` (pg) e o Prisma não dividem transação; decidir quando a cota entrar.

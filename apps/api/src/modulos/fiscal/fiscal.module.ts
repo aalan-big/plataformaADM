@@ -37,6 +37,7 @@ import type { OpcoesDoFiscal } from './aplicacao/opcoes-do-fiscal'
 import { ResolverEmitente } from './aplicacao/resolver-emitente'
 import { ResultadoDoEvento } from './aplicacao/resultado-do-evento'
 import { ReconciliarNotasPendentes } from './aplicacao/tarefas/reconciliar-notas-pendentes'
+import { VigiarTokenDaNotabig } from './aplicacao/tarefas/vigiar-token-da-notabig'
 import { ArquivosController } from './http/arquivos.controller'
 import { CertificadosController } from './http/certificados.controller'
 import { ErpFiscalController } from './http/erp-fiscal.controller'
@@ -173,6 +174,8 @@ const casosDeUso: Provider[] = [
   casoDeUso(AssinarUrlDeArquivo, [SEGREDO_DA_URL_ASSINADA]),
   // Tarefa de reconciliação de notas pendentes (FIS-07 parte c).
   casoDeUso(ReconciliarNotasPendentes, [REGISTRO_DE_NOTAS, EMISSOR_FISCAL, CONSULTA_DO_TOKEN, ConfirmarNota, RELOGIO, DIARIO, OPCOES_DO_FISCAL]),
+  // FIS-11: a vigia diária do token usa o mesmo ConsultarToken do GET /v2/fiscal/eu.
+  casoDeUso(VigiarTokenDaNotabig, [ConsultarToken, DIARIO]),
 ]
 
 @Module({
