@@ -2,6 +2,29 @@
 
 > Acumulado, mais recente no topo. Uma entrada por spec concluída (ou por mudança de comportamento na trilha leve). Skill `doc` §7.2.
 
+## 2026-12-15 — FIS-13 Ponte `legado-erp` do fiscal: todo o `/erp/fiscal/*` na plataforma nova, NF-e pela NotaBig
+
+**Módulos afetados:** fiscal; legado-erp (controllers e tradução novos); `plataforma/config` (uma variável)
+**Onde:** apps/api, docs/, infra/nginx/README.md (só texto; nenhum `.conf`)
+**Estado:** construída e testada, **desligada**: o nginx ainda manda `/erp/fiscal/` ao legado. A virada espera a FIS-10, 11 e 12 e é do usuário.
+
+### Adicionado
+- **Adaptador `legado-erp/fiscal`:** `POST nfe/emitir`, `GET nfe/consultar`, `POST nfe/cancelar`, `POST nfe/inutilizar`, `POST nfe/carta-correcao`, `GET config`, `POST certificado`, `POST ativacao`, `POST csc` (501), `GET nfe/arquivo/{assinatura}` (link assinado) e os `501` de `nfce/*` e `nfse/*`; `franquia` e `nfe/consumo` respondem 503 até a FIS-10. Mesmo formato do legado (sem `{ data }`, erro `{ statusCode, path, message, codigo? }`); o contrato está em `docs/erp-fiscal-contrato.md`.
+- **Casos de uso** (`index.ts` do fiscal): `EmitirParaOErpAntigo` (idempotência por `X-Idempotency-Key` → CNPJ da ficha → duplicidade em 1 h → `EmitirNota`; a rejeição e a denegação voltam como nota), `InutilizarParaOErpAntigo`, `CorrigirParaOErpAntigo`, `ConsultarConfigDoErpAntigo`, `EnviarCertificadoDoErp`, `AtivarEmissaoDoErp`, `AssinarUrlDeArquivo` (HMAC-SHA256, 24 h). Domínio: `assinatura-da-nota` (mesmo hash do legado).
+- **Banco (schema `fiscal`, migração `20261214191514_fiscal_ponte_do_erp`):** `idempotencia_do_erp` e `assinatura_da_nota`.
+- **Exceção de escrita registrada (ADR-003, decisão 4):** `infra/legado/ficha-fiscal-sql.ts`, o único arquivo que escreve no `public`, só `certificadoStatus`, `certificadoVencimento`, `cscConfigurado = false` (UPDATE) e o INSERT da ficha na ativação. Some na FIS-12.
+- **Configuração:** `FISCAL_URL_ASSINADA_SEGREDO` (nome no `.env.example`, sem valor). **Com a NotaBig configurada e o segredo faltando (ou com menos de 32 caracteres), a API nova não sobe.**
+- Gravações do legado: 55 cenários com a Focus simulada (`legado-erp/testes/contrato/fiscal/`); o adaptador responde a todas.
+
+### Decisões
+- **`uf` obrigatória na inutilização** (única mudança de contrato; o ERP será atualizado): 400 `Estrutura JSON inválida` com `{ campo: "uf" }`.
+- Sem repasse ao legado e sem janela de transição: notas da Focus respondem "não encontrada" depois da virada. O `numero` do ERP é descartado.
+- Todo código de erro do fiscal novo tem tradução para o ERP antigo; nenhum vaza (teste `fiscal-legado-erp-codigos.test.ts`).
+
+### Verificação (2026-12-15)
+- `typecheck`, `fronteiras` (359 módulos, 0 violações) e `openapi:conferir` limpos; `npm run test:api` com PostgreSQL local descartável: **107 arquivos, 1177 testes, todos verdes**.
+- **Não verificado:** emissão real contra a NotaBig em homologação (do usuário, janela até 2026-12-19); a virada no nginx.
+
 ## 2026-12-14 — FIS-09 Interface do ERP no `/v2` (`/v2/erp/fiscal/*`) e padrão comum com o backup
 
 **Módulos afetados:** fiscal; `plataforma/seguranca` (decorator novo); backup (só refatoração, nenhuma resposta muda)

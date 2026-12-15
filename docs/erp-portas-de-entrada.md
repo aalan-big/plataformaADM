@@ -126,6 +126,10 @@ O ERP deve ramificar pelo `codigo` (`ERP_DESATUALIZADO`), mostrar a `message` e 
 
 ---
 
+### Fiscal (`/erp/fiscal/*`) — a ponte do sistema novo
+
+As rotas antigas do fiscal (NF-e, configuração, certificado, ativação) já têm a ponte pronta no sistema novo, com a NotaBig por trás e **o mesmo formato**; ela só passa a responder depois da virada do nginx (FIS-10, 11 e 12). O contrato inteiro, **inclusive o que muda para o ERP** (a `uf` obrigatória na inutilização, os links assinados de arquivo, NFC-e/NFS-e em `501`), está em [`erp-fiscal-contrato.md`](./erp-fiscal-contrato.md).
+
 ### Rotas novas do sistema novo (`/v2/erp/*`) — ainda não usadas pelo ERP
 
 O sistema novo tem rotas `/v2/erp/*` com um padrão único (token da licença, `X-ERP-Versao` obrigatório, sucesso em `{ data }`, erro em `{ erro }`). **O ERP instalado nas lojas ainda não as chama**: continue nas rotas acima. Elas serão usadas por uma versão futura do ERP, depois da virada de cada módulo.
