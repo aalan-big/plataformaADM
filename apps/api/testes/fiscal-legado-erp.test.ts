@@ -141,6 +141,10 @@ describe('acesso às rotas de NF-e', () => {
   })
 })
 
+// Escapa os caracteres que têm significado especial numa regex (. [ ] ( ) * + ? ^ $ { } | \\),
+// para o texto ser procurado "ao pé da letra".
+const escaparParaRegex = (texto: string) => texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 describe('emissão', () => {
   it('24. emissão feliz: 201, os 16 campos, número do contador, CNPJ e ambiente da ficha na NotaBig, URLs assinadas do endereço da requisição', async () => {
     await semearNumeracao(10)
@@ -149,8 +153,10 @@ describe('emissão', () => {
     expect(r.status).toBe(201)
     expect(Object.keys(r.corpo)).toEqual(CHAVES_DO_RESULTADO)
     expect(r.corpo).toMatchObject({ status: 'autorizado', status_focus: 'autorizado', tipoDocumento: 'NFE', ambiente: 2, ambienteNome: 'Homologacao', numero: 10, serie: 1, codigo_sefaz: 100, qrcode: null, url_consulta: null, erros: null })
-    // O endereço vem da requisição (127.0.0.1:porta) e a URL não leva o token da NotaBig.
-    expect(r.corpo.url_xml).toMatch(new RegExp(`^${app.url.replace(/[.]/g, '\\.')}/erp/fiscal/nfe/arquivo/[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$`))
+    // O endereço vem da requisição (127.0.0.1:porta, ou [::1]:porta quando a máquina usa IPv6, como no CI)
+    // e a URL não leva o token da NotaBig. O endereço entra na regex com TODOS os caracteres especiais
+    // escapados: só o ponto não basta, porque "[::1]" viraria um conjunto de caracteres e nunca casaria.
+    expect(r.corpo.url_xml).toMatch(new RegExp(`^${escaparParaRegex(app.url)}/erp/fiscal/nfe/arquivo/[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$`))
     expect(JSON.stringify(r.corpo)).not.toContain(TOKEN_NOTABIG)
     const enviado = JSON.parse(falsa.pedidos.at(-1)!.corpo)
     expect(enviado).toMatchObject({ ambiente: 2, modelo: 55, serie: 1, ref: 'venda-0001', emitente: { cnpj: CNPJ_FICTICIO } })
