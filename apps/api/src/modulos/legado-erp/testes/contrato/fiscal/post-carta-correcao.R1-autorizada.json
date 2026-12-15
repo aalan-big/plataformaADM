@@ -1,0 +1,30 @@
+{
+  "cenario": "carta autorizada",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/nfe/carta-correcao",
+    "corpo": {
+      "ref": "venda-0001",
+      "correcao": "Onde se le Rua A, leia-se Rua B, numero 100."
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 201,
+    "corpo": {
+      "status": "autorizado",
+      "status_focus": "autorizado",
+      "tipoDocumento": "NFE",
+      "ambiente": 2,
+      "ambienteNome": "Homologacao",
+      "numero_carta_correcao": 1,
+      "protocolo": "323260000000003",
+      "url_pdf": "<url-assinada>",
+      "url_xml": "<url-assinada>",
+      "codigo_sefaz": 135,
+      "mensagem_sefaz": "Evento registrado e vinculado a NF-e"
+    }
+  }
+}

@@ -14,6 +14,15 @@ import { QUEM_PODE_CHAMAR, type QuemPodeChamar } from './decorators'
 import { verificarTokenDoAdmin, verificarTokenDoErp } from './verificar-tokens'
 import { conferirVersaoDoErp } from './versao-do-erp'
 
+// O valor de "tipoUsuario" (e, portanto, do "role" do token) que identifica um administrador.
+const PAPEL_DO_ADMIN = 'ADMIN'
+
+// 403: quem chamou provou quem é (token válido), mas não é administrador. O texto é o mesmo
+// do RolesGuard do legado; o código SEM_PERMISSAO é novo e o painel decide por ele.
+function semPermissao(): ErroDeNegocio {
+  return new ErroDeNegocio('SEM_PERMISSAO', 'Acesso negado: Você não possui permissão para acessar este recurso.', 'PROIBIDO')
+}
+
 @Injectable()
 export class GuardaDeRotas implements CanActivate {
   constructor(
@@ -31,6 +40,10 @@ export class GuardaDeRotas implements CanActivate {
         return true
       case 'admin':
         req.admin = verificarTokenDoAdmin(req, this.config.JWT_SECRET) // lança 401 se inválido
+        // Token válido NÃO basta: o login do legado assina o token com role = tipoUsuario, e só
+        // "ADMIN" é administrador (DV-35). Qualquer outro papel (ou token sem papel) recebe 403.
+        // É a mesma regra do RolesGuard do legado, que exige ADMIN quando a rota não pede outro papel.
+        if (req.admin.role !== PAPEL_DO_ADMIN) throw semPermissao()
         return true
       case 'erp':
       case 'erp-legado':

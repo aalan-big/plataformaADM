@@ -299,6 +299,8 @@ Formato do erro da plataforma: `{ "erro": { "codigo", "mensagem", "detalhes" } }
 
 **Campos obrigatórios** (do OpenAPI): `ref`, `ambiente`, `modelo`, `numero`, `serie`, `natureza_operacao`, `consumidor_final`, `presenca_comprador`, `modalidade_frete`, `emitente` (`cnpj`, `razao_social`, `inscricao_estadual`, `codigo_regime_tributario`, `endereco`), `items` e `formas_pagamento`. Na NF-e (55) o `destinatario` também é obrigatório.
 
+> **Nota de 2026-12-13 (ajuste A5):** cada item de `items` exige `numero_item`, `codigo_produto`, `descricao`, `ncm` (e **não** `codigo_ncm`), `cfop`, `unidade_comercial`, `quantidade_comercial`, `valor_unitario_comercial`, `icms_situacao_tributaria`, `pis_situacao_tributaria` e `cofins_situacao_tributaria`. Há um exemplo completo e fictício de emitente MEI (CRT 4) em [`SPEC-03` §4.1](../../.agent/specs/fiscal/completed/SPEC-03-CONFERENCIA-FISCAL.md) (Revisão 4).
+
 ### 4.2 O que a plataforma valida **antes** de chamar a NotaBig
 
 A fiscalização pesada (conta centavo a centavo, XSD, regras da Sefaz) é da NotaBig: **não reimplementamos**. Só barramos o que protege a nossa fase:

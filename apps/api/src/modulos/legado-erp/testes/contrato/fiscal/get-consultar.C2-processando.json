@@ -1,0 +1,31 @@
+{
+  "cenario": "nota ainda processando",
+  "requisicao": {
+    "metodo": "GET",
+    "caminho": "/erp/fiscal/nfe/consultar?ref=venda-0001",
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 200,
+    "corpo": {
+      "status": "processando",
+      "status_focus": "processando_autorizacao",
+      "tipoDocumento": "NFE",
+      "ambiente": 2,
+      "ambienteNome": "Homologacao",
+      "chave_acesso": null,
+      "protocolo": null,
+      "numero": null,
+      "serie": null,
+      "url_pdf": null,
+      "url_xml": null,
+      "qrcode": null,
+      "url_consulta": null,
+      "codigo_sefaz": null,
+      "mensagem_sefaz": null,
+      "erros": null
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "cenario": "CSC da NFC-e (o sistema novo responde 501: NFC-e acabou)",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/csc",
+    "corpo": {
+      "csc_id": "1",
+      "csc_token": "CSC-FALSO-DE-TESTE"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 201,
+    "corpo": {
+      "cscConfigurado": true,
+      "ambiente": 2,
+      "ambienteNome": "Homologacao",
+      "mensagem": "CSC cadastrado na emissora para homologacao."
+    }
+  }
+}

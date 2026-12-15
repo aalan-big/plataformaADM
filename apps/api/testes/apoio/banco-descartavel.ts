@@ -3,7 +3,7 @@
 //
 // "globalSetup" do Vitest: roda UMA vez antes de todos os testes de integração.
 // Cria um banco novo com nome único, aplica nele o schema do legado (as tabelas
-// do "public") e apaga o banco no fim. Nunca toca num banco que já existia.
+// do "public") e as migrações do sistema novo, e apaga o banco no fim. Nunca toca num banco que já existia.
 // ============================================================================
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
@@ -59,6 +59,18 @@ export default async function prepararBancoDescartavel(projeto: TestProject) {
   execFileSync('npx', ['prisma', 'db', 'push'], {
     cwd: raizDoRepositorio,
     env: { ...process.env, DATABASE_URL: url, DIRECT_URL: url },
+    stdio: 'pipe',
+  })
+
+  // Depois do legado, as migrações do SISTEMA NOVO (apps/api/prisma, fiscal FIS-01 §6.10.4) no
+  // MESMO banco descartável. A tabela de controle delas fica no schema api_migracoes (D-7).
+  // O SHADOW_DATABASE_URL de quem roda é tirado do ambiente: o "migrate deploy" não usa, e
+  // nunca deve apontar para outro banco por engano.
+  const ambienteDoApi: NodeJS.ProcessEnv = { ...process.env, DATABASE_URL: url }
+  delete ambienteDoApi.SHADOW_DATABASE_URL
+  execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
+    cwd: resolve(__dirname, '../..'), // a pasta apps/api (onde está o prisma.config.ts do sistema novo)
+    env: ambienteDoApi,
     stdio: 'pipe',
   })
 

@@ -1,0 +1,40 @@
+{
+  "cenario": "sem ficha e sem módulo fiscal na licença (404 SEM_CONFIGURACAO_FISCAL)",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/ativacao",
+    "corpo": {
+      "emitente": {
+        "cnpj": "11222333000181",
+        "razao_social": "EMPRESA EXEMPLO LTDA",
+        "inscricao_estadual": "0012345678",
+        "codigo_regime_tributario": 1,
+        "endereco": {
+          "logradouro": "Rua Exemplo",
+          "numero": "100",
+          "bairro": "Centro",
+          "cidade": "Sao Paulo",
+          "codigo_municipio": "3550308",
+          "uf": "SP",
+          "cep": "01001000"
+        }
+      },
+      "email": "loja@example.com",
+      "telefone": "11999990000",
+      "arquivo_base64": "Q0VSVElGSUNBRE8=",
+      "senha": "senha-falsa"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 404,
+    "corpo": {
+      "statusCode": 404,
+      "path": "/erp/fiscal/ativacao",
+      "message": "Nenhuma configuração fiscal vinculada a esta licença.",
+      "codigo": "SEM_CONFIGURACAO_FISCAL"
+    }
+  }
+}

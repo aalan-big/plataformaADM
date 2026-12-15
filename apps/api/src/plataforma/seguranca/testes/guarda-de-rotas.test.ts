@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest'
 import jwt from 'jsonwebtoken'
 import type { INestApplication } from '@nestjs/common'
-import { configuracaoDeTeste, subirAppDeTeste, tokenDoAdmin, tokenDoErp, chaves } from './apoio'
+import { SEGREDO_DO_ADMIN, configuracaoDeTeste, subirAppDeTeste, tokenDoAdmin, tokenDoErp, chaves } from './apoio'
 
 let app: INestApplication
 let url: string
@@ -28,6 +28,33 @@ describe('GuardaDeRotas', () => {
     const errado = await chamar('/v2/admin', { Authorization: `Bearer ${tokenDoAdmin('outro-segredo-qualquer')}` })
     expect(errado.status).toBe(401)
     expect(errado.corpo.erro.mensagem).toBe('Token inválido ou expirado.')
+  })
+
+  it('2b. rota do admin: token válido sem papel ADMIN → 403 SEM_PERMISSAO; token inválido ou ausente segue 401', async () => {
+    const semPapelDeAdmin = [
+      ['papel CLIENTE', tokenDoAdmin(SEGREDO_DO_ADMIN, 'CLIENTE')],
+      ['papel em minúsculas', tokenDoAdmin(SEGREDO_DO_ADMIN, 'admin')], // a comparação é exata: só "ADMIN"
+      ['token sem papel', tokenDoAdmin(SEGREDO_DO_ADMIN, null)],
+    ] as const
+    for (const [descricao, token] of semPapelDeAdmin) {
+      const resposta = await chamar('/v2/admin', { Authorization: `Bearer ${token}` })
+      expect(resposta, descricao).toEqual({
+        status: 403,
+        corpo: { erro: { codigo: 'SEM_PERMISSAO', mensagem: 'Acesso negado: Você não possui permissão para acessar este recurso.', detalhes: null } },
+      })
+    }
+    // O 401 continua o mesmo para quem nem provou quem é (a ordem importa: primeiro o token, depois o papel).
+    expect((await chamar('/v2/admin')).status).toBe(401)
+    expect((await chamar('/v2/admin', { Authorization: `Bearer ${tokenDoAdmin('outro-segredo-qualquer', 'CLIENTE')}` })).status).toBe(401)
+  })
+
+  it('2c. rota do admin no formato antigo: sem papel ADMIN → 403 com a mensagem do legado (e o código novo); com papel → 200', async () => {
+    const cliente = await chamar('/erp/admin-legado', { Authorization: `Bearer ${tokenDoAdmin(SEGREDO_DO_ADMIN, 'CLIENTE')}` })
+    expect(cliente).toEqual({
+      status: 403,
+      corpo: { statusCode: 403, path: '/erp/admin-legado', message: 'Acesso negado: Você não possui permissão para acessar este recurso.', codigo: 'SEM_PERMISSAO' },
+    })
+    expect((await chamar('/erp/admin-legado', { Authorization: `Bearer ${tokenDoAdmin()}` })).status).toBe(200)
   })
 
   it('3. rota do ERP no /v2: token + versão; sem versão 400; versão abaixo da mínima 426', async () => {

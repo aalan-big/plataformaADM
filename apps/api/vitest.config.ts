@@ -25,6 +25,10 @@ export default defineConfig({
           include: ['src/**/testes/**/*.integracao.test.ts', 'testes/**/*.test.ts'],
           // Antes de tudo, cria o banco descartável (e apaga no fim).
           globalSetup: ['testes/apoio/banco-descartavel.ts'],
+          // Os arquivos de integração dividem o MESMO banco descartável e limpam as tabelas entre os
+          // testes: rodando em paralelo, um apagaria as linhas do outro no meio (fiscal FIS-05/FIS-07).
+          // Por isso rodam um arquivo de cada vez (os testes de unidade continuam em paralelo).
+          fileParallelism: false,
         },
       },
     ],

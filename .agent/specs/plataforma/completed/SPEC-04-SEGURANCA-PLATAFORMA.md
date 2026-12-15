@@ -9,6 +9,8 @@
 | Bloqueia     | backup SPEC-03 e SPEC-05 |
 | Referência   | [acordo](../../../docs/plataforma/ACORDO.md) D-13 a D-17; regra `api-contract` §6; regra `backend-architecture` §6; achados B1, S3, S6 |
 
+> **Revisão 2 (2026-12-13) — papel do admin (DV-35, ajuste A3 do fiscal, decisão do usuário):** o "Fora" desta spec deixou `@Roles` de fora e o guard de admin só conferia o token HS256: qualquer token válido do painel passava nas rotas `@RotaDoAdmin()`. Agora o guard exige `role === 'ADMIN'` (o `role` do token é o `tipoUsuario` do login do legado; é a mesma regra padrão do `RolesGuard` do legado). Token válido sem esse papel → **403 `SEM_PERMISSAO`** (`PROIBIDO`); token ausente ou inválido segue **401** com as mensagens do legado. Continua **sem** `@Roles` por rota: só existe o papel `ADMIN`. A resposta 403 entrou no OpenAPI pelo próprio `@RotaDoAdmin()`. Rotas afetadas: lista no `CHANGELOG.md` do fiscal (2026-12-13).
+
 > **Revisão 1 (2026-12-01) — implementação:**
 > - `@nestjs/throttler` fixado em **6.5.0** (a versão do legado), em vez de 6.7.1, para não mudar o limitador do legado. `jsonwebtoken`, `@types/jsonwebtoken` e `helmet` já estavam na versão do legado.
 > - O limite de 100 por minuto é **por rota e por IP** (é assim que o throttler conta, no legado também), e não por IP no total como a §4.2 dizia. Os testes da §10.4 refletem isso.
