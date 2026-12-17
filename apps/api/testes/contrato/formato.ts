@@ -30,7 +30,7 @@ export interface Gravacao {
 
 // Quem assina o token de cada cenário (o token é feito na hora, com as chaves de teste).
 export type TokenDoCenario =
-  | { tipo: 'erp'; licencaId: string; hwid?: string | null }
+  | { tipo: 'erp'; licencaId: string; hwid?: string | null; modulos?: string[] } // "modulos": a claim que o legado põe no token (ausente = token antigo)
   | { tipo: 'admin' }
 
 // Acesso mínimo ao banco descartável, para os cenários semearem dados.

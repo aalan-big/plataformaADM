@@ -1,0 +1,33 @@
+{
+  "cenario": "emitente sem CNPJ (400 EMITENTE_SEM_CNPJ)",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/ativacao",
+    "corpo": {
+      "emitente": {
+        "razao_social": "X"
+      },
+      "email": "loja@example.com",
+      "telefone": "11999990000",
+      "arquivo_base64": "Q0VSVElGSUNBRE8=",
+      "senha": "senha-falsa"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 400,
+    "corpo": {
+      "statusCode": 400,
+      "path": "/erp/fiscal/ativacao",
+      "message": "Estrutura JSON inválida",
+      "detalhes": [
+        {
+          "campo": "emitente.cnpj",
+          "mensagem": "Invalid input: expected string, received undefined"
+        }
+      ]
+    }
+  }
+}

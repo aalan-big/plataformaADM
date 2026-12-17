@@ -1,0 +1,23 @@
+{
+  "cenario": "a emissora recusa o token da plataforma (501 PLATAFORMA_SEM_TOKEN_DA_CONTA)",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/certificado",
+    "corpo": {
+      "arquivo_base64": "Q0VSVElGSUNBRE8=",
+      "senha": "senha-falsa"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 501,
+    "corpo": {
+      "statusCode": 501,
+      "path": "/erp/fiscal/certificado",
+      "message": "O envio de certificado ainda não está habilitado nesta plataforma.",
+      "codigo": "PLATAFORMA_SEM_TOKEN_DA_CONTA"
+    }
+  }
+}

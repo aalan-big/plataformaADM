@@ -1,0 +1,50 @@
+{
+  "cenario": "X-Idempotency-Key já usada para outra ref (409)",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/nfe/emitir",
+    "corpo": {
+      "ref": "venda-0001",
+      "payload": {
+        "natureza_operacao": "Venda de mercadoria",
+        "consumidor_final": 1,
+        "presenca_comprador": 1,
+        "modalidade_frete": 9,
+        "emitente": {
+          "cnpj": "11222333000181",
+          "razao_social": "EMPRESA EXEMPLO LTDA",
+          "inscricao_estadual": "0012345678",
+          "codigo_regime_tributario": 1
+        },
+        "destinatario": {
+          "cnpj": "99888777000166",
+          "nome": "CLIENTE EXEMPLO LTDA"
+        },
+        "items": [
+          {
+            "descricao": "Produto exemplo",
+            "valor_total": "10.00"
+          }
+        ],
+        "formas_pagamento": [
+          {
+            "meio": "01",
+            "valor": "10.00"
+          }
+        ]
+      }
+    },
+    "cabecalhos": {
+      "x-idempotency-key": "chave-0001-teste",
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 409,
+    "corpo": {
+      "statusCode": 409,
+      "path": "/erp/fiscal/nfe/emitir",
+      "message": "Esta chave de idempotência já foi usada para outra operação. Gere uma chave nova — repetir a anterior devolveria o resultado da operação errada."
+    }
+  }
+}

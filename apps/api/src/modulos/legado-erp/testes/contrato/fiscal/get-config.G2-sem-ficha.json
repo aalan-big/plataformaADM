@@ -1,0 +1,28 @@
+{
+  "cenario": "licença sem ficha",
+  "requisicao": {
+    "metodo": "GET",
+    "caminho": "/erp/fiscal/config",
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 200,
+    "corpo": {
+      "configurado": false,
+      "cnpj": null,
+      "razaoSocial": null,
+      "inscricaoEstadual": null,
+      "ambiente": null,
+      "ambienteNome": null,
+      "tokenConfigurado": false,
+      "cscConfigurado": false,
+      "certificadoStatus": null,
+      "certificadoVencimento": null,
+      "pendencias": [
+        "Nenhuma configuração fiscal vinculada a esta licença."
+      ]
+    }
+  }
+}

@@ -12,9 +12,11 @@ import { RegistroDeRequisicaoMiddleware } from '../../../plataforma/logs/registr
 import { conferirRotasNoBoot } from '../../../plataforma/seguranca/conferir-rotas-no-boot'
 import { SegurancaModule } from '../../../plataforma/seguranca/seguranca.module'
 import { SEGREDO_DO_ADMIN, configuracaoDeTeste, tokenDoAdmin, tokenDoErp } from '../../../plataforma/seguranca/testes/apoio'
-import { FiscalModule, NUMERACAO, REGISTRO_DE_EVENTOS, REGISTRO_DE_INUTILIZACOES, REGISTRO_DE_NOTAS, RELOGIO } from '../fiscal.module'
+import { ASSINATURAS_DAS_NOTAS, FICHA_FISCAL, FiscalModule, IDEMPOTENCIA_DO_ERP, LICENCAS_DO_FISCAL, NUMERACAO, REGISTRO_DE_EVENTOS, REGISTRO_DE_INUTILIZACOES, REGISTRO_DE_NOTAS, RELOGIO } from '../fiscal.module'
+import { AssinaturasEmMemoria, FichaFiscalEmMemoria, IdempotenciaEmMemoria } from './em-memoria/ponte-em-memoria'
 import { logCapturado } from './apoio/log-capturado'
 import { subirNotabigFalsa, type NotabigFalsa } from './apoio/notabig-falsa'
+import { LicencasDoFiscalEmMemoria } from './em-memoria/licencas-do-fiscal-em-memoria'
 import { RelogioParado } from './em-memoria/portas-em-memoria'
 import { RegistroDeEventosEmMemoria } from './em-memoria/registro-de-eventos-em-memoria'
 import { NumeracaoEmMemoria } from './em-memoria/numeracao-em-memoria'
@@ -62,6 +64,12 @@ async function subirApp(configFiscal: Record<string, unknown>) {
     // FIS-07: as faixas inutilizadas também em memória (a inutilização tem o próprio teste de rota).
     .overrideProvider(REGISTRO_DE_INUTILIZACOES).useValue(new RegistroDeInutilizacoesEmMemoria())
     .overrideProvider(NUMERACAO).useValue(new NumeracaoEmMemoria(registroDasRotas, new RegistroDeInutilizacoesEmMemoria()))
+    // FIS-09: a leitura da licença (SQL do legado) em memória; estas rotas são do admin e não a usam.
+    .overrideProvider(LICENCAS_DO_FISCAL).useValue(new LicencasDoFiscalEmMemoria())
+    // FIS-13: as peças da ponte das rotas antigas em memória (estas rotas /v2 não as usam).
+    .overrideProvider(IDEMPOTENCIA_DO_ERP).useValue(new IdempotenciaEmMemoria())
+    .overrideProvider(ASSINATURAS_DAS_NOTAS).useValue(new AssinaturasEmMemoria())
+    .overrideProvider(FICHA_FISCAL).useValue(new FichaFiscalEmMemoria())
     .compile()
   const app: INestApplication = modulo.createNestApplication({ logger: false })
   await app.init()

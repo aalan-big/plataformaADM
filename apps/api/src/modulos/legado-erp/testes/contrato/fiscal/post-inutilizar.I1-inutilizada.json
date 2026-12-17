@@ -1,0 +1,37 @@
+{
+  "cenario": "faixa inutilizada",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/nfe/inutilizar",
+    "corpo": {
+      "serie": 1,
+      "numero_inicial": 20,
+      "numero_final": 25,
+      "justificativa": "Numeros pulados por falha no sistema"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 201,
+    "corpo": {
+      "status": "autorizado",
+      "status_focus": "autorizado",
+      "tipoDocumento": "NFE",
+      "ambiente": 2,
+      "ambienteNome": "Homologacao",
+      "chave_acesso": null,
+      "protocolo": "323260000500001",
+      "numero": null,
+      "serie": null,
+      "url_pdf": null,
+      "url_xml": "<url-assinada>",
+      "qrcode": null,
+      "url_consulta": null,
+      "codigo_sefaz": 102,
+      "mensagem_sefaz": "Inutilizacao de numero homologado",
+      "erros": null
+    }
+  }
+}

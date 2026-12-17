@@ -167,3 +167,33 @@ model Inutilizacao {
   @@map("inutilizacao")
   @@schema("fiscal")
 }
+
+/// A resposta que o ERP já recebeu para um X-Idempotency-Key (rotas antigas, FIS-13). Repetir a chave
+/// devolve o resultado gravado, sem emitir de novo. O resultado é o NEUTRO (nossos nomes), sem dado de pessoas.
+model IdempotenciaDoErp {
+  licencaId String   @map("licenca_id") // id da licença (texto): tabela do legado, sem chave estrangeira
+  chave     String   @db.VarChar(200)
+  operacao  String   @db.VarChar(20) // EMISSAO ou INUTILIZACAO
+  ref       String   @db.VarChar(120) // a ref da nota, ou a faixa ("s1-20-25") na inutilização
+  resultado Json
+  criadaEm  DateTime @default(now()) @map("criada_em")
+
+  // A chave é única POR LICENÇA: é isto que faz a primeira gravação vencer quando duas chegam juntas.
+  @@id([licencaId, chave], map: "idempotencia_do_erp_pk")
+  @@map("idempotencia_do_erp")
+  @@schema("fiscal")
+}
+
+/// A "assinatura" (hash do conteúdo) das notas aceitas, para barrar a mesma venda em dobro na última hora (FIS-13).
+model AssinaturaDaNota {
+  id         String   @id @default(uuid()) @db.Uuid
+  licencaId  String   @map("licenca_id")
+  assinatura String   @db.VarChar(64) // sha256 em hexadecimal
+  ref        String   @db.VarChar(60)
+  ambiente   Int
+  criadaEm   DateTime @default(now()) @map("criada_em")
+
+  @@index([licencaId, assinatura, criadaEm], map: "assinatura_da_nota_busca_idx")
+  @@map("assinatura_da_nota")
+  @@schema("fiscal")
+}

@@ -1,0 +1,23 @@
+{
+  "cenario": "licença sem ficha (404)",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/certificado",
+    "corpo": {
+      "arquivo_base64": "Q0VSVElGSUNBRE8=",
+      "senha": "senha-falsa"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 404,
+    "corpo": {
+      "statusCode": 404,
+      "path": "/erp/fiscal/certificado",
+      "message": "Nenhuma configuração fiscal vinculada a esta licença.",
+      "codigo": "SEM_CONFIGURACAO_FISCAL"
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "cenario": "carta rejeitada pela Sefaz",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/nfe/carta-correcao",
+    "corpo": {
+      "ref": "venda-0001",
+      "correcao": "Onde se le Rua A, leia-se Rua B, numero 100."
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 201,
+    "corpo": {
+      "status": "erro_autorizacao",
+      "status_focus": "erro_autorizacao",
+      "tipoDocumento": "NFE",
+      "ambiente": 2,
+      "ambienteNome": "Homologacao",
+      "numero_carta_correcao": null,
+      "protocolo": null,
+      "url_pdf": null,
+      "url_xml": null,
+      "codigo_sefaz": 573,
+      "mensagem_sefaz": "Rejeicao: Duplicidade de Evento"
+    }
+  }
+}

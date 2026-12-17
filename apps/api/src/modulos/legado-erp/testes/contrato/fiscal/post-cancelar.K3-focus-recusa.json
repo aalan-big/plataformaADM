@@ -1,0 +1,23 @@
+{
+  "cenario": "a Focus recusa (422: nota não autorizada)",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/nfe/cancelar",
+    "corpo": {
+      "ref": "venda-0001",
+      "justificativa": "Venda cancelada pelo cliente antes da entrega"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 422,
+    "corpo": {
+      "statusCode": 422,
+      "path": "/erp/fiscal/nfe/cancelar",
+      "message": "Nota fiscal nao autorizada",
+      "codigo": "requisicao_invalida"
+    }
+  }
+}

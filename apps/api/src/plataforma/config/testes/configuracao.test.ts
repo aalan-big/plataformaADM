@@ -97,11 +97,25 @@ describe('lerConfiguracao — fiscal (NotaBig)', () => {
     expect(config.FISCAL_RECONCILIACAO_IDADE_MINIMA_MINUTOS).toBe(15)
   })
 
+  // Segredo falso das URLs assinadas (FIS-13): 32 caracteres, o mínimo.
+  const SEGREDO_DA_URL = 's'.repeat(32)
+
   it('1b. URL e token preenchidos juntos são aceitos; texto vazio conta como ausente', () => {
-    const config = lerConfiguracao({ ...ambienteValido(), NOTABIG_URL_BASE: URL_FALSA, NOTABIG_TOKEN: TOKEN_FALSO, NOTABIG_CHAVE_TESTE: '' })
+    const config = lerConfiguracao({ ...ambienteValido(), NOTABIG_URL_BASE: URL_FALSA, NOTABIG_TOKEN: TOKEN_FALSO, NOTABIG_CHAVE_TESTE: '', FISCAL_URL_ASSINADA_SEGREDO: SEGREDO_DA_URL })
     expect(config.NOTABIG_URL_BASE).toBe(URL_FALSA)
     expect(config.NOTABIG_CHAVE_TESTE).toBeUndefined()
     expect(lerConfiguracao({ ...ambienteValido(), NOTABIG_URL_BASE: '', NOTABIG_TOKEN: '' }).NOTABIG_URL_BASE).toBeUndefined()
+  })
+
+  it('1c. com a NotaBig configurada, o segredo das URLs assinadas é obrigatório (mínimo 32) e a mensagem cita só o NOME', () => {
+    const comNotabig = { ...ambienteValido(), NOTABIG_URL_BASE: URL_FALSA, NOTABIG_TOKEN: TOKEN_FALSO }
+    expect(() => lerConfiguracao(comNotabig)).toThrow(/FISCAL_URL_ASSINADA_SEGREDO é obrigatória/)
+    expect(() => lerConfiguracao({ ...comNotabig, FISCAL_URL_ASSINADA_SEGREDO: '' })).toThrow(/FISCAL_URL_ASSINADA_SEGREDO é obrigatória/)
+    expect(() => lerConfiguracao({ ...comNotabig, FISCAL_URL_ASSINADA_SEGREDO: 'curto' })).toThrow(/FISCAL_URL_ASSINADA_SEGREDO é obrigatória/)
+    expect(() => lerConfiguracao({ ...comNotabig, FISCAL_URL_ASSINADA_SEGREDO: 'curto' })).not.toThrow(/curto/) // o valor nunca aparece
+    expect(lerConfiguracao({ ...comNotabig, FISCAL_URL_ASSINADA_SEGREDO: SEGREDO_DA_URL }).FISCAL_URL_ASSINADA_SEGREDO).toBe(SEGREDO_DA_URL)
+    // Sem NotaBig o segredo é opcional (a API sobe como antes).
+    expect(lerConfiguracao(ambienteValido()).FISCAL_URL_ASSINADA_SEGREDO).toBeUndefined()
   })
 
   it('2. URL sem token (ou token sem URL) derruba o boot citando as duas variáveis', () => {
@@ -114,13 +128,31 @@ describe('lerConfiguracao — fiscal (NotaBig)', () => {
     expect(() => lerConfiguracao({ ...ambienteValido(), NOTABIG_URL_BASE: 'abc', NOTABIG_TOKEN: TOKEN_FALSO })).toThrow(/NOTABIG_URL_BASE/)
   })
 
-  it('4. FISCAL_AMBIENTES_LIBERADOS aceita "2" e "1,2"; repetido vira um só; outros valores derrubam', () => {
+  it('4. FISCAL_AMBIENTES_LIBERADOS aceita "2", "1" e "1,2"; repetido vira um só; outros valores derrubam (FIS-11 C1, C2)', () => {
     expect(lerConfiguracao({ ...ambienteValido(), FISCAL_AMBIENTES_LIBERADOS: '2' }).FISCAL_AMBIENTES_LIBERADOS).toEqual([2])
     expect(lerConfiguracao({ ...ambienteValido(), FISCAL_AMBIENTES_LIBERADOS: '1,2' }).FISCAL_AMBIENTES_LIBERADOS).toEqual([1, 2])
     expect(lerConfiguracao({ ...ambienteValido(), FISCAL_AMBIENTES_LIBERADOS: ' 2 , 2 ' }).FISCAL_AMBIENTES_LIBERADOS).toEqual([2])
+    // FIS-11: "1" = só produção (a API nova apontando para a NotaBig de produção).
+    expect(lerConfiguracao({ ...ambienteValido(), FISCAL_AMBIENTES_LIBERADOS: '1' }).FISCAL_AMBIENTES_LIBERADOS).toEqual([1])
+    expect(lerConfiguracao({ ...ambienteValido(), FISCAL_AMBIENTES_LIBERADOS: '1, 1' }).FISCAL_AMBIENTES_LIBERADOS).toEqual([1])
     // "" (texto vazio) também derruba: nenhum ambiente liberado é erro de configuração.
     for (const valor of ['3', '0', 'abc', ',', ''])
-      expect(() => lerConfiguracao({ ...ambienteValido(), FISCAL_AMBIENTES_LIBERADOS: valor }), valor).toThrow(/FISCAL_AMBIENTES_LIBERADOS/)
+      expect(() => lerConfiguracao({ ...ambienteValido(), FISCAL_AMBIENTES_LIBERADOS: valor }), valor).toThrow(/FISCAL_AMBIENTES_LIBERADOS deve ser "2", "1" ou "1,2"/)
+  })
+
+  // FIS-11 §6.2: produção liberada com a chave do ambiente de TESTE é configuração misturada.
+  it('4b. produção liberada (1 na lista) com NOTABIG_CHAVE_TESTE preenchida derruba o boot (FIS-11 C3 a C6)', () => {
+    const comNotabig = { ...ambienteValido(), NOTABIG_URL_BASE: URL_FALSA, NOTABIG_TOKEN: TOKEN_FALSO, FISCAL_URL_ASSINADA_SEGREDO: SEGREDO_DA_URL }
+    const mensagem = /NOTABIG_CHAVE_TESTE deve ficar vazia quando FISCAL_AMBIENTES_LIBERADOS libera a produção \(1\)/
+    // C3 e C4: "1" ou "1,2" com a chave de teste → não sobe.
+    expect(() => lerConfiguracao({ ...comNotabig, FISCAL_AMBIENTES_LIBERADOS: '1', NOTABIG_CHAVE_TESTE: 'chave-ficticia' })).toThrow(mensagem)
+    expect(() => lerConfiguracao({ ...comNotabig, FISCAL_AMBIENTES_LIBERADOS: '1,2', NOTABIG_CHAVE_TESTE: 'chave-ficticia' })).toThrow(mensagem)
+    // O valor da chave nunca aparece na mensagem.
+    expect(() => lerConfiguracao({ ...comNotabig, FISCAL_AMBIENTES_LIBERADOS: '1', NOTABIG_CHAVE_TESTE: 'chave-ficticia' })).not.toThrow(/chave-ficticia/)
+    // C5: só homologação com a chave de teste → sobe (é o normal da homologação).
+    expect(lerConfiguracao({ ...comNotabig, FISCAL_AMBIENTES_LIBERADOS: '2', NOTABIG_CHAVE_TESTE: 'chave-ficticia' }).FISCAL_AMBIENTES_LIBERADOS).toEqual([2])
+    // C6: produção com a chave VAZIA → sobe (vazia conta como ausente).
+    expect(lerConfiguracao({ ...comNotabig, FISCAL_AMBIENTES_LIBERADOS: '1', NOTABIG_CHAVE_TESTE: '' }).FISCAL_AMBIENTES_LIBERADOS).toEqual([1])
   })
 
   it('5. NOTABIG_TIMEOUT_MS e FISCAL_AVISO_VENCIMENTO_DIAS inválidos derrubam o boot', () => {
