@@ -62,6 +62,18 @@ fi
 
 # 6. Migrações do banco (prisma migrate deploy). Empurrar o schema direto é proibido em produção (PLAT-10).
 npm run db:migrar
+#    Trava: depois das migrações, o banco tem que estar IGUAL ao prisma/schema.prisma. Se não
+#    estiver (coluna feita à mão, migração faltando), o código novo quebraria ao reiniciar: cancela
+#    aqui, ANTES do build e do restart, com os processos antigos ainda no ar. Só compara o schema
+#    public (o do legado); os schemas do sistema novo (fiscal, backup...) não entram.
+#    "--exit-code": 0 = igual, 2 = diferente, 1 = erro.
+if ! npx dotenv -e apps/server/.env -- npx prisma migrate diff \
+    --from-config-datasource --to-schema prisma/schema.prisma --exit-code >/dev/null; then
+  echo "O banco não está igual ao prisma/schema.prisma depois das migrações. Para ver a diferença:"
+  echo "  npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script"
+  echo "Deploy cancelado (nada foi reiniciado)."
+  exit 1
+fi
 #    Depois do legado, as migrações do SISTEMA NOVO (apps/api/prisma; fiscal FIS-01). Elas só
 #    mexem nos schemas novos (ex.: fiscal) e guardam o controle no schema api_migracoes.
 #    O prisma.config.ts do apps/api lê a DATABASE_URL do apps/api/.env (o mesmo arquivo do

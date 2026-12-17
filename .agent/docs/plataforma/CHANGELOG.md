@@ -1,5 +1,23 @@
 # Plataforma — Histórico de alterações
 
+## 2026-12-15 — Migração que acerta a base com a produção e trava de banco no deploy
+
+**Módulos afetados:** plataforma (migrações do legado e deploy)
+**Onde:** `prisma/migrations/20261215120000_corrige_base_producao/`, `docs/migracao-de-base-legado.md`, `infra/deploy.sh`
+
+### Corrigido
+- A base `20261201230000_base_schema_atual` foi gerada no fork e não batia com a produção: faltavam `emissorNfe`, `emissorNfce` e `uf` em `empresas_fiscal_config` (NotaBig, 2ab9ac0, já em produção por db push de 05/12) e sobravam as colunas da LIC-06 em `clientes` e `clientes_pf` (nunca publicadas). Seguido o roteiro antigo, a produção marcaria a base e nunca criaria as colunas da LIC-06; um banco novo (Render) ficaria sem as da NotaBig.
+- Migração nova `20261215120000_corrige_base_producao`, só com `ADD COLUMN IF NOT EXISTS`: serve tanto ao banco novo quanto à produção. A base não foi editada (skill `migration` §4.1).
+- Roteiro `docs/migracao-de-base-legado.md` reescrito: diferença esperada no passo 3, aplica a correção antes do deploy, `pg_dump` lendo a URL do `.env`.
+
+### Adicionado
+- `infra/deploy.sh`: depois de `npm run db:migrar`, `prisma migrate diff --exit-code` contra o `schema.prisma`; com diferença, cancela antes do build e do restart. Só olha o schema `public`.
+
+### Verificação (resultado real, 2026-12-15, banco descartável `prisma dev`)
+- Banco vazio + `migrate deploy` (base + correção): "No difference detected".
+- Banco criado com o schema de produção (`fe1b142`): o passo 3 mostra só as colunas da LIC-06; marcar a base + `migrate deploy` aplica a correção; diferença final "No difference detected"; segundo `migrate deploy` sem pendência.
+- Trava: schemas `fiscal` e `api_migracoes` presentes não contam como diferença (saída 0); coluna apagada à mão dá saída 2.
+
 ## 2026-12-14 — Prisma 7.10.1 e `npm audit` verde de novo
 
 **Módulos afetados:** plataforma (dependências); o legado também usa a CLI do Prisma da raiz
