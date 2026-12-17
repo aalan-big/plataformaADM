@@ -1,0 +1,49 @@
+{
+  "cenario": "NFC-e (o sistema novo responde 501)",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/nfce/emitir",
+    "corpo": {
+      "ref": "cupom-0001",
+      "payload": {
+        "cnpj_emitente": "11222333000181",
+        "items": [
+          {
+            "descricao": "Cafe",
+            "valor_total": "5.00"
+          }
+        ],
+        "formas_pagamento": [
+          {
+            "meio": "01",
+            "valor": "5.00"
+          }
+        ]
+      }
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 201,
+    "corpo": {
+      "status": "autorizado",
+      "status_focus": "autorizado",
+      "tipoDocumento": "NFCE",
+      "ambiente": 2,
+      "ambienteNome": "Homologacao",
+      "chave_acesso": "NFe23261211222333000181550010000000101341069524",
+      "protocolo": "323260000000001",
+      "numero": 10,
+      "serie": 1,
+      "url_pdf": "<url-assinada>",
+      "url_xml": "<url-assinada>",
+      "qrcode": "<url-assinada>",
+      "url_consulta": "<url-assinada>",
+      "codigo_sefaz": 100,
+      "mensagem_sefaz": "Autorizado o uso da NF-e",
+      "erros": null
+    }
+  }
+}

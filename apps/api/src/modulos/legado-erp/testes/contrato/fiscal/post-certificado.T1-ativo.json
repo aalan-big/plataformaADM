@@ -1,0 +1,24 @@
+{
+  "cenario": "certificado enviado e aceito",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/certificado",
+    "corpo": {
+      "arquivo_base64": "Q0VSVElGSUNBRE8=",
+      "senha": "senha-falsa"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 201,
+    "corpo": {
+      "status": "ATIVO",
+      "habilitado": true,
+      "cnpj": "11222333000181",
+      "valido_ate": "<data-iso>",
+      "mensagem": "Certificado cadastrado na emissora."
+    }
+  }
+}

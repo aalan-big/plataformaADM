@@ -1,0 +1,31 @@
+{
+  "cenario": "nota autorizada (com URLs de arquivo)",
+  "requisicao": {
+    "metodo": "GET",
+    "caminho": "/erp/fiscal/nfe/consultar?ref=venda-0001",
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 200,
+    "corpo": {
+      "status": "autorizado",
+      "status_focus": "autorizado",
+      "tipoDocumento": "NFE",
+      "ambiente": 2,
+      "ambienteNome": "Homologacao",
+      "chave_acesso": "NFe23261211222333000181550010000000101341069524",
+      "protocolo": "323260000000001",
+      "numero": 10,
+      "serie": 1,
+      "url_pdf": "<url-assinada>",
+      "url_xml": "<url-assinada>",
+      "qrcode": null,
+      "url_consulta": null,
+      "codigo_sefaz": 100,
+      "mensagem_sefaz": "Autorizado o uso da NF-e",
+      "erros": null
+    }
+  }
+}

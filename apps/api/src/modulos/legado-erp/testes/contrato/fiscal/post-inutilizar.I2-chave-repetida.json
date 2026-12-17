@@ -1,0 +1,38 @@
+{
+  "cenario": "chave de idempotência já respondida",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/nfe/inutilizar",
+    "corpo": {
+      "serie": 1,
+      "numero_inicial": 20,
+      "numero_final": 25,
+      "justificativa": "Numeros pulados por falha no sistema"
+    },
+    "cabecalhos": {
+      "x-idempotency-key": "chave-inut-0001",
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 201,
+    "corpo": {
+      "erros": null,
+      "serie": null,
+      "numero": null,
+      "qrcode": null,
+      "status": "erro",
+      "url_pdf": null,
+      "url_xml": null,
+      "ambiente": 2,
+      "protocolo": "323260000500001",
+      "ambienteNome": "Homologacao",
+      "chave_acesso": null,
+      "codigo_sefaz": 102,
+      "status_focus": "autorizado",
+      "url_consulta": null,
+      "tipoDocumento": "NFE",
+      "mensagem_sefaz": null
+    }
+  }
+}

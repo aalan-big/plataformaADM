@@ -1,0 +1,54 @@
+{
+  "cenario": "sem ref (400, validação)",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/nfe/emitir",
+    "corpo": {
+      "payload": {
+        "natureza_operacao": "Venda de mercadoria",
+        "consumidor_final": 1,
+        "presenca_comprador": 1,
+        "modalidade_frete": 9,
+        "emitente": {
+          "cnpj": "11222333000181",
+          "razao_social": "EMPRESA EXEMPLO LTDA",
+          "inscricao_estadual": "0012345678",
+          "codigo_regime_tributario": 1
+        },
+        "destinatario": {
+          "cnpj": "99888777000166",
+          "nome": "CLIENTE EXEMPLO LTDA"
+        },
+        "items": [
+          {
+            "descricao": "Produto exemplo",
+            "valor_total": "10.00"
+          }
+        ],
+        "formas_pagamento": [
+          {
+            "meio": "01",
+            "valor": "10.00"
+          }
+        ]
+      }
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 400,
+    "corpo": {
+      "statusCode": 400,
+      "path": "/erp/fiscal/nfe/emitir",
+      "message": "Estrutura JSON inválida",
+      "detalhes": [
+        {
+          "campo": "ref",
+          "mensagem": "Invalid input: expected string, received undefined"
+        }
+      ]
+    }
+  }
+}

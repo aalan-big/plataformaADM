@@ -1,0 +1,23 @@
+{
+  "cenario": "a Focus recusa (422: nota não autorizada)",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/nfe/carta-correcao",
+    "corpo": {
+      "ref": "venda-0001",
+      "correcao": "Onde se le Rua A, leia-se Rua B, numero 100."
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 422,
+    "corpo": {
+      "statusCode": 422,
+      "path": "/erp/fiscal/nfe/carta-correcao",
+      "message": "Nota fiscal nao autorizada",
+      "codigo": "requisicao_invalida"
+    }
+  }
+}

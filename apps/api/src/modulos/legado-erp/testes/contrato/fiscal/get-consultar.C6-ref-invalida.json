@@ -1,0 +1,24 @@
+{
+  "cenario": "ref com caracteres inválidos (400)",
+  "requisicao": {
+    "metodo": "GET",
+    "caminho": "/erp/fiscal/nfe/consultar?ref=venda%20com%20espaco",
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 400,
+    "corpo": {
+      "statusCode": 400,
+      "path": "/erp/fiscal/nfe/consultar?ref=venda%20com%20espaco",
+      "message": "Estrutura JSON inválida",
+      "detalhes": [
+        {
+          "campo": "",
+          "mensagem": "A referência (ref) aceita apenas letras, números, ponto, hífen e underline."
+        }
+      ]
+    }
+  }
+}

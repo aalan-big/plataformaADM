@@ -93,8 +93,18 @@ export function modeloNaoLiberado(): ErroDeNegocio {
   return new ErroDeNegocio('MODELO_NAO_LIBERADO', 'Esta plataforma só emite NF-e (modelo 55) por enquanto.', 'CONFLITO')
 }
 
-export function ambienteNaoLiberado(): ErroDeNegocio {
-  return new ErroDeNegocio('AMBIENTE_NAO_LIBERADO', 'Esta plataforma só emite em homologação (ambiente 2) por enquanto.', 'CONFLITO')
+// Nome de cada ambiente, para as mensagens (1 = nota de verdade, 2 = teste).
+const NOME_DO_AMBIENTE: Record<number, string> = { 1: 'produção', 2: 'homologação' }
+
+// 409 do ambiente não liberado. Sem argumentos (ou com só a homologação liberada) a frase é a de
+// sempre; com outra lista (ex.: só produção, FIS-11) a frase diz o que está liberado. O código não muda.
+export function ambienteNaoLiberado(pedido?: number, liberados?: readonly number[]): ErroDeNegocio {
+  const soHomologacao = liberados === undefined || (liberados.length === 1 && liberados[0] === 2)
+  const mensagem = soHomologacao || pedido === undefined
+    ? 'Esta plataforma só emite em homologação (ambiente 2) por enquanto.'
+    // Ex.: "Esta plataforma não emite no ambiente 2 (homologação) agora. Ambientes liberados: 1 (produção)."
+    : `Esta plataforma não emite no ambiente ${pedido} (${NOME_DO_AMBIENTE[pedido] ?? 'desconhecido'}) agora. Ambientes liberados: ${liberados!.map(a => `${a} (${NOME_DO_AMBIENTE[a]})`).join(', ')}.`
+  return new ErroDeNegocio('AMBIENTE_NAO_LIBERADO', mensagem, 'CONFLITO')
 }
 
 // A NotaBig recusou a nota ANTES da Sefaz (422). A "camada" (que a infra guardou nos extras)
@@ -444,4 +454,60 @@ export function numeracaoNaoVolta(atual: number): ErroDeNegocio {
   return new ErroDeNegocio('NUMERACAO_NAO_VOLTA',
     `O próximo número desta série já é ${atual}. A numeração não volta para trás: números já dados podem ter virado nota. `
     + 'Para usar um número sem nota, informe-o no campo numero da emissão.', 'CONFLITO')
+}
+
+// ── Interface do ERP: licença e emitente (fiscal FIS-09 §4.3) ───────────────────────
+
+// 401: a máquina do token foi revogada (servidor antigo depois de uma troca). Mesmo código e
+// mesmo texto do backup: o ERP trata os dois do mesmo jeito (a regra é copiada, ver D-6).
+export function maquinaRevogadaNoToken(): ErroDeNegocio {
+  return new ErroDeNegocio('LICENCA_HWID_REVOGADO', 'Esta máquina não é mais o servidor desta licença.', 'NAO_AUTENTICADO')
+}
+
+// 404: o token trouxe uma licença que não existe na base.
+export function licencaFiscalNaoEncontrada(): ErroDeNegocio {
+  return new ErroDeNegocio('FISCAL_LICENCA_NAO_ENCONTRADA', 'Licença não encontrada.', 'NAO_ENCONTRADO')
+}
+
+// 403: o corpo falou de outro CNPJ que não o da licença. A mensagem NÃO repete o CNPJ da ficha:
+// quem errou (ou tentou) não descobre o CNPJ de uma empresa por aqui.
+export function cnpjDiferenteDaLicenca(): ErroDeNegocio {
+  return new ErroDeNegocio('CNPJ_DIFERENTE_DA_LICENCA', 'O CNPJ informado não é o da empresa cadastrada nesta licença.', 'PROIBIDO')
+}
+
+// 409: o corpo pediu um ambiente que não é o da ficha da empresa (ex.: produção numa ficha de homologação).
+export function ambienteDiferenteDaFicha(): ErroDeNegocio {
+  return new ErroDeNegocio('AMBIENTE_DIFERENTE_DA_FICHA', 'O ambiente informado não é o ambiente cadastrado para a empresa desta licença.', 'CONFLITO')
+}
+
+// ── Ponte das rotas antigas do ERP (fiscal FIS-13) ────────────────────────────────
+
+// 409: a chave de idempotência do ERP já foi usada para OUTRA operação (ou outra ref). Repetir a chave
+// devolveria o resultado da operação errada. O texto é o do legado (o ERP o mostra).
+export function chaveDeIdempotenciaJaUsada(): ErroDeNegocio {
+  return new ErroDeNegocio('CHAVE_DE_IDEMPOTENCIA_JA_USADA',
+    'Esta chave de idempotência já foi usada para outra operação. Gere uma chave nova — repetir a anterior devolveria o resultado da operação errada.', 'CONFLITO')
+}
+
+// 409: a mesma venda (mesmo conteúdo) já virou nota há pouco, com outra ref. "refAnterior" vai em detalhes.
+export function notaDuplicadaSuspeita(refAnterior: string, minutos: number): ErroDeNegocio {
+  return new ErroDeNegocio('NOTA_DUPLICADA_SUSPEITA',
+    `Esta nota é igual à ref "${refAnterior}", autorizada há ${minutos} min. Nada foi emitido. Se for mesmo uma venda nova, confirme e envie de novo.`,
+    'CONFLITO', { refAnterior })
+}
+
+// 409: o CNPJ já está ligado a OUTRO cliente (ativação).
+export function cnpjDeOutroCliente(): ErroDeNegocio {
+  return new ErroDeNegocio('CNPJ_DE_OUTRO_CLIENTE', 'Este CNPJ já está configurado para outro cliente. Fale com o suporte StartBig.', 'CONFLITO')
+}
+
+// 422: a ficha da licença é de um CNPJ e o ERP mandou outro (ativação).
+export function cnpjDivergenteNaAtivacao(): ErroDeNegocio {
+  return new ErroDeNegocio('CNPJ_DIVERGENTE',
+    'O CNPJ em Dados da Empresa é diferente do cadastrado para esta licença. Fale com o suporte StartBig.', 'ENTRADA_INVALIDA')
+}
+
+// 422: a emissora (NotaBig) recusou o certificado enviado na ativação. A mensagem é o texto dela.
+export function emissoraRecusou(motivo: string): ErroDeNegocio {
+  return new ErroDeNegocio('EMISSORA_RECUSOU', `A emissora recusou o cadastro${motivo ? `: ${motivo}` : '.'}`, 'ENTRADA_INVALIDA')
 }

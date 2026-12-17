@@ -2,6 +2,74 @@
 
 > Acumulado, mais recente no topo. Uma entrada por spec concluída (ou por mudança de comportamento na trilha leve). Skill `doc` §7.2.
 
+## 2026-12-15 — FIS-11 Produção: emitir NF-e de verdade pela NotaBig e portões da virada revistos
+
+**Módulos afetados:** fiscal; `plataforma/config` (validação e uma trava de boot)
+**Onde:** apps/api, docs/, infra/nginx/README.md (só texto; nenhum `.conf`)
+**Estado:** pronta no código. A produção liga pela **configuração** no deploy (`FISCAL_AMBIENTES_LIBERADOS=1`); a virada do `/erp/fiscal/` no nginx é do usuário, depois da verificação do roteiro.
+
+### Adicionado
+- **`FISCAL_AMBIENTES_LIBERADOS=1`** (só produção), além de `2` e `1,2`.
+- **Trava de boot:** produção liberada com `NOTABIG_CHAVE_TESTE` preenchida → a API nova não sobe (configuração misturada).
+- **Tarefa `fiscal.vigiar-token-da-notabig`** (todo dia às 08h15, liga sozinha quando a NotaBig está configurada): escreve no log se o token vence em breve (ou venceu) e se faltar alguma das 6 permissões que a emissão usa. Nunca lança erro.
+- **Roteiro de produção** no `infra/nginx/README.md` §"Fiscal": variáveis, verificação depois do deploy, primeira nota controlada e troca do token.
+
+### Alterado
+- **Mensagem do `409 AMBIENTE_NAO_LIBERADO`:** montada pela lista liberada. Com só homologação, a frase é a de sempre; com só produção: "Esta plataforma não emite no ambiente 2 (homologação) agora. Ambientes liberados: 1 (produção)." O código e o status não mudam.
+- **Portões da virada (ADR-003 Revisão 1, decisão do usuário):** saem FIS-10 (cotas arquivadas: franquia e consumo seguem em 503 e o excedente não é cobrado), FIS-12 (numeração e certificados já preparados) e Portão A.
+
+### Verificação (2026-12-15)
+- `npm run test:api` com PostgreSQL local descartável: **108 arquivos, 1193 testes verdes** (16 novos); `typecheck`, `fronteiras` (361 módulos, 0 violações) e `openapi:conferir` limpos.
+- **Não verificado:** emissão em produção de verdade e a virada (do usuário).
+
+## 2026-12-15 — FIS-13 Ponte `legado-erp` do fiscal: todo o `/erp/fiscal/*` na plataforma nova, NF-e pela NotaBig
+
+**Módulos afetados:** fiscal; legado-erp (controllers e tradução novos); `plataforma/config` (uma variável)
+**Onde:** apps/api, docs/, infra/nginx/README.md (só texto; nenhum `.conf`)
+**Estado:** construída e testada, **desligada**: o nginx ainda manda `/erp/fiscal/` ao legado. A virada espera a FIS-10, 11 e 12 e é do usuário.
+
+### Adicionado
+- **Adaptador `legado-erp/fiscal`:** `POST nfe/emitir`, `GET nfe/consultar`, `POST nfe/cancelar`, `POST nfe/inutilizar`, `POST nfe/carta-correcao`, `GET config`, `POST certificado`, `POST ativacao`, `POST csc` (501), `GET nfe/arquivo/{assinatura}` (link assinado) e os `501` de `nfce/*` e `nfse/*`; `franquia` e `nfe/consumo` respondem 503 até a FIS-10. Mesmo formato do legado (sem `{ data }`, erro `{ statusCode, path, message, codigo? }`); o contrato está em `docs/erp-fiscal-contrato.md`.
+- **Casos de uso** (`index.ts` do fiscal): `EmitirParaOErpAntigo` (idempotência por `X-Idempotency-Key` → CNPJ da ficha → duplicidade em 1 h → `EmitirNota`; a rejeição e a denegação voltam como nota), `InutilizarParaOErpAntigo`, `CorrigirParaOErpAntigo`, `ConsultarConfigDoErpAntigo`, `EnviarCertificadoDoErp`, `AtivarEmissaoDoErp`, `AssinarUrlDeArquivo` (HMAC-SHA256, 24 h). Domínio: `assinatura-da-nota` (mesmo hash do legado).
+- **Banco (schema `fiscal`, migração `20261214191514_fiscal_ponte_do_erp`):** `idempotencia_do_erp` e `assinatura_da_nota`.
+- **Exceção de escrita registrada (ADR-003, decisão 4):** `infra/legado/ficha-fiscal-sql.ts`, o único arquivo que escreve no `public`, só `certificadoStatus`, `certificadoVencimento`, `cscConfigurado = false` (UPDATE) e o INSERT da ficha na ativação. Some na FIS-12.
+- **Configuração:** `FISCAL_URL_ASSINADA_SEGREDO` (nome no `.env.example`, sem valor). **Com a NotaBig configurada e o segredo faltando (ou com menos de 32 caracteres), a API nova não sobe.**
+- Gravações do legado: 55 cenários com a Focus simulada (`legado-erp/testes/contrato/fiscal/`); o adaptador responde a todas.
+
+### Decisões
+- **`uf` obrigatória na inutilização** (única mudança de contrato; o ERP será atualizado): 400 `Estrutura JSON inválida` com `{ campo: "uf" }`.
+- Sem repasse ao legado e sem janela de transição: notas da Focus respondem "não encontrada" depois da virada. O `numero` do ERP é descartado.
+- Todo código de erro do fiscal novo tem tradução para o ERP antigo; nenhum vaza (teste `fiscal-legado-erp-codigos.test.ts`).
+
+### Verificação (2026-12-15)
+- `typecheck`, `fronteiras` (359 módulos, 0 violações) e `openapi:conferir` limpos; `npm run test:api` com PostgreSQL local descartável: **107 arquivos, 1177 testes, todos verdes**.
+- **Não verificado:** emissão real contra a NotaBig em homologação (do usuário, janela até 2026-12-19); a virada no nginx.
+
+## 2026-12-14 — FIS-09 Interface do ERP no `/v2` (`/v2/erp/fiscal/*`) e padrão comum com o backup
+
+**Módulos afetados:** fiscal; `plataforma/seguranca` (decorator novo); backup (só refatoração, nenhuma resposta muda)
+**Onde:** apps/api, docs/
+
+### Adicionado
+- **Parte A, padrão único:** decorator `@LicencaDoErp()` (`{ licencaId, hwid }`, falha alto sem `@RotaDoErp()`); página `docs/erp-v2-padrao.md`; teste de conformidade `apps/api/testes/rotas-do-erp-padrao.test.ts` que quebra o CI se uma rota `/v2/erp/*` não for `@RotaDoErp()` (ou o contrário).
+- **Parte B, 12 rotas `/v2/erp/fiscal/*`** (só NF-e, NotaBig, homologação): `GET config`; `POST nfe/conferir`; `POST nfe` (201/200); `GET nfe/{ref}`; `POST nfe/{ref}/cancelamento` e `/carta-correcao`; `POST nfe/inutilizacao`; `GET nfe/{ref}/xml`, `/danfe`, `/cancelamento/xml`, `/carta-correcao/{sequencia}/xml` e `/pdf`. O CNPJ vem da ficha da licença, nunca da URL; o corpo só é conferido (`CNPJ_DIFERENTE_DA_LICENCA` 403, `AMBIENTE_DIFERENTE_DA_FICHA` 409) antes de qualquer chamada à NotaBig.
+- Domínio `direito-fiscal` (status, vencimento, módulo `NFE`, ficha), porta `LicencasDoFiscal` e o adaptador `infra/legado/licencas-do-fiscal-sql.ts` (**só leitura**, o único arquivo do fiscal que lê tabelas da licença), `ResolverEmitente`, `ConsultarConfigFiscal` (sem chamar a NotaBig) e `ErpFiscalGuard` (máquina revogada → 401 `LICENCA_HWID_REVOGADO`, antes do pipe).
+- Códigos novos: `LICENCA_<STATUS>`, `FISCAL_LICENCA_NAO_ENCONTRADA`, `MODULO_FISCAL_NAO_CONTRATADO`, `EMPRESA_FISCAL_NAO_CONFIGURADA`, `CNPJ_DIFERENTE_DA_LICENCA`, `AMBIENTE_DIFERENTE_DA_FICHA`.
+- `openapi.json` regenerado (só acrescenta 12 rotas e 11 schemas).
+
+### Alterado
+- `erp-backups.controller.ts` usa `@LicencaDoErp()` no lugar da função `licencaDoToken` (uma conversão de nome `hwid` → `hwidDoToken`). Os 12 testes de rota do backup e as 50 gravações de contrato continuam verdes; o `openapi.json` do backup não mudou.
+- Comentário de `Contexto.quem`: id do admin **ou** da licença.
+
+### Decisões
+- **Teste de conformidade fora do `src/`** (`apps/api/testes/`): a regra `plataforma-nao-conhece-modulos` barra qualquer arquivo de `src/plataforma/` de importar módulos (decisão do usuário; Revisão 1 da spec).
+- **Módulos-base não contam** (decisão do usuário, spec ao pé da letra): diferença conhecida em relação ao legado (Revisão 3 da spec).
+- O `numero` mandado pelo ERP na emissão é ignorado (a plataforma aloca).
+
+### Verificação (2026-12-14)
+- `typecheck`, `fronteiras` (320 módulos, 0 violações) e `openapi:conferir` limpos; `npm run test:api` com PostgreSQL local descartável: **95 arquivos, 902 testes, todos verdes**.
+- **Não verificado:** `GET /v2/erp/fiscal/config` e uma emissão em homologação com token RS256 real (do usuário, janela até 2026-12-19).
+
 ## 2026-12-14 — Diagnóstico da resposta 2xx fora do formato (trilha leve)
 
 **Módulos afetados:** fiscal

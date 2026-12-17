@@ -1,0 +1,35 @@
+{
+  "cenario": "cancelamento aceito",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/nfe/cancelar",
+    "corpo": {
+      "ref": "venda-0001",
+      "justificativa": "Venda cancelada pelo cliente antes da entrega"
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 201,
+    "corpo": {
+      "status": "cancelado",
+      "status_focus": "cancelado",
+      "tipoDocumento": "NFE",
+      "ambiente": 2,
+      "ambienteNome": "Homologacao",
+      "chave_acesso": "NFe23261211222333000181550010000000101341069524",
+      "protocolo": null,
+      "numero": 10,
+      "serie": 1,
+      "url_pdf": null,
+      "url_xml": null,
+      "qrcode": null,
+      "url_consulta": null,
+      "codigo_sefaz": 135,
+      "mensagem_sefaz": "Evento registrado e vinculado a NF-e",
+      "erros": null
+    }
+  }
+}

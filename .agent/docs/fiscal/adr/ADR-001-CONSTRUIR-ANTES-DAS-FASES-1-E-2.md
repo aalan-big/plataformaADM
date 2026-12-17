@@ -3,6 +3,9 @@
 - **Status:** Aceita em 2026-12-12 (texto aprovado pelo usuário; a decisão de fundo já tinha sido aceita em 2026-12-11, decisão E5 do [`08-emissao-nfe.md`](../../../../docs/fiscal-v2/08-emissao-nfe.md) §1, que aceitou a recomendação 1 do [`02-planejamento-nfe-mvp.md`](../../../../docs/fiscal-v2/02-planejamento-nfe-mvp.md) §5)
 - **Módulos afetados:** `fiscal`, `plataforma` (base Prisma, configuração, CI e deploy); indiretamente `backup` (divide a base Prisma) e `legado-erp` (nada muda agora)
 
+> **Nota (2026-12-14):** a decisão 2.1 ("só rotas `/v2/fiscal/*` de admin") foi **ampliada** pela [ADR-002](./ADR-002-ROTAS-V2-DO-ERP-ANTES-DA-ORDEM.md): o fiscal pode ter também rotas `/v2/erp/fiscal/*` (interface do ERP), sem virada e sem o ERP chamar. A decisão 2.2 continua valendo inteira.
+> **Nota (2026-12-14):** a decisão 2.2 (a ponte `legado-erp` e "emitir para as lojas pela NotaBig" esperam a ordem das fases) foi **alterada** pela [ADR-003](./ADR-003-PONTE-LEGADO-ERP-DO-FISCAL-NFE-PELA-NOTABIG.md): a ponte pode ser **construída** agora, em homologação; a **virada** no nginx espera a FIS-10, a FIS-11, a FIS-12, o Portão A e os contratos verdes (a fase 2 está dispensada).
+
 ## 1. Contexto
 
 A regra [`strangler-migration`](../../../rules/strangler-migration.md) §1 põe o `fiscal` na **fase 3**, que **só começa com a fase 2 pronta**; a §2.6 deixa "dinheiro e nota fiscal por último" e a §2.7 pede "uma fase de cada vez". Pular ou inverter fase exige ADR aprovada.

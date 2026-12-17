@@ -1,0 +1,50 @@
+{
+  "cenario": "a Focus recusa o pedido (422): o erro dela passa para o ERP",
+  "requisicao": {
+    "metodo": "POST",
+    "caminho": "/erp/fiscal/nfe/emitir",
+    "corpo": {
+      "ref": "venda-0001",
+      "payload": {
+        "natureza_operacao": "Venda de mercadoria",
+        "consumidor_final": 1,
+        "presenca_comprador": 1,
+        "modalidade_frete": 9,
+        "emitente": {
+          "cnpj": "11222333000181",
+          "razao_social": "EMPRESA EXEMPLO LTDA",
+          "inscricao_estadual": "0012345678",
+          "codigo_regime_tributario": 1
+        },
+        "destinatario": {
+          "cnpj": "99888777000166",
+          "nome": "CLIENTE EXEMPLO LTDA"
+        },
+        "items": [
+          {
+            "descricao": "Produto exemplo",
+            "valor_total": "10.00"
+          }
+        ],
+        "formas_pagamento": [
+          {
+            "meio": "01",
+            "valor": "10.00"
+          }
+        ]
+      }
+    },
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 422,
+    "corpo": {
+      "statusCode": 422,
+      "path": "/erp/fiscal/nfe/emitir",
+      "message": "Campo natureza_operacao e obrigatorio",
+      "codigo": "requisicao_invalida"
+    }
+  }
+}

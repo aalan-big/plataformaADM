@@ -1,0 +1,19 @@
+{
+  "cenario": "a emissora não conhece a ref (404 NOTA_NAO_ENCONTRADA_NA_EMISSORA)",
+  "requisicao": {
+    "metodo": "GET",
+    "caminho": "/erp/fiscal/nfe/consultar?ref=venda-0001",
+    "cabecalhos": {
+      "authorization": "<token-erp>"
+    }
+  },
+  "resposta": {
+    "status": 404,
+    "corpo": {
+      "statusCode": 404,
+      "path": "/erp/fiscal/nfe/consultar?ref=venda-0001",
+      "message": "Nota fiscal nao encontrada",
+      "codigo": "NOTA_NAO_ENCONTRADA_NA_EMISSORA"
+    }
+  }
+}

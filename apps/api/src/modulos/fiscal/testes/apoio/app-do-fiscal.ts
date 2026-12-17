@@ -16,7 +16,9 @@ import { RegistroDeRequisicaoMiddleware } from '../../../../plataforma/logs/regi
 import { conferirRotasNoBoot } from '../../../../plataforma/seguranca/conferir-rotas-no-boot'
 import { SegurancaModule } from '../../../../plataforma/seguranca/seguranca.module'
 import { configuracaoDeTeste, tokenDoAdmin } from '../../../../plataforma/seguranca/testes/apoio'
-import { FiscalModule, NUMERACAO, REGISTRO_DE_EVENTOS, REGISTRO_DE_INUTILIZACOES, REGISTRO_DE_NOTAS, RELOGIO } from '../../fiscal.module'
+import { ASSINATURAS_DAS_NOTAS, FICHA_FISCAL, FiscalModule, IDEMPOTENCIA_DO_ERP, LICENCAS_DO_FISCAL, NUMERACAO, REGISTRO_DE_EVENTOS, REGISTRO_DE_INUTILIZACOES, REGISTRO_DE_NOTAS, RELOGIO } from '../../fiscal.module'
+import { AssinaturasEmMemoria, FichaFiscalEmMemoria, IdempotenciaEmMemoria } from '../em-memoria/ponte-em-memoria'
+import { LicencasDoFiscalEmMemoria } from '../em-memoria/licencas-do-fiscal-em-memoria'
 import { RelogioParado } from '../em-memoria/portas-em-memoria'
 import { RegistroDeEventosEmMemoria } from '../em-memoria/registro-de-eventos-em-memoria'
 import { NumeracaoEmMemoria } from '../em-memoria/numeracao-em-memoria'
@@ -41,10 +43,18 @@ function trocasPadrao(): Troca[] {
     [REGISTRO_DE_EVENTOS, new RegistroDeEventosEmMemoria()],
     [REGISTRO_DE_INUTILIZACOES, faixas],
     [NUMERACAO, new NumeracaoEmMemoria(notas, faixas)],
+    // FIS-09: a leitura da licença (SQL do legado) também fica em memória; os testes das rotas do ERP trocam por uma com licenças.
+    [LICENCAS_DO_FISCAL, new LicencasDoFiscalEmMemoria()],
+    // FIS-13: idempotência, assinaturas e ficha da ponte das rotas antigas também ficam em memória (sem PostgreSQL).
+    [IDEMPOTENCIA_DO_ERP, new IdempotenciaEmMemoria()],
+    [ASSINATURAS_DAS_NOTAS, new AssinaturasEmMemoria()],
+    [FICHA_FISCAL, new FichaFiscalEmMemoria()],
   ]
 }
 
-export async function subirAppDoFiscal(opcoes: { config?: Record<string, unknown>; trocas?: Troca[] } = {}) {
+// "modulos": quais módulos Nest o app carrega (padrão: só o FiscalModule). O teste das rotas antigas (FIS-13)
+// carrega o LegadoErpModule, que traz o fiscal e o backup juntos.
+export async function subirAppDoFiscal(opcoes: { config?: Record<string, unknown>; trocas?: Troca[]; modulos?: unknown[] } = {}) {
   const log = logCapturado()
   const config = {
     ...configuracaoDeTeste, NOTABIG_TIMEOUT_MS: 2000, FISCAL_AMBIENTES_LIBERADOS: [2], FISCAL_AVISO_VENCIMENTO_DIAS: 30,
@@ -66,7 +76,7 @@ export async function subirAppDoFiscal(opcoes: { config?: Record<string, unknown
     configure(consumidor: MiddlewareConsumer) { consumidor.apply(RegistroDeRequisicaoMiddleware).forRoutes('{*caminho}') }
   }
 
-  let construtor = Test.createTestingModule({ imports: [BaseDeTeste, HttpModule, SegurancaModule, FiscalModule] })
+  let construtor = Test.createTestingModule({ imports: [BaseDeTeste, HttpModule, SegurancaModule, ...((opcoes.modulos ?? [FiscalModule]) as never[])] })
     .overrideProvider(RELOGIO).useValue(new RelogioParado(new Date('2026-12-12T12:00:00Z')))
   // As trocas padrão (banco → memória) e as pedidas pelo teste. "new Map" fica com a ÚLTIMA de cada token.
   const trocas = new Map<symbol, unknown>([...trocasPadrao(), ...(opcoes.trocas ?? [])])

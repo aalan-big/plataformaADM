@@ -126,6 +126,20 @@ O ERP deve ramificar pelo `codigo` (`ERP_DESATUALIZADO`), mostrar a `message` e 
 
 ---
 
+### Fiscal (`/erp/fiscal/*`) — a ponte do sistema novo
+
+As rotas antigas do fiscal (NF-e, configuração, certificado, ativação) já têm a ponte pronta no sistema novo, com a NotaBig por trás e **o mesmo formato**; ela só passa a responder depois da virada do nginx, que espera a FIS-11 (produção) e a verificação do roteiro em `infra/nginx/README.md` (portões revistos em 2026-12-15). Depois da virada, as notas saem **em produção**. O contrato inteiro, **inclusive o que muda para o ERP** (a `uf` obrigatória na inutilização, os links assinados de arquivo, NFC-e/NFS-e em `501`), está em [`erp-fiscal-contrato.md`](./erp-fiscal-contrato.md).
+
+### Rotas novas do sistema novo (`/v2/erp/*`) — ainda não usadas pelo ERP
+
+O sistema novo tem rotas `/v2/erp/*` com um padrão único (token da licença, `X-ERP-Versao` obrigatório, sucesso em `{ data }`, erro em `{ erro }`). **O ERP instalado nas lojas ainda não as chama**: continue nas rotas acima. Elas serão usadas por uma versão futura do ERP, depois da virada de cada módulo.
+
+- **Padrão e lista completa das rotas:** [`erp-v2-padrao.md`](./erp-v2-padrao.md).
+- **Backup:** `/v2/erp/backups/*` (4 rotas).
+- **Fiscal (NF-e, homologação):** `/v2/erp/fiscal/*` (12 rotas: `config`, conferir, emitir, consultar, cancelar, carta de correção, inutilizar, XML e DANFE). O CNPJ vem da licença, nunca da URL. Hoje o ERP continua emitindo pela Focus em `/erp/fiscal/*`.
+
+---
+
 ## 4. O que o ERP guarda na máquina
 
 | Item | Por quê |
